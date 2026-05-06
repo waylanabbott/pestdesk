@@ -18,8 +18,10 @@ interface QuoteResult {
     duration_minutes: number;
   };
   price: number;
+  recurring_price: number | null;
   original_price: number;
   modifier_applied: string | null;
+  service_category: string;
 }
 
 export async function getQuote(
@@ -32,7 +34,7 @@ export async function getQuote(
   const { data: services, error } = await supabase
     .from("services")
     .select(
-      "id, name, description, base_price, duration_minutes, price_modifier_json"
+      "id, name, description, base_price, recurring_price, duration_minutes, price_modifier_json, service_category"
     )
     .eq("company_id", companyId)
     .eq("active", true);
@@ -79,8 +81,10 @@ export async function getQuote(
       duration_minutes: match.duration_minutes,
     },
     price,
+    recurring_price: (match as Record<string, unknown>).recurring_price as number | null,
     original_price: originalPrice,
     modifier_applied: modifierApplied,
+    service_category: ((match as Record<string, unknown>).service_category as string) ?? "specialty",
   };
 }
 

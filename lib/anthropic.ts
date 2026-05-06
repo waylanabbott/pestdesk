@@ -30,7 +30,9 @@ interface Service {
   name: string;
   description: string | null;
   base_price: number;
+  recurring_price: number | null;
   duration_minutes: number;
+  service_category: "standard" | "specialty";
 }
 
 interface Message {
@@ -46,12 +48,28 @@ export function buildSystemPrompt(
   company: Company,
   services: Service[]
 ): string {
-  const serviceList = services
-    .map(
-      (s) =>
-        `- ${s.name}: $${s.base_price}${s.description ? ` — ${s.description}` : ""} (${s.duration_minutes} min)`
-    )
-    .join("\n");
+  const standardServices = services.filter((s) => s.service_category === "standard");
+  const specialtyServices = services.filter((s) => s.service_category !== "standard");
+
+  const formatService = (s: Service) => {
+    let price = `$${s.base_price} one-time`;
+    if (s.recurring_price != null) price += ` / $${s.recurring_price} recurring`;
+    return `- ${s.name}: ${price}${s.description ? ` — ${s.description}` : ""} (${s.duration_minutes} min)`;
+  };
+
+  let serviceList = "";
+  if (standardServices.length > 0) {
+    serviceList += "STANDARD SERVICES (included in general pest control):\n";
+    serviceList += standardServices.map(formatService).join("\n");
+  }
+  if (specialtyServices.length > 0) {
+    if (serviceList) serviceList += "\n\n";
+    serviceList += "SPECIALTY SERVICES (additional charge):\n";
+    serviceList += specialtyServices.map(formatService).join("\n");
+  }
+  if (!serviceList) {
+    serviceList = services.map(formatService).join("\n");
+  }
 
   const aiName = company.ai_name || "Alex";
   const greeting = (company.ai_greeting || "Hi, this is {ai_name} with {company_name}! How can I help you today?")

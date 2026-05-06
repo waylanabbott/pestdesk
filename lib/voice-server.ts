@@ -201,7 +201,7 @@ async function processUtterance(ws: WebSocket, session: CallSession) {
 
   const { data: services } = await supabase
     .from("services")
-    .select("id, name, description, base_price, duration_minutes")
+    .select("id, name, description, base_price, recurring_price, duration_minutes, service_category")
     .eq("company_id", session.companyId)
     .eq("active", true);
 

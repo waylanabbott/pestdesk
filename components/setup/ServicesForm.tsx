@@ -20,13 +20,18 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
-import { Plus, Pencil, Trash2, Loader2, Globe, Repeat } from "lucide-react";
+import {
+  Plus,
+  Pencil,
+  Trash2,
+  Loader2,
+  Globe,
+  Repeat,
+  Shield,
+  Sparkles,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
 
 export interface Service {
   id?: string;
@@ -34,9 +39,11 @@ export interface Service {
   name: string;
   description: string;
   base_price: number;
+  recurring_price: number | null;
   duration_minutes: number;
   is_recurring: boolean;
   recurring_interval: string | null;
+  service_category: "standard" | "specialty";
   price_modifiers: {
     severity_low: number;
     severity_medium: number;
@@ -48,8 +55,11 @@ interface ScrapedService {
   name: string;
   description: string;
   base_price: number;
+  recurring_price: number | null;
   duration_minutes: number;
   price_estimated: boolean;
+  service_category: "standard" | "specialty";
+  is_recurring: boolean;
 }
 
 interface ServicesFormProps {
@@ -79,22 +89,39 @@ const defaultModifiers = {
   severity_high: 1.5,
 };
 
+const STANDARD_PESTS = [
+  "ant",
+  "cockroach",
+  "spider",
+  "cricket",
+  "earwig",
+  "fly",
+  "silverfish",
+  "centipede",
+  "millipede",
+  "general pest",
+  "residential pest",
+];
+
+function isStandardPest(name: string): boolean {
+  const lower = name.toLowerCase();
+  return STANDARD_PESTS.some((p) => lower.includes(p));
+}
+
 function emptyService(companyId: string): Service {
   return {
     company_id: companyId,
     name: "",
     description: "",
     base_price: 0,
+    recurring_price: null,
     duration_minutes: 60,
     is_recurring: false,
     recurring_interval: null,
+    service_category: "specialty",
     price_modifiers: { ...defaultModifiers },
   };
 }
-
-// ---------------------------------------------------------------------------
-// Component
-// ---------------------------------------------------------------------------
 
 export function ServicesForm({
   companyId,
@@ -110,11 +137,9 @@ export function ServicesForm({
   const [deleting, setDeleting] = useState<string | null>(null);
   const [websiteUrl, setWebsiteUrl] = useState(initialWebsiteUrl ?? "");
   const [scraping, setScraping] = useState(false);
-  const [scrapedServices, setScrapedServices] = useState<ScrapedService[] | null>(null);
-
-  // -----------------------------------------------------------------------
-  // Handlers
-  // -----------------------------------------------------------------------
+  const [scrapedServices, setScrapedServices] = useState<
+    ScrapedService[] | null
+  >(null);
 
   const openNewForm = useCallback(() => {
     setEditingService(emptyService(companyId));
@@ -146,11 +171,13 @@ export function ServicesForm({
         name: editingService.name.trim(),
         description: editingService.description.trim(),
         base_price: editingService.base_price,
+        recurring_price: editingService.recurring_price,
         duration_minutes: editingService.duration_minutes,
         is_recurring: editingService.is_recurring,
         recurring_interval: editingService.is_recurring
           ? editingService.recurring_interval
           : null,
+        service_category: editingService.service_category,
         price_modifiers: editingService.price_modifiers,
       };
 
@@ -253,8 +280,25 @@ export function ServicesForm({
         return;
       }
 
-      setScrapedServices(data.services);
-      toast.success(`Found ${data.services.length} services`);
+      const enriched: ScrapedService[] = data.services.map(
+        (s: {
+          name: string;
+          description: string;
+          base_price: number;
+          duration_minutes: number;
+          price_estimated: boolean;
+        }) => ({
+          ...s,
+          recurring_price: null,
+          service_category: isStandardPest(s.name)
+            ? ("standard" as const)
+            : ("specialty" as const),
+          is_recurring: isStandardPest(s.name),
+        })
+      );
+
+      setScrapedServices(enriched);
+      toast.success(`Found ${enriched.length} services`);
     } catch {
       toast.error("Failed to connect to website");
     } finally {
@@ -262,8 +306,24 @@ export function ServicesForm({
     }
   }, [websiteUrl, companyId]);
 
+  const updateScraped = useCallback(
+    (index: number, updates: Partial<ScrapedService>) => {
+      setScrapedServices(
+        (prev) =>
+          prev?.map((s, i) => (i === index ? { ...s, ...updates } : s)) ?? null
+      );
+    },
+    []
+  );
+
+  const removeScraped = useCallback((index: number) => {
+    setScrapedServices(
+      (prev) => prev?.filter((_, i) => i !== index) ?? null
+    );
+  }, []);
+
   const importScrapedServices = useCallback(async () => {
-    if (!scrapedServices) return;
+    if (!scrapedServices?.length) return;
 
     setSaving(true);
     try {
@@ -272,9 +332,11 @@ export function ServicesForm({
         name: s.name,
         description: s.description,
         base_price: s.base_price,
+        recurring_price: s.recurring_price,
         duration_minutes: s.duration_minutes,
-        is_recurring: false,
-        recurring_interval: null,
+        is_recurring: s.is_recurring,
+        recurring_interval: s.is_recurring ? "quarterly" : null,
+        service_category: s.service_category,
         price_modifiers: { ...defaultModifiers },
       }));
 
@@ -324,6 +386,13 @@ export function ServicesForm({
   // Render
   // -----------------------------------------------------------------------
 
+  const standardServices = services.filter(
+    (s) => s.service_category === "standard"
+  );
+  const specialtyServices = services.filter(
+    (s) => s.service_category !== "standard"
+  );
+
   return (
     <div className="space-y-4">
       {/* Website import */}
@@ -337,7 +406,8 @@ export function ServicesForm({
         <CardContent className="space-y-3">
           <p className="text-sm text-muted-foreground">
             Enter your website URL and we&apos;ll scan it to find your services
-            and pricing automatically.
+            and pricing automatically. You can adjust everything before
+            importing.
           </p>
           <div className="flex gap-2">
             <Input
@@ -358,24 +428,122 @@ export function ServicesForm({
             </Button>
           </div>
 
-          {scrapedServices && (
-            <div className="space-y-2 rounded-md border p-3">
-              <p className="text-sm font-medium">
-                Found {scrapedServices.length} services:
-              </p>
-              {scrapedServices.map((s, i) => (
-                <div
-                  key={i}
-                  className="flex items-center justify-between text-sm"
-                >
-                  <span>{s.name}</span>
-                  <span className="text-muted-foreground">
-                    ${s.base_price}
-                    {s.price_estimated && " (estimated)"}
-                  </span>
-                </div>
-              ))}
-              <div className="flex gap-2 pt-2">
+          {scrapedServices && scrapedServices.length > 0 && (
+            <div className="space-y-3 rounded-md border p-4">
+              <div className="flex items-center justify-between">
+                <p className="text-sm font-medium">
+                  Found {scrapedServices.length} services — adjust before
+                  importing:
+                </p>
+              </div>
+
+              <div className="space-y-3">
+                {scrapedServices.map((s, i) => (
+                  <div
+                    key={i}
+                    className="space-y-2 rounded-md border bg-muted/30 p-3"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <Input
+                        value={s.name}
+                        onChange={(e) =>
+                          updateScraped(i, { name: e.target.value })
+                        }
+                        className="font-medium"
+                      />
+                      <Button
+                        variant="ghost"
+                        size="icon-xs"
+                        onClick={() => removeScraped(i)}
+                        className="shrink-0"
+                      >
+                        <Trash2 className="size-3.5" />
+                      </Button>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                      <div className="space-y-1">
+                        <Label className="text-xs">One-time price</Label>
+                        <Input
+                          type="number"
+                          min={0}
+                          step={0.01}
+                          value={s.base_price || ""}
+                          onChange={(e) =>
+                            updateScraped(i, {
+                              base_price: parseFloat(e.target.value) || 0,
+                            })
+                          }
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs">Recurring price</Label>
+                        <Input
+                          type="number"
+                          min={0}
+                          step={0.01}
+                          placeholder="—"
+                          value={s.recurring_price ?? ""}
+                          onChange={(e) =>
+                            updateScraped(i, {
+                              recurring_price: e.target.value
+                                ? parseFloat(e.target.value)
+                                : null,
+                            })
+                          }
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs">Duration</Label>
+                        <select
+                          className="h-9 w-full rounded-md border bg-background px-2 text-sm"
+                          value={s.duration_minutes}
+                          onChange={(e) =>
+                            updateScraped(i, {
+                              duration_minutes: parseInt(e.target.value),
+                            })
+                          }
+                        >
+                          {DURATION_OPTIONS.map((o) => (
+                            <option key={o.value} value={o.value}>
+                              {o.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs">Category</Label>
+                        <select
+                          className="h-9 w-full rounded-md border bg-background px-2 text-sm"
+                          value={s.service_category}
+                          onChange={(e) =>
+                            updateScraped(i, {
+                              service_category: e.target.value as
+                                | "standard"
+                                | "specialty",
+                              is_recurring:
+                                e.target.value === "standard"
+                                  ? true
+                                  : s.is_recurring,
+                            })
+                          }
+                        >
+                          <option value="standard">Standard</option>
+                          <option value="specialty">Specialty</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    {s.price_estimated && (
+                      <p className="text-xs text-amber-600">
+                        Price estimated — adjust to your actual rate
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex gap-2 pt-1">
                 <Button
                   size="sm"
                   onClick={importScrapedServices}
@@ -384,7 +552,7 @@ export function ServicesForm({
                   {saving && (
                     <Loader2 className="mr-1.5 size-4 animate-spin" />
                   )}
-                  Import All
+                  Import {scrapedServices.length} Services
                 </Button>
                 <Button
                   size="sm"
@@ -399,51 +567,52 @@ export function ServicesForm({
         </CardContent>
       </Card>
 
-      {/* Existing services list */}
-      {services.length > 0 && (
+      {/* Standard services section */}
+      {standardServices.length > 0 && (
         <div className="space-y-3">
-          {services.map((service) => (
-            <Card key={service.id} size="sm">
-              <CardContent className="flex items-center justify-between px-4 py-3">
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <p className="font-medium">{service.name}</p>
-                    {service.is_recurring && (
-                      <Badge variant="secondary" className="gap-1 text-xs">
-                        <Repeat className="size-3" />
-                        {service.recurring_interval?.replace("_", "-") ?? "recurring"}
-                      </Badge>
-                    )}
-                  </div>
-                  <p className="text-sm text-muted-foreground">
-                    ${service.base_price.toFixed(2)} &middot;{" "}
-                    {service.duration_minutes} min
-                  </p>
-                </div>
-                <div className="flex items-center gap-1">
-                  <Button
-                    variant="ghost"
-                    size="icon-xs"
-                    onClick={() => openEditForm(service)}
-                    disabled={!!editingService}
-                  >
-                    <Pencil className="size-3.5" />
-                  </Button>
-                  <Button
-                    variant="destructive"
-                    size="icon-xs"
-                    onClick={() => handleDelete(service.id!)}
-                    disabled={deleting === service.id}
-                  >
-                    {deleting === service.id ? (
-                      <Loader2 className="size-3.5 animate-spin" />
-                    ) : (
-                      <Trash2 className="size-3.5" />
-                    )}
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
+          <div className="flex items-center gap-2">
+            <Shield className="size-4 text-green-600" />
+            <h3 className="text-sm font-semibold">
+              Standard Services{" "}
+              <span className="font-normal text-muted-foreground">
+                — included in general pest control
+              </span>
+            </h3>
+          </div>
+          {standardServices.map((service) => (
+            <ServiceCard
+              key={service.id}
+              service={service}
+              onEdit={openEditForm}
+              onDelete={handleDelete}
+              deleting={deleting}
+              editDisabled={!!editingService}
+            />
+          ))}
+        </div>
+      )}
+
+      {/* Specialty services section */}
+      {specialtyServices.length > 0 && (
+        <div className="space-y-3">
+          <div className="flex items-center gap-2">
+            <Sparkles className="size-4 text-blue-600" />
+            <h3 className="text-sm font-semibold">
+              Specialty Services{" "}
+              <span className="font-normal text-muted-foreground">
+                — additional charge
+              </span>
+            </h3>
+          </div>
+          {specialtyServices.map((service) => (
+            <ServiceCard
+              key={service.id}
+              service={service}
+              onEdit={openEditForm}
+              onDelete={handleDelete}
+              deleting={deleting}
+              editDisabled={!!editingService}
+            />
           ))}
         </div>
       )}
@@ -469,16 +638,55 @@ export function ServicesForm({
               <Label htmlFor="service-desc">Description</Label>
               <Textarea
                 id="service-desc"
-                placeholder="Describe the service..."
+                placeholder="Describe the service, what pests it covers, etc."
                 value={editingService.description}
                 onChange={(e) => updateField("description", e.target.value)}
                 rows={3}
               />
             </div>
 
+            <div className="space-y-2">
+              <Label>Service Category</Label>
+              <div className="flex gap-3">
+                <label className="flex items-center gap-2 rounded-md border px-3 py-2 text-sm cursor-pointer has-[:checked]:border-green-600 has-[:checked]:bg-green-50">
+                  <input
+                    type="radio"
+                    name="service-category"
+                    checked={editingService.service_category === "standard"}
+                    onChange={() =>
+                      updateField("service_category", "standard")
+                    }
+                    className="size-4"
+                  />
+                  <Shield className="size-4 text-green-600" />
+                  Standard
+                </label>
+                <label className="flex items-center gap-2 rounded-md border px-3 py-2 text-sm cursor-pointer has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50">
+                  <input
+                    type="radio"
+                    name="service-category"
+                    checked={editingService.service_category === "specialty"}
+                    onChange={() =>
+                      updateField("service_category", "specialty")
+                    }
+                    className="size-4"
+                  />
+                  <Sparkles className="size-4 text-blue-600" />
+                  Specialty
+                </label>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Standard services are part of your general pest control package
+                (ants, spiders, cockroaches, etc.). Specialty services cost
+                extra (bed bugs, termites, rodents, etc.).
+              </p>
+            </div>
+
+            <Separator />
+
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="service-price">Base Price ($)</Label>
+                <Label htmlFor="service-price">One-Time Price ($)</Label>
                 <Input
                   id="service-price"
                   type="number"
@@ -489,8 +697,34 @@ export function ServicesForm({
                     updateField("base_price", parseFloat(e.target.value) || 0)
                   }
                 />
+                <p className="text-xs text-muted-foreground">
+                  Initial treatment fee
+                </p>
               </div>
 
+              <div className="space-y-2">
+                <Label htmlFor="recurring-price">Recurring Price ($)</Label>
+                <Input
+                  id="recurring-price"
+                  type="number"
+                  min={0}
+                  step={0.01}
+                  placeholder="Leave blank if N/A"
+                  value={editingService.recurring_price ?? ""}
+                  onChange={(e) =>
+                    updateField(
+                      "recurring_price",
+                      e.target.value ? parseFloat(e.target.value) : null
+                    )
+                  }
+                />
+                <p className="text-xs text-muted-foreground">
+                  Ongoing service fee per visit
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label>Duration</Label>
                 <Select
@@ -636,7 +870,6 @@ export function ServicesForm({
         </Card>
       )}
 
-      {/* Add Service button (only when not already editing) */}
       {!editingService && (
         <Button variant="outline" onClick={openNewForm} className="w-full">
           <Plus className="mr-1.5 size-4" />
@@ -644,5 +877,70 @@ export function ServicesForm({
         </Button>
       )}
     </div>
+  );
+}
+
+// -----------------------------------------------------------------------
+// Service card sub-component
+// -----------------------------------------------------------------------
+
+function ServiceCard({
+  service,
+  onEdit,
+  onDelete,
+  deleting,
+  editDisabled,
+}: {
+  service: Service;
+  onEdit: (s: Service) => void;
+  onDelete: (id: string) => void;
+  deleting: string | null;
+  editDisabled: boolean;
+}) {
+  return (
+    <Card size="sm">
+      <CardContent className="flex items-center justify-between px-4 py-3">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <p className="font-medium">{service.name}</p>
+            {service.is_recurring && (
+              <Badge variant="secondary" className="gap-1 text-xs">
+                <Repeat className="size-3" />
+                {service.recurring_interval?.replace("_", "-") ?? "recurring"}
+              </Badge>
+            )}
+          </div>
+          <div className="flex items-center gap-3 text-sm text-muted-foreground">
+            <span>${service.base_price.toFixed(2)} one-time</span>
+            {service.recurring_price != null && (
+              <span>${service.recurring_price.toFixed(2)} recurring</span>
+            )}
+            <span>&middot; {service.duration_minutes} min</span>
+          </div>
+        </div>
+        <div className="flex items-center gap-1">
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            onClick={() => onEdit(service)}
+            disabled={editDisabled}
+          >
+            <Pencil className="size-3.5" />
+          </Button>
+          <Button
+            variant="destructive"
+            size="icon-xs"
+            onClick={() => onDelete(service.id!)}
+            disabled={deleting === service.id}
+          >
+            {deleting === service.id ? (
+              <Loader2 className="size-3.5 animate-spin" />
+            ) : (
+              <Trash2 className="size-3.5" />
+            )}
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
   );
 }

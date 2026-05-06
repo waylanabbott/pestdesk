@@ -82,13 +82,27 @@ Here is the text content from their website:
 ${textContent}
 ---
 
-Extract all pest control services you can find. For each service, provide:
-- name: the service name (e.g. "Ant Treatment", "General Pest Control", "Rodent Exclusion")
-- description: a brief description of what the service includes
-- base_price: the one-time/initial treatment price as a number (no $ sign). If a range is given, use the lower number. If no price is listed, estimate a reasonable price based on industry standards and note it.
-- recurring_price: the recurring/ongoing service price per visit (if mentioned on the site). If not listed, estimate it as roughly half of base_price for standard pest services (ants, cockroaches, spiders, crickets, earwigs, flies, general pest control). For specialty services (bed bugs, termites, rodents, bees, wildlife), set to null since they're usually one-time treatments.
-- duration_minutes: estimated duration (30, 60, 90, or 120). Default to 60 if not specified.
-- service_category: "standard" if the service covers common household pests typically included in a general pest control plan (ants, cockroaches, spiders, crickets, earwigs, flies, silverfish, centipedes, general/residential pest control). "specialty" for everything else (bed bugs, termites, rodents, bees, wasps, scorpions, wildlife, commercial).
+IMPORTANT: Group services the way a pest control company actually sells them:
+
+1. **General Pest Control** (ONE service, category "standard"): Combine all common household pests into a single "General Pest Control" service. This covers ants, cockroaches, spiders, crickets, earwigs, flies, silverfish, centipedes, and similar insects. In the description, list all the specific pests it covers. Do NOT create separate services for each standard pest.
+
+2. **Specialty services** (category "specialty"): Each of these gets its OWN separate service entry because they require different treatment methods and pricing:
+   - Bed Bug Treatment
+   - Termite Treatment/Inspection
+   - Rodent Control/Exclusion
+   - Bee/Wasp Removal
+   - Scorpion Control
+   - Wildlife Removal
+   - Commercial Pest Control
+   - Any other specialty service found on the site
+
+For each service provide:
+- name: the service name
+- description: what the service includes. For General Pest Control, list all pests covered.
+- base_price: one-time/initial treatment price (no $ sign). If a range, use the lower number. If not listed, estimate based on industry standards.
+- recurring_price: ongoing service price per visit. For General Pest Control, estimate ~50% of base_price if not listed (recurring is standard for general pest). For specialty services, set to null (usually one-time).
+- duration_minutes: estimated duration (30, 60, 90, or 120). Default 60.
+- service_category: "standard" or "specialty"
 
 Also extract the company phone number if visible.
 

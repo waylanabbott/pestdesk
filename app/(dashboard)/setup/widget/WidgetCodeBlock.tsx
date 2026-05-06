@@ -1,0 +1,120 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Check, Copy, ExternalLink, Loader2 } from "lucide-react";
+import { toast } from "sonner";
+
+interface WidgetCodeBlockProps {
+  companyId: string;
+}
+
+export function WidgetCodeBlock({ companyId }: WidgetCodeBlockProps) {
+  const router = useRouter();
+  const supabase = createClient();
+  const [copied, setCopied] = useState(false);
+  const [completing, setCompleting] = useState(false);
+
+  const snippet = `<script>
+  var PESTDESK_COMPANY_ID = '${companyId}';
+</script>
+<script src="https://pestdesk.ai/embed.js"></script>`;
+
+  async function handleCopy() {
+    try {
+      await navigator.clipboard.writeText(snippet);
+      setCopied(true);
+      toast.success("Copied to clipboard");
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      toast.error("Failed to copy — please select and copy manually");
+    }
+  }
+
+  async function handleComplete() {
+    setCompleting(true);
+    try {
+      const { error } = await supabase
+        .from("companies")
+        .update({ onboarding_complete: true })
+        .eq("id", companyId);
+
+      if (error) throw error;
+      toast.success("Setup complete!");
+      router.push("/dashboard");
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Failed to complete setup"
+      );
+    } finally {
+      setCompleting(false);
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Embed Code</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <div className="relative">
+            <pre className="overflow-x-auto rounded-lg bg-muted p-4 text-sm leading-relaxed">
+              <code>{snippet}</code>
+            </pre>
+            <Button
+              variant="secondary"
+              size="sm"
+              className="absolute right-2 top-2"
+              onClick={handleCopy}
+            >
+              {copied ? (
+                <>
+                  <Check className="mr-1 size-3.5" />
+                  Copied
+                </>
+              ) : (
+                <>
+                  <Copy className="mr-1 size-3.5" />
+                  Copy
+                </>
+              )}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+        <ExternalLink className="size-4" />
+        <span>
+          Test your widget at{" "}
+          <a
+            href={`/widget/${companyId}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-medium text-primary underline underline-offset-4 hover:text-primary/80"
+          >
+            /widget/{companyId}
+          </a>
+        </span>
+      </div>
+
+      <div className="flex justify-end pt-2">
+        <Button onClick={handleComplete} disabled={completing}>
+          {completing && (
+            <Loader2 className="mr-1.5 size-4 animate-spin" />
+          )}
+          Complete Setup
+        </Button>
+      </div>
+    </div>
+  );
+}

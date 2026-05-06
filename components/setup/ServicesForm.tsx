@@ -1,0 +1,648 @@
+"use client";
+
+import { useState, useCallback } from "react";
+import { createClient } from "@/lib/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
+import { Plus, Pencil, Trash2, Loader2, Globe, Repeat } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { toast } from "sonner";
+
+// ---------------------------------------------------------------------------
+// Types
+// ---------------------------------------------------------------------------
+
+export interface Service {
+  id?: string;
+  company_id: string;
+  name: string;
+  description: string;
+  base_price: number;
+  duration_minutes: number;
+  is_recurring: boolean;
+  recurring_interval: string | null;
+  price_modifiers: {
+    severity_low: number;
+    severity_medium: number;
+    severity_high: number;
+  };
+}
+
+interface ScrapedService {
+  name: string;
+  description: string;
+  base_price: number;
+  duration_minutes: number;
+  price_estimated: boolean;
+}
+
+interface ServicesFormProps {
+  companyId: string;
+  initialServices: Service[];
+  initialWebsiteUrl?: string;
+  onSave?: () => void;
+}
+
+const DURATION_OPTIONS = [
+  { value: "30", label: "30 minutes" },
+  { value: "60", label: "60 minutes" },
+  { value: "90", label: "90 minutes" },
+  { value: "120", label: "120 minutes" },
+];
+
+const RECURRING_INTERVALS = [
+  { value: "monthly", label: "Monthly" },
+  { value: "quarterly", label: "Quarterly (every 3 months)" },
+  { value: "semi_annual", label: "Semi-annual (every 6 months)" },
+  { value: "annual", label: "Annual" },
+];
+
+const defaultModifiers = {
+  severity_low: 1.0,
+  severity_medium: 1.2,
+  severity_high: 1.5,
+};
+
+function emptyService(companyId: string): Service {
+  return {
+    company_id: companyId,
+    name: "",
+    description: "",
+    base_price: 0,
+    duration_minutes: 60,
+    is_recurring: false,
+    recurring_interval: null,
+    price_modifiers: { ...defaultModifiers },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Component
+// ---------------------------------------------------------------------------
+
+export function ServicesForm({
+  companyId,
+  initialServices,
+  initialWebsiteUrl,
+  onSave,
+}: ServicesFormProps) {
+  const supabase = createClient();
+  const [services, setServices] = useState<Service[]>(initialServices);
+  const [editingService, setEditingService] = useState<Service | null>(null);
+  const [isNew, setIsNew] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState<string | null>(null);
+  const [websiteUrl, setWebsiteUrl] = useState(initialWebsiteUrl ?? "");
+  const [scraping, setScraping] = useState(false);
+  const [scrapedServices, setScrapedServices] = useState<ScrapedService[] | null>(null);
+
+  // -----------------------------------------------------------------------
+  // Handlers
+  // -----------------------------------------------------------------------
+
+  const openNewForm = useCallback(() => {
+    setEditingService(emptyService(companyId));
+    setIsNew(true);
+  }, [companyId]);
+
+  const openEditForm = useCallback((service: Service) => {
+    setEditingService({ ...service });
+    setIsNew(false);
+  }, []);
+
+  const cancelEdit = useCallback(() => {
+    setEditingService(null);
+    setIsNew(false);
+  }, []);
+
+  const handleSave = useCallback(async () => {
+    if (!editingService) return;
+
+    if (!editingService.name.trim()) {
+      toast.error("Service name is required");
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const payload = {
+        company_id: companyId,
+        name: editingService.name.trim(),
+        description: editingService.description.trim(),
+        base_price: editingService.base_price,
+        duration_minutes: editingService.duration_minutes,
+        is_recurring: editingService.is_recurring,
+        recurring_interval: editingService.is_recurring
+          ? editingService.recurring_interval
+          : null,
+        price_modifiers: editingService.price_modifiers,
+      };
+
+      if (isNew) {
+        const { data, error } = await supabase
+          .from("services")
+          .insert(payload)
+          .select()
+          .single();
+
+        if (error) throw error;
+        setServices((prev) => [...prev, data as Service]);
+        toast.success("Service added");
+      } else {
+        const { data, error } = await supabase
+          .from("services")
+          .update(payload)
+          .eq("id", editingService.id!)
+          .select()
+          .single();
+
+        if (error) throw error;
+        setServices((prev) =>
+          prev.map((s) => (s.id === editingService.id ? (data as Service) : s))
+        );
+        toast.success("Service updated");
+      }
+
+      setEditingService(null);
+      setIsNew(false);
+      onSave?.();
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Failed to save service"
+      );
+    } finally {
+      setSaving(false);
+    }
+  }, [editingService, isNew, companyId, supabase, onSave]);
+
+  const handleDelete = useCallback(
+    async (id: string) => {
+      setDeleting(id);
+      try {
+        const { error } = await supabase
+          .from("services")
+          .delete()
+          .eq("id", id);
+
+        if (error) throw error;
+        setServices((prev) => prev.filter((s) => s.id !== id));
+        if (editingService?.id === id) {
+          setEditingService(null);
+          setIsNew(false);
+        }
+        toast.success("Service deleted");
+      } catch (err) {
+        toast.error(
+          err instanceof Error ? err.message : "Failed to delete service"
+        );
+      } finally {
+        setDeleting(null);
+      }
+    },
+    [supabase, editingService]
+  );
+
+  // -----------------------------------------------------------------------
+  // Website scraping
+  // -----------------------------------------------------------------------
+
+  const handleScrape = useCallback(async () => {
+    if (!websiteUrl.trim()) {
+      toast.error("Enter your website URL");
+      return;
+    }
+
+    let url = websiteUrl.trim();
+    if (!/^https?:\/\//i.test(url)) url = "https://" + url;
+
+    setScraping(true);
+    setScrapedServices(null);
+
+    try {
+      const res = await fetch("/api/scrape-website", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url, company_id: companyId }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        toast.error(data.error ?? "Failed to scan website");
+        return;
+      }
+
+      if (!data.services?.length) {
+        toast.error("No services found on the website");
+        return;
+      }
+
+      setScrapedServices(data.services);
+      toast.success(`Found ${data.services.length} services`);
+    } catch {
+      toast.error("Failed to connect to website");
+    } finally {
+      setScraping(false);
+    }
+  }, [websiteUrl, companyId]);
+
+  const importScrapedServices = useCallback(async () => {
+    if (!scrapedServices) return;
+
+    setSaving(true);
+    try {
+      const rows = scrapedServices.map((s) => ({
+        company_id: companyId,
+        name: s.name,
+        description: s.description,
+        base_price: s.base_price,
+        duration_minutes: s.duration_minutes,
+        is_recurring: false,
+        recurring_interval: null,
+        price_modifiers: { ...defaultModifiers },
+      }));
+
+      const { data, error } = await supabase
+        .from("services")
+        .insert(rows)
+        .select();
+
+      if (error) throw error;
+
+      setServices((prev) => [...prev, ...(data as Service[])]);
+      setScrapedServices(null);
+      toast.success(`Imported ${data.length} services`);
+      onSave?.();
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Failed to import services"
+      );
+    } finally {
+      setSaving(false);
+    }
+  }, [scrapedServices, companyId, supabase, onSave]);
+
+  // -----------------------------------------------------------------------
+  // Inline form field updater
+  // -----------------------------------------------------------------------
+
+  function updateField<K extends keyof Service>(field: K, value: Service[K]) {
+    setEditingService((prev) => (prev ? { ...prev, [field]: value } : null));
+  }
+
+  function updateModifier(
+    key: keyof Service["price_modifiers"],
+    value: number
+  ) {
+    setEditingService((prev) =>
+      prev
+        ? {
+            ...prev,
+            price_modifiers: { ...prev.price_modifiers, [key]: value },
+          }
+        : null
+    );
+  }
+
+  // -----------------------------------------------------------------------
+  // Render
+  // -----------------------------------------------------------------------
+
+  return (
+    <div className="space-y-4">
+      {/* Website import */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Globe className="size-4" />
+            Import from your website
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <p className="text-sm text-muted-foreground">
+            Enter your website URL and we&apos;ll scan it to find your services
+            and pricing automatically.
+          </p>
+          <div className="flex gap-2">
+            <Input
+              placeholder="e.g. abbottpest.com"
+              value={websiteUrl}
+              onChange={(e) => setWebsiteUrl(e.target.value)}
+              disabled={scraping}
+            />
+            <Button onClick={handleScrape} disabled={scraping}>
+              {scraping ? (
+                <>
+                  <Loader2 className="mr-1.5 size-4 animate-spin" />
+                  Scanning...
+                </>
+              ) : (
+                "Scan"
+              )}
+            </Button>
+          </div>
+
+          {scrapedServices && (
+            <div className="space-y-2 rounded-md border p-3">
+              <p className="text-sm font-medium">
+                Found {scrapedServices.length} services:
+              </p>
+              {scrapedServices.map((s, i) => (
+                <div
+                  key={i}
+                  className="flex items-center justify-between text-sm"
+                >
+                  <span>{s.name}</span>
+                  <span className="text-muted-foreground">
+                    ${s.base_price}
+                    {s.price_estimated && " (estimated)"}
+                  </span>
+                </div>
+              ))}
+              <div className="flex gap-2 pt-2">
+                <Button
+                  size="sm"
+                  onClick={importScrapedServices}
+                  disabled={saving}
+                >
+                  {saving && (
+                    <Loader2 className="mr-1.5 size-4 animate-spin" />
+                  )}
+                  Import All
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setScrapedServices(null)}
+                >
+                  Dismiss
+                </Button>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Existing services list */}
+      {services.length > 0 && (
+        <div className="space-y-3">
+          {services.map((service) => (
+            <Card key={service.id} size="sm">
+              <CardContent className="flex items-center justify-between px-4 py-3">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <p className="font-medium">{service.name}</p>
+                    {service.is_recurring && (
+                      <Badge variant="secondary" className="gap-1 text-xs">
+                        <Repeat className="size-3" />
+                        {service.recurring_interval?.replace("_", "-") ?? "recurring"}
+                      </Badge>
+                    )}
+                  </div>
+                  <p className="text-sm text-muted-foreground">
+                    ${service.base_price.toFixed(2)} &middot;{" "}
+                    {service.duration_minutes} min
+                  </p>
+                </div>
+                <div className="flex items-center gap-1">
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    onClick={() => openEditForm(service)}
+                    disabled={!!editingService}
+                  >
+                    <Pencil className="size-3.5" />
+                  </Button>
+                  <Button
+                    variant="destructive"
+                    size="icon-xs"
+                    onClick={() => handleDelete(service.id!)}
+                    disabled={deleting === service.id}
+                  >
+                    {deleting === service.id ? (
+                      <Loader2 className="size-3.5 animate-spin" />
+                    ) : (
+                      <Trash2 className="size-3.5" />
+                    )}
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      {/* Inline form for add/edit */}
+      {editingService && (
+        <Card>
+          <CardHeader>
+            <CardTitle>{isNew ? "Add Service" : "Edit Service"}</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="service-name">Name</Label>
+              <Input
+                id="service-name"
+                placeholder="e.g. General Pest Treatment"
+                value={editingService.name}
+                onChange={(e) => updateField("name", e.target.value)}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="service-desc">Description</Label>
+              <Textarea
+                id="service-desc"
+                placeholder="Describe the service..."
+                value={editingService.description}
+                onChange={(e) => updateField("description", e.target.value)}
+                rows={3}
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="service-price">Base Price ($)</Label>
+                <Input
+                  id="service-price"
+                  type="number"
+                  min={0}
+                  step={0.01}
+                  value={editingService.base_price || ""}
+                  onChange={(e) =>
+                    updateField("base_price", parseFloat(e.target.value) || 0)
+                  }
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label>Duration</Label>
+                <Select
+                  value={String(editingService.duration_minutes)}
+                  onValueChange={(val) =>
+                    updateField("duration_minutes", parseInt(val ?? "60", 10))
+                  }
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {DURATION_OPTIONS.map((opt) => (
+                      <SelectItem key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <Separator />
+
+            <div className="space-y-3">
+              <div className="flex items-center gap-3">
+                <input
+                  type="checkbox"
+                  id="is-recurring"
+                  checked={editingService.is_recurring}
+                  onChange={(e) =>
+                    updateField("is_recurring", e.target.checked)
+                  }
+                  className="size-4 rounded border-border"
+                />
+                <Label htmlFor="is-recurring">
+                  This is a recurring service
+                </Label>
+              </div>
+
+              {editingService.is_recurring && (
+                <div className="space-y-2">
+                  <Label>Recurring Interval</Label>
+                  <Select
+                    value={editingService.recurring_interval ?? "quarterly"}
+                    onValueChange={(val) =>
+                      updateField("recurring_interval", val)
+                    }
+                  >
+                    <SelectTrigger className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {RECURRING_INTERVALS.map((opt) => (
+                        <SelectItem key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs text-muted-foreground">
+                    When a recurring appointment is completed, the next one is
+                    automatically scheduled at this interval.
+                  </p>
+                </div>
+              )}
+            </div>
+
+            <Separator />
+
+            <div className="space-y-3">
+              <p className="text-sm font-medium">
+                Price Modifiers (severity multipliers)
+              </p>
+              <div className="grid grid-cols-3 gap-3">
+                <div className="space-y-1">
+                  <Label htmlFor="mod-low" className="text-xs">
+                    Low
+                  </Label>
+                  <Input
+                    id="mod-low"
+                    type="number"
+                    min={0}
+                    step={0.1}
+                    value={editingService.price_modifiers.severity_low}
+                    onChange={(e) =>
+                      updateModifier(
+                        "severity_low",
+                        parseFloat(e.target.value) || 1
+                      )
+                    }
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="mod-med" className="text-xs">
+                    Medium
+                  </Label>
+                  <Input
+                    id="mod-med"
+                    type="number"
+                    min={0}
+                    step={0.1}
+                    value={editingService.price_modifiers.severity_medium}
+                    onChange={(e) =>
+                      updateModifier(
+                        "severity_medium",
+                        parseFloat(e.target.value) || 1
+                      )
+                    }
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="mod-high" className="text-xs">
+                    High
+                  </Label>
+                  <Input
+                    id="mod-high"
+                    type="number"
+                    min={0}
+                    step={0.1}
+                    value={editingService.price_modifiers.severity_high}
+                    onChange={(e) =>
+                      updateModifier(
+                        "severity_high",
+                        parseFloat(e.target.value) || 1
+                      )
+                    }
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 pt-2">
+              <Button onClick={handleSave} disabled={saving}>
+                {saving && <Loader2 className="mr-1.5 size-4 animate-spin" />}
+                {isNew ? "Add Service" : "Save Changes"}
+              </Button>
+              <Button variant="ghost" onClick={cancelEdit} disabled={saving}>
+                Cancel
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Add Service button (only when not already editing) */}
+      {!editingService && (
+        <Button variant="outline" onClick={openNewForm} className="w-full">
+          <Plus className="mr-1.5 size-4" />
+          Add Service
+        </Button>
+      )}
+    </div>
+  );
+}

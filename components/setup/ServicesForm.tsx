@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useCallback } from "react";
+import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -70,6 +71,7 @@ interface ServicesFormProps {
   companyId: string;
   initialServices: Service[];
   initialWebsiteUrl?: string;
+  nextHref?: string;
   onSave?: () => void;
 }
 
@@ -131,8 +133,10 @@ export function ServicesForm({
   companyId,
   initialServices,
   initialWebsiteUrl,
+  nextHref,
   onSave,
 }: ServicesFormProps) {
+  const router = useRouter();
   const supabase = createClient();
   const [services, setServices] = useState<Service[]>(initialServices);
   const [editingService, setEditingService] = useState<Service | null>(null);
@@ -378,6 +382,15 @@ export function ServicesForm({
       setSaving(false);
     }
   }, [scrapedServices, companyId, supabase, onSave]);
+
+  const handleContinue = useCallback(async () => {
+    if (scrapedServices?.length) {
+      await importScrapedServices();
+    }
+    if (nextHref) {
+      router.push(nextHref);
+    }
+  }, [scrapedServices, importScrapedServices, nextHref, router]);
 
   // -----------------------------------------------------------------------
   // Inline form field updater
@@ -1000,6 +1013,15 @@ export function ServicesForm({
           <Plus className="mr-1.5 size-4" />
           Add Service
         </Button>
+      )}
+
+      {nextHref && (
+        <div className="flex justify-end pt-4">
+          <Button onClick={handleContinue} disabled={saving}>
+            {saving && <Loader2 className="mr-1.5 size-4 animate-spin" />}
+            Continue
+          </Button>
+        </div>
       )}
     </div>
   );

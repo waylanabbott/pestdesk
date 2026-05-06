@@ -1,9 +1,7 @@
 import { redirect } from "next/navigation";
-import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { SetupWizard } from "@/components/setup/SetupWizard";
 import { ServicesForm } from "@/components/setup/ServicesForm";
-import { buttonVariants } from "@/components/ui/button";
 
 export default async function SetupServicesPage() {
   const supabase = await createClient();
@@ -44,13 +42,8 @@ export default async function SetupServicesPage() {
           companyId={company.id}
           initialServices={services ?? []}
           initialWebsiteUrl={company.website_url ?? ""}
+          nextHref="/setup/calendar"
         />
-
-        <div className="flex justify-end pt-4">
-          <Link href="/setup/calendar" className={buttonVariants()}>
-            Continue
-          </Link>
-        </div>
       </div>
     </div>
   );

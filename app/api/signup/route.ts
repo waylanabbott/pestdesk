@@ -3,9 +3,9 @@ import { createServiceClient } from "@/lib/supabase/server";
 
 export async function POST(request: NextRequest) {
   const body = await request.json();
-  const { user_id, name, slug, email } = body;
+  const { name, slug, email, password } = body;
 
-  if (!user_id || !name || !slug || !email) {
+  if (!name || !slug || !email || !password) {
     return NextResponse.json(
       { error: "Missing required fields" },
       { status: 400 }
@@ -14,13 +14,20 @@ export async function POST(request: NextRequest) {
 
   const supabase = createServiceClient();
 
-  // Auto-confirm the user's email so they can log in immediately
-  await supabase.auth.admin.updateUserById(user_id, {
-    email_confirm: true,
-  });
+  const { data: authData, error: authError } =
+    await supabase.auth.admin.createUser({
+      email,
+      password,
+      email_confirm: true,
+    });
+
+  if (authError) {
+    console.error("[signup] Failed to create user:", authError);
+    return NextResponse.json({ error: authError.message }, { status: 500 });
+  }
 
   const { error } = await supabase.from("companies").insert({
-    user_id,
+    user_id: authData.user.id,
     name,
     slug,
     email,
@@ -28,6 +35,7 @@ export async function POST(request: NextRequest) {
 
   if (error) {
     console.error("[signup] Failed to create company:", error);
+    await supabase.auth.admin.deleteUser(authData.user.id);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 

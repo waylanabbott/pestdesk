@@ -38,39 +38,32 @@ export default function SignupPage() {
     setError(null);
     setLoading(true);
 
-    const supabase = createClient();
-
-    const { data: authData, error: authError } = await supabase.auth.signUp({
-      email,
-      password,
-    });
-
-    if (authError) {
-      setError(authError.message);
-      setLoading(false);
-      return;
-    }
-
-    if (!authData.user) {
-      setError("Signup failed. Please try again.");
-      setLoading(false);
-      return;
-    }
-
     const companyRes = await fetch("/api/signup", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        user_id: authData.user.id,
         name: companyName,
         slug: slugify(companyName),
         email,
+        password,
       }),
     });
 
     if (!companyRes.ok) {
       const data = await companyRes.json();
-      setError(data.error || "Failed to create company");
+      setError(data.error || "Failed to create account");
+      setLoading(false);
+      return;
+    }
+
+    const supabase = createClient();
+    const { error: signInError } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+    });
+
+    if (signInError) {
+      setError(signInError.message);
       setLoading(false);
       return;
     }

@@ -3,6 +3,7 @@ import { getAvailableSlots, bookSlot } from "./google-calendar";
 import { getQuote } from "./pricing";
 import { createServiceClient } from "./supabase/server";
 import { sendRepHandoff } from "./resend";
+import { syncLeadToFieldRoutes } from "./pestroutes";
 
 let _client: Anthropic | null = null;
 function getClient() {
@@ -311,6 +312,11 @@ async function executeTool(
         is_recurring: isRecurring,
         recurring_interval: recurringInterval,
       });
+
+      // Auto-sync to FieldRoutes if connected (fire and forget)
+      syncLeadToFieldRoutes(companyId, leadId).catch((err) =>
+        console.error("[fieldroutes] auto-sync failed:", err)
+      );
 
       return {
         success: true,

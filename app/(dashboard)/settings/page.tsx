@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { BillingSection } from "./billing-section";
+import { FieldRoutesSection } from "./fieldroutes-section";
 
 export default async function SettingsPage() {
   const supabase = await createClient();
@@ -44,6 +45,14 @@ export default async function SettingsPage() {
           </div>
         </CardContent>
       </Card>
+
+      <FieldRoutesSection
+        companyId={company.id}
+        initialSubdomain={company.pestroutes_subdomain ?? null}
+        initialApiKey={company.pestroutes_api_key ?? null}
+        initialApiToken={company.pestroutes_api_token ?? null}
+        isConnected={!!(company.pestroutes_subdomain && company.pestroutes_api_key && company.pestroutes_api_token)}
+      />
 
       <BillingSection
         currentPlan={company.plan ?? "widget"}

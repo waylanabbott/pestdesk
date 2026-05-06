@@ -98,11 +98,12 @@ IMPORTANT: Group services the way a pest control company actually sells them:
 
 For each service provide:
 - name: the service name
-- description: what the service includes. For General Pest Control, list all pests covered.
+- description: what the service includes
 - base_price: one-time/initial treatment price (no $ sign). If a range, use the lower number. If not listed, estimate based on industry standards.
 - recurring_price: ongoing service price per visit. For General Pest Control, estimate ~50% of base_price if not listed (recurring is standard for general pest). For specialty services, set to null (usually one-time).
 - duration_minutes: estimated duration (30, 60, 90, or 120). Default 60.
 - service_category: "standard" or "specialty"
+- pests_covered: an array of individual pest names this service covers. For General Pest Control, list every pest type found on the website that falls under standard service (e.g. ["Ants", "Cockroaches", "Spiders", "Crickets", "Earwigs", "Flies", "Silverfish"]). For specialty services, list the specific pest (e.g. ["Bed Bugs"]). Always include common pests even if not explicitly listed on the site — a general pest control service typically covers ants, cockroaches, spiders, crickets, earwigs, and flies at minimum.
 
 Also extract the company phone number if visible.
 
@@ -116,7 +117,8 @@ Return ONLY valid JSON in this exact format, no other text:
       "recurring_price": number or null,
       "duration_minutes": number,
       "price_estimated": boolean,
-      "service_category": "standard" or "specialty"
+      "service_category": "standard" or "specialty",
+      "pests_covered": ["string"]
     }
   ],
   "phone": "string or null",

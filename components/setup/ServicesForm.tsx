@@ -29,6 +29,9 @@ import {
   Repeat,
   Shield,
   Sparkles,
+  ChevronDown,
+  ChevronRight,
+  X,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
@@ -60,6 +63,7 @@ interface ScrapedService {
   price_estimated: boolean;
   service_category: "standard" | "specialty";
   is_recurring: boolean;
+  pests_covered: string[];
 }
 
 interface ServicesFormProps {
@@ -140,6 +144,8 @@ export function ServicesForm({
   const [scrapedServices, setScrapedServices] = useState<
     ScrapedService[] | null
   >(null);
+  const [expandedCards, setExpandedCards] = useState<Set<number>>(new Set());
+  const [newPestInput, setNewPestInput] = useState("");
 
   const openNewForm = useCallback(() => {
     setEditingService(emptyService(companyId));
@@ -289,6 +295,7 @@ export function ServicesForm({
           duration_minutes: number;
           price_estimated: boolean;
           service_category?: string;
+          pests_covered?: string[];
         }) => {
           const category =
             s.service_category === "standard" || isStandardPest(s.name)
@@ -304,6 +311,7 @@ export function ServicesForm({
             recurring_price: recurringPrice,
             service_category: category,
             is_recurring: category === "standard",
+            pests_covered: s.pests_covered ?? [],
           };
         }
       );
@@ -549,6 +557,112 @@ export function ServicesForm({
                       <p className="text-xs text-amber-600">
                         Price estimated — adjust to your actual rate
                       </p>
+                    )}
+
+                    {s.pests_covered.length > 0 && (
+                      <div className="space-y-2">
+                        <button
+                          type="button"
+                          className="flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
+                          onClick={() => {
+                            setExpandedCards((prev) => {
+                              const next = new Set(prev);
+                              if (next.has(i)) next.delete(i);
+                              else next.add(i);
+                              return next;
+                            });
+                          }}
+                        >
+                          {expandedCards.has(i) ? (
+                            <ChevronDown className="size-3.5" />
+                          ) : (
+                            <ChevronRight className="size-3.5" />
+                          )}
+                          {s.pests_covered.length} pests covered — click to
+                          edit
+                        </button>
+
+                        {expandedCards.has(i) && (
+                          <div className="space-y-2 rounded-md border bg-background p-2">
+                            <div className="flex flex-wrap gap-1.5">
+                              {s.pests_covered.map((pest, pi) => (
+                                <span
+                                  key={pi}
+                                  className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-xs font-medium"
+                                >
+                                  {pest}
+                                  <button
+                                    type="button"
+                                    className="rounded-full hover:bg-destructive/20 hover:text-destructive"
+                                    onClick={() => {
+                                      const updated =
+                                        s.pests_covered.filter(
+                                          (_, idx) => idx !== pi
+                                        );
+                                      updateScraped(i, {
+                                        pests_covered: updated,
+                                        description: `Covers: ${updated.join(", ")}`,
+                                      });
+                                    }}
+                                  >
+                                    <X className="size-3" />
+                                  </button>
+                                </span>
+                              ))}
+                            </div>
+                            <div className="flex gap-1.5">
+                              <Input
+                                placeholder="Add a pest..."
+                                className="h-7 text-xs"
+                                value={
+                                  expandedCards.has(i) ? newPestInput : ""
+                                }
+                                onChange={(e) =>
+                                  setNewPestInput(e.target.value)
+                                }
+                                onKeyDown={(e) => {
+                                  if (
+                                    e.key === "Enter" &&
+                                    newPestInput.trim()
+                                  ) {
+                                    e.preventDefault();
+                                    const updated = [
+                                      ...s.pests_covered,
+                                      newPestInput.trim(),
+                                    ];
+                                    updateScraped(i, {
+                                      pests_covered: updated,
+                                      description: `Covers: ${updated.join(", ")}`,
+                                    });
+                                    setNewPestInput("");
+                                  }
+                                }}
+                              />
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                className="h-7 text-xs"
+                                onClick={() => {
+                                  if (newPestInput.trim()) {
+                                    const updated = [
+                                      ...s.pests_covered,
+                                      newPestInput.trim(),
+                                    ];
+                                    updateScraped(i, {
+                                      pests_covered: updated,
+                                      description: `Covers: ${updated.join(", ")}`,
+                                    });
+                                    setNewPestInput("");
+                                  }
+                                }}
+                              >
+                                Add
+                              </Button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
                     )}
                   </div>
                 ))}

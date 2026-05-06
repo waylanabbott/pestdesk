@@ -188,7 +188,7 @@ export function ServicesForm({
           ? editingService.recurring_interval
           : null,
         service_category: editingService.service_category,
-        price_modifiers: editingService.price_modifiers,
+        price_modifier_json: editingService.price_modifiers,
       };
 
       if (isNew) {
@@ -360,7 +360,7 @@ export function ServicesForm({
         is_recurring: s.is_recurring,
         recurring_interval: s.is_recurring ? "quarterly" : null,
         service_category: s.service_category,
-        price_modifiers: { ...defaultModifiers },
+        price_modifier_json: { ...defaultModifiers },
       }));
 
       const { data, error } = await supabase

@@ -85,8 +85,10 @@ ${textContent}
 Extract all pest control services you can find. For each service, provide:
 - name: the service name (e.g. "Ant Treatment", "General Pest Control", "Rodent Exclusion")
 - description: a brief description of what the service includes
-- base_price: the price as a number (no $ sign). If a range is given, use the lower number. If no price is listed, estimate a reasonable price based on industry standards and note it.
+- base_price: the one-time/initial treatment price as a number (no $ sign). If a range is given, use the lower number. If no price is listed, estimate a reasonable price based on industry standards and note it.
+- recurring_price: the recurring/ongoing service price per visit (if mentioned on the site). If not listed, estimate it as roughly half of base_price for standard pest services (ants, cockroaches, spiders, crickets, earwigs, flies, general pest control). For specialty services (bed bugs, termites, rodents, bees, wildlife), set to null since they're usually one-time treatments.
 - duration_minutes: estimated duration (30, 60, 90, or 120). Default to 60 if not specified.
+- service_category: "standard" if the service covers common household pests typically included in a general pest control plan (ants, cockroaches, spiders, crickets, earwigs, flies, silverfish, centipedes, general/residential pest control). "specialty" for everything else (bed bugs, termites, rodents, bees, wasps, scorpions, wildlife, commercial).
 
 Also extract the company phone number if visible.
 
@@ -97,8 +99,10 @@ Return ONLY valid JSON in this exact format, no other text:
       "name": "string",
       "description": "string",
       "base_price": number,
+      "recurring_price": number or null,
       "duration_minutes": number,
-      "price_estimated": boolean
+      "price_estimated": boolean,
+      "service_category": "standard" or "specialty"
     }
   ],
   "phone": "string or null",

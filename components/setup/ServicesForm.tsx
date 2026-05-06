@@ -285,16 +285,27 @@ export function ServicesForm({
           name: string;
           description: string;
           base_price: number;
+          recurring_price?: number | null;
           duration_minutes: number;
           price_estimated: boolean;
-        }) => ({
-          ...s,
-          recurring_price: null,
-          service_category: isStandardPest(s.name)
-            ? ("standard" as const)
-            : ("specialty" as const),
-          is_recurring: isStandardPest(s.name),
-        })
+          service_category?: string;
+        }) => {
+          const category =
+            s.service_category === "standard" || isStandardPest(s.name)
+              ? ("standard" as const)
+              : ("specialty" as const);
+          const recurringPrice =
+            s.recurring_price ??
+            (category === "standard"
+              ? Math.round(s.base_price * 0.5)
+              : null);
+          return {
+            ...s,
+            recurring_price: recurringPrice,
+            service_category: category,
+            is_recurring: category === "standard",
+          };
+        }
       );
 
       setScrapedServices(enriched);

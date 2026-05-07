@@ -13,7 +13,7 @@ export async function textToSpeechStream(
 ): Promise<ReadableStream<Uint8Array> | null> {
   try {
     const response = await fetch(
-      `${ELEVENLABS_API_URL}/text-to-speech/${getVoiceId()}/stream`,
+      `${ELEVENLABS_API_URL}/text-to-speech/${getVoiceId()}/stream?output_format=ulaw_8000`,
       {
         method: "POST",
         headers: {
@@ -23,7 +23,6 @@ export async function textToSpeechStream(
         body: JSON.stringify({
           text,
           model_id: "eleven_turbo_v2",
-          output_format: "ulaw_8000",
           voice_settings: {
             stability: 0.5,
             similarity_boost: 0.75,

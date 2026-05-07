@@ -35,9 +35,9 @@ export async function createTranscriptionStream(): Promise<TranscriptionStream> 
     Authorization: `Token ${process.env.DEEPGRAM_API_KEY!}`,
   });
 
-  console.log("[deepgram] connect() resolved, waiting for open...");
+  console.log("[deepgram] connect() resolved — socket is open");
 
-  let isOpen = false;
+  let isOpen = true;
 
   const listeners: {
     transcript: Array<(text: string, isFinal: boolean) => void>;
@@ -45,11 +45,6 @@ export async function createTranscriptionStream(): Promise<TranscriptionStream> 
     error: Array<(err: Error) => void>;
     close: Array<() => void>;
   } = { transcript: [], utterance_end: [], error: [], close: [] };
-
-  socket.on("open", () => {
-    console.log("[deepgram] Socket open");
-    isOpen = true;
-  });
 
   socket.on("message", (data) => {
     if (data.type === "UtteranceEnd") {

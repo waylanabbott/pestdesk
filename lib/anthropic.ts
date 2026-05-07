@@ -25,6 +25,7 @@ interface Company {
   ai_sign_off?: string | null;
   handoff_mode?: string | null;
   company_context?: string | null;
+  service_area?: string | null;
 }
 
 interface Service {
@@ -88,7 +89,7 @@ YOUR SIGN-OFF: "${signOff}"
 
 SERVICES OFFERED:
 ${serviceList}
-${company.company_context ? `\nABOUT THE COMPANY:\n${company.company_context}\nUse this information to answer customer questions about the business — guarantees, licensing, products, hours, etc. If a customer asks something not covered here or in the services list, hand off to a human representative.\n` : ""}
+${company.company_context ? `\nABOUT THE COMPANY:\n${company.company_context}\nUse this information to answer customer questions about the business — guarantees, licensing, products, hours, etc. If a customer asks something not covered here or in the services list, hand off to a human representative.\n` : ""}${company.service_area ? `\nSERVICE AREA:\n${company.service_area}\n\nYou MUST verify the customer's location is within the service area before quoting or booking. When they give an address:\n- If it's clearly within the service area, proceed normally.\n- If it's clearly outside (wrong state, wrong metro area, far-away zip code), politely let them know: "Unfortunately, we don't service that area. We cover [service area summary]. If you know someone in our area who needs help, we'd love to assist them!"\n- If you're unsure (no zip code, vague location), ask: "What's the zip code for that address? I just want to make sure we service your area."\nNever quote or book for an address outside the service area.\n` : ""}
 CONVERSATION STEPS:
 1. Greet the homeowner using your greeting above.
 2. Once they describe their pest issue, ask qualifying questions (one or two at a time, not all at once):

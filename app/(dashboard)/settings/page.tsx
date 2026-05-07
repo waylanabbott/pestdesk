@@ -1,6 +1,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { BillingSection } from "./billing-section";
 import { CompanyContextSection } from "./company-context-section";
+import { ServiceAreaSection } from "./service-area-section";
 import { FieldRoutesSection } from "./fieldroutes-section";
 import { getCompanyForDashboard } from "@/lib/admin";
 
@@ -33,6 +34,11 @@ export default async function SettingsPage() {
           </div>
         </CardContent>
       </Card>
+
+      <ServiceAreaSection
+        companyId={company.id}
+        initialArea={company.service_area ?? null}
+      />
 
       <CompanyContextSection
         companyId={company.id}

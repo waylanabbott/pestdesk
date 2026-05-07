@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createServiceClient } from "@/lib/supabase/server";
 
 async function getCompanyId(supabase: Awaited<ReturnType<typeof createClient>>, userId: string) {
   const { data } = await supabase
@@ -134,6 +134,58 @@ export async function PATCH(
       );
     }
 
+    if (updates.status === "booked" && updated) {
+      try {
+        const svc = createServiceClient();
+        const { data: existing } = await svc
+          .from("customers")
+          .select("id")
+          .eq("company_id", lead.company_id)
+          .eq("lead_id", id)
+          .maybeSingle();
+
+        if (!existing) {
+          const phoneMatch = updated.homeowner_phone
+            ? await svc
+                .from("customers")
+                .select("id")
+                .eq("company_id", lead.company_id)
+                .eq("phone", updated.homeowner_phone)
+                .maybeSingle()
+            : { data: null };
+
+          const emailMatch =
+            !phoneMatch?.data && updated.homeowner_email
+              ? await svc
+                  .from("customers")
+                  .select("id")
+                  .eq("company_id", lead.company_id)
+                  .eq("email", updated.homeowner_email)
+                  .maybeSingle()
+              : { data: null };
+
+          if (!phoneMatch?.data && !emailMatch?.data) {
+            const parts = (updated.homeowner_name ?? "Customer").split(" ");
+            await svc.from("customers").insert({
+              company_id: lead.company_id,
+              first_name: parts[0] || "Customer",
+              last_name: parts.slice(1).join(" ") || "",
+              email: updated.homeowner_email || null,
+              phone: updated.homeowner_phone || null,
+              address_line1: updated.address || "TBD",
+              address_city: "",
+              address_state: "",
+              address_zip: "",
+              source: "lead",
+              lead_id: id,
+            });
+          }
+        }
+      } catch (err) {
+        console.error("[lead-update] Auto-convert to customer failed:", err);
+      }
+    }
+
     return NextResponse.json(updated);
   } catch {
     return NextResponse.json(
@@ -162,19 +214,28 @@ export async function DELETE(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const { data: lead } = await supabase
+    // Verify ownership with user's session
+    const companyId = await getCompanyId(supabase, user.id);
+    if (!companyId) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
+    // Use service client for the actual delete to bypass RLS
+    const svc = createServiceClient();
+
+    const { data: lead } = await svc
       .from("leads")
       .select("company_id")
       .eq("id", id)
       .single();
 
-    const companyId = await getCompanyId(supabase, user.id);
-    if (!lead || !companyId || companyId !== lead.company_id) {
+    if (!lead || lead.company_id !== companyId) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    await supabase.from("messages").delete().eq("lead_id", id);
-    const { error } = await supabase.from("leads").delete().eq("id", id);
+    await svc.from("messages").delete().eq("lead_id", id);
+    await svc.from("appointments").delete().eq("lead_id", id);
+    const { error } = await svc.from("leads").delete().eq("id", id);
 
     if (error) {
       console.error("Failed to delete lead:", error);
@@ -185,7 +246,8 @@ export async function DELETE(
     }
 
     return NextResponse.json({ deleted: true });
-  } catch {
+  } catch (err) {
+    console.error("Delete error:", err);
     return NextResponse.json(
       { error: "Internal server error" },
       { status: 500 }

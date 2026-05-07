@@ -23,10 +23,14 @@ export function WidgetCodeBlock({ companyId }: WidgetCodeBlockProps) {
   const [copied, setCopied] = useState(false);
   const [completing, setCompleting] = useState(false);
 
+  const appUrl = typeof window !== "undefined"
+    ? window.location.origin
+    : "https://pestdesk.vercel.app";
+
   const snippet = `<script>
   var PESTDESK_COMPANY_ID = '${companyId}';
 </script>
-<script src="https://pestdesk.ai/embed.js"></script>`;
+<script src="${appUrl}/embed.js"></script>`;
 
   async function handleCopy() {
     try {

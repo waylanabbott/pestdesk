@@ -12,7 +12,7 @@ import { chat as aiChat } from "./anthropic";
 import { createServiceClient } from "./supabase/server";
 import { transferCall } from "./twilio";
 
-const PORT = parseInt(process.env.VOICE_WS_PORT || "8081", 10);
+const PORT = parseInt(process.env.PORT || process.env.VOICE_WS_PORT || "8081", 10);
 
 interface TwilioMediaMessage {
   event: "connected" | "start" | "media" | "stop" | "mark";

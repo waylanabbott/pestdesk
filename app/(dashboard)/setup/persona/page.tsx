@@ -6,14 +6,17 @@ import { getCompanyForDashboard } from "@/lib/admin";
 
 export default async function SetupPersonaPage() {
   const { company } = await getCompanyForDashboard();
+  const editing = !!company.onboarding_complete;
 
   return (
     <div className="mx-auto max-w-2xl py-8 px-4">
-      <SetupWizard currentStep={1} />
+      {!editing && <SetupWizard currentStep={1} />}
 
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-bold">Customize Your AI</h1>
+          <h1 className="text-2xl font-bold">
+            {editing ? "Edit AI Persona" : "Customize Your AI"}
+          </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Give your AI receptionist a name and personality that matches your
             business.
@@ -35,10 +38,16 @@ export default async function SetupPersonaPage() {
           }}
         />
 
-        <div className="flex justify-end pt-4">
-          <Link href="/setup/services" className={buttonVariants()}>
-            Continue
-          </Link>
+        <div className="flex justify-end gap-3 pt-4">
+          {editing ? (
+            <Link href="/setup" className={buttonVariants({ variant: "outline" })}>
+              Back to Setup
+            </Link>
+          ) : (
+            <Link href="/setup/services" className={buttonVariants()}>
+              Continue
+            </Link>
+          )}
         </div>
       </div>
     </div>

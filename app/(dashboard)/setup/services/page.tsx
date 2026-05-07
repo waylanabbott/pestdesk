@@ -4,6 +4,7 @@ import { getCompanyForDashboard } from "@/lib/admin";
 
 export default async function SetupServicesPage() {
   const { supabase, company } = await getCompanyForDashboard();
+  const editing = !!company.onboarding_complete;
 
   const { data: services } = await supabase
     .from("services")
@@ -13,14 +14,17 @@ export default async function SetupServicesPage() {
 
   return (
     <div className="mx-auto max-w-2xl py-8 px-4">
-      <SetupWizard currentStep={2} />
+      {!editing && <SetupWizard currentStep={2} />}
 
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-bold">Services & Pricing</h1>
+          <h1 className="text-2xl font-bold">
+            {editing ? "Edit Services & Pricing" : "Services & Pricing"}
+          </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Add the pest control services you offer. These will be shown to
-            customers through the AI chat widget.
+            {editing
+              ? "Update your services, prices, and billing intervals. Changes take effect immediately."
+              : "Add the pest control services you offer. These will be shown to customers through the AI chat widget."}
           </p>
         </div>
 
@@ -28,7 +32,7 @@ export default async function SetupServicesPage() {
           companyId={company.id}
           initialServices={services ?? []}
           initialWebsiteUrl={company.website_url ?? ""}
-          nextHref="/setup/calendar"
+          nextHref={editing ? "/setup" : "/setup/calendar"}
         />
       </div>
     </div>

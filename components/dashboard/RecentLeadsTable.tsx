@@ -67,7 +67,18 @@ function InfoItem({
   );
 }
 
-export function RecentLeadsTable({ leads }: { leads: Lead[] }) {
+interface ChatMessage {
+  role: string;
+  content: string;
+}
+
+export function RecentLeadsTable({
+  leads,
+  messagesByLead,
+}: {
+  leads: Lead[];
+  messagesByLead: Record<string, ChatMessage[]>;
+}) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
   if (leads.length === 0) {
@@ -82,6 +93,7 @@ export function RecentLeadsTable({ leads }: { leads: Lead[] }) {
     <div className="divide-y">
       {leads.map((lead) => {
         const isExpanded = expandedId === lead.id;
+        const messages = messagesByLead[lead.id] ?? [];
         return (
           <div key={lead.id}>
             {/* Row */}
@@ -121,7 +133,8 @@ export function RecentLeadsTable({ leads }: { leads: Lead[] }) {
             {/* Expanded detail */}
             {isExpanded && (
               <div className="border-t bg-muted/30 px-4 py-4 space-y-4">
-                {lead.summary && (
+                {/* Summary or chat preview */}
+                {lead.summary ? (
                   <div className="rounded-lg border bg-background p-3">
                     <div className="flex items-center gap-2 mb-1.5">
                       <MessageSquare className="size-3.5 text-primary" />
@@ -131,7 +144,36 @@ export function RecentLeadsTable({ leads }: { leads: Lead[] }) {
                     </div>
                     <p className="text-sm leading-relaxed">{lead.summary}</p>
                   </div>
-                )}
+                ) : messages.length > 0 ? (
+                  <div className="rounded-lg border bg-background p-3">
+                    <div className="flex items-center gap-2 mb-2">
+                      <MessageSquare className="size-3.5 text-primary" />
+                      <span className="text-xs font-medium text-primary">
+                        Recent Chat
+                      </span>
+                    </div>
+                    <div className="space-y-2">
+                      {messages.map((msg, i) => (
+                        <div key={i} className="flex gap-2 text-sm">
+                          <span
+                            className={`shrink-0 text-xs font-medium ${
+                              msg.role === "user"
+                                ? "text-foreground"
+                                : "text-muted-foreground"
+                            }`}
+                          >
+                            {msg.role === "user"
+                              ? lead.homeowner_name ?? "Customer"
+                              : "AI"}:
+                          </span>
+                          <span className="text-muted-foreground line-clamp-2">
+                            {msg.content}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
 
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="space-y-2">

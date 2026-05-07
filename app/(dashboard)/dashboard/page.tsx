@@ -46,6 +46,29 @@ export default async function DashboardPage() {
     .order("created_at", { ascending: false })
     .limit(10);
 
+  // Load last few messages per lead for the expanded preview
+  const leadIds = (recentLeads ?? []).map((l) => l.id);
+  const { data: allMessages } = leadIds.length > 0
+    ? await supabase
+        .from("messages")
+        .select("lead_id, role, content")
+        .in("lead_id", leadIds)
+        .order("created_at", { ascending: false })
+        .limit(100)
+    : { data: [] };
+
+  // Group last 4 messages per lead (reversed to chronological)
+  const messagesByLead: Record<string, Array<{ role: string; content: string }>> = {};
+  for (const msg of allMessages ?? []) {
+    if (!messagesByLead[msg.lead_id]) messagesByLead[msg.lead_id] = [];
+    if (messagesByLead[msg.lead_id].length < 4) {
+      messagesByLead[msg.lead_id].push({ role: msg.role, content: msg.content });
+    }
+  }
+  for (const id of Object.keys(messagesByLead)) {
+    messagesByLead[id].reverse();
+  }
+
   const total = totalLeads ?? 0;
   const booked = bookedCount ?? 0;
   const quoted = quotedCount ?? 0;
@@ -144,7 +167,7 @@ export default async function DashboardPage() {
           <CardTitle>Recent Leads</CardTitle>
         </CardHeader>
         <CardContent>
-          <RecentLeadsTable leads={recentLeads ?? []} />
+          <RecentLeadsTable leads={recentLeads ?? []} messagesByLead={messagesByLead} />
         </CardContent>
       </Card>
     </div>

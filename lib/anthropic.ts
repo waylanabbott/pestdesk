@@ -24,6 +24,7 @@ interface Company {
   ai_greeting?: string | null;
   ai_sign_off?: string | null;
   handoff_mode?: string | null;
+  company_context?: string | null;
 }
 
 interface Service {
@@ -87,7 +88,7 @@ YOUR SIGN-OFF: "${signOff}"
 
 SERVICES OFFERED:
 ${serviceList}
-
+${company.company_context ? `\nABOUT THE COMPANY:\n${company.company_context}\nUse this information to answer customer questions about the business — guarantees, licensing, products, hours, etc. If a customer asks something not covered here or in the services list, hand off to a human representative.\n` : ""}
 CONVERSATION STEPS:
 1. Greet the homeowner using your greeting above.
 2. Once they describe their pest issue, ask qualifying questions (one or two at a time, not all at once):

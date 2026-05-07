@@ -21,25 +21,58 @@ function getFromNumber(): string {
 // TwiML generation
 // ---------------------------------------------------------------------------
 
-export function generateVoiceGreetingTwiml(
+export function generateInboundTwiml(
   companyName: string,
-  streamUrl: string
+  streamUrl: string,
+  companyId: string,
+  dtmfActionUrl: string
 ): string {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <Response>
-  <Say voice="Polly.Joanna">Thank you for calling ${escapeXml(companyName)}. One moment please.</Say>
+  <Gather numDigits="1" action="${escapeXml(dtmfActionUrl)}?company_id=${escapeXml(companyId)}" method="POST" timeout="3">
+    <Say voice="Polly.Joanna">Thank you for calling ${escapeXml(companyName)}. Press 1 at any time to speak with a representative, or stay on the line for assistance.</Say>
+  </Gather>
   <Connect>
-    <Stream url="${escapeXml(streamUrl)}" />
+    <Stream url="${escapeXml(streamUrl)}">
+      <Parameter name="company_id" value="${escapeXml(companyId)}" />
+    </Stream>
   </Connect>
 </Response>`;
 }
 
-export function generateHoldTwiml(): string {
+export function generateTransferTwiml(companyPhone: string): string {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <Response>
   <Say voice="Polly.Joanna">Please hold while I connect you with a representative.</Say>
-  <Play loop="3">http://com.twilio.sounds.music.s3.amazonaws.com/MARKOVICHAMP-B8.mp3</Play>
+  <Dial>${escapeXml(companyPhone)}</Dial>
+  <Say voice="Polly.Joanna">We were unable to connect your call. Please try again later. Goodbye.</Say>
 </Response>`;
+}
+
+export function generateFallbackTwiml(companyName: string): string {
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<Response>
+  <Say voice="Polly.Joanna">Thank you for calling ${escapeXml(companyName)}. We are experiencing technical difficulties. Please call back later or leave a message on our website. Goodbye.</Say>
+</Response>`;
+}
+
+// ---------------------------------------------------------------------------
+// Call management (warm transfer)
+// ---------------------------------------------------------------------------
+
+export async function transferCall(
+  callSid: string,
+  companyPhone: string
+): Promise<boolean> {
+  try {
+    await getClient().calls(callSid).update({
+      twiml: generateTransferTwiml(companyPhone),
+    });
+    return true;
+  } catch (err) {
+    console.error("[twilio] Failed to transfer call:", err);
+    return false;
+  }
 }
 
 // ---------------------------------------------------------------------------

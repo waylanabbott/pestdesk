@@ -6,15 +6,16 @@
  * Default port: 8081 (set VOICE_WS_PORT to override)
  */
 import { WebSocketServer, WebSocket } from "ws";
-import { createTranscriptionStream } from "./deepgram";
+import { createTranscriptionStream, type TranscriptionStream } from "./deepgram";
 import { textToSpeechBuffer } from "./elevenlabs";
 import { chat as aiChat } from "./anthropic";
 import { createServiceClient } from "./supabase/server";
+import { transferCall } from "./twilio";
 
 const PORT = parseInt(process.env.VOICE_WS_PORT || "8081", 10);
 
 interface TwilioMediaMessage {
-  event: "connected" | "start" | "media" | "stop";
+  event: "connected" | "start" | "media" | "stop" | "mark";
   sequenceNumber?: string;
   start?: {
     streamSid: string;
@@ -25,7 +26,10 @@ interface TwilioMediaMessage {
     track: string;
     chunk: string;
     timestamp: string;
-    payload: string; // base64 mulaw audio
+    payload: string;
+  };
+  mark?: {
+    name: string;
   };
   streamSid?: string;
 }
@@ -37,11 +41,13 @@ interface CallSession {
   leadId: string;
   messages: Array<{ role: "user" | "assistant"; content: string }>;
   transcriptBuffer: string;
-  silenceTimer: ReturnType<typeof setTimeout> | null;
+  isSpeaking: boolean;
+  isProcessing: boolean;
+  pendingAudioMarks: Set<string>;
+  markCounter: number;
 }
 
 async function initSession(
-  callSid: string,
   companyId: string
 ): Promise<{ leadId: string }> {
   const supabase = createServiceClient();
@@ -61,7 +67,7 @@ async function initSession(
 
 function handleConnection(ws: WebSocket) {
   let session: CallSession | null = null;
-  let sttStream: Awaited<ReturnType<typeof createTranscriptionStream>> | null = null;
+  let sttStream: TranscriptionStream | null = null;
 
   ws.on("message", async (raw) => {
     let msg: TwilioMediaMessage;
@@ -73,14 +79,13 @@ function handleConnection(ws: WebSocket) {
 
     switch (msg.event) {
       case "connected":
-        console.log("[voice] Twilio connected");
+        console.log("[voice] Twilio stream connected");
         break;
 
       case "start": {
         const streamSid = msg.start!.streamSid;
         const callSid = msg.start!.callSid;
-        const companyId =
-          msg.start!.customParameters?.company_id ?? "";
+        const companyId = msg.start!.customParameters?.company_id ?? "";
 
         if (!companyId) {
           console.error("[voice] No company_id in stream parameters");
@@ -88,7 +93,7 @@ function handleConnection(ws: WebSocket) {
           return;
         }
 
-        const { leadId } = await initSession(callSid, companyId);
+        const { leadId } = await initSession(companyId);
 
         session = {
           streamSid,
@@ -97,44 +102,72 @@ function handleConnection(ws: WebSocket) {
           leadId,
           messages: [],
           transcriptBuffer: "",
-          silenceTimer: null,
+          isSpeaking: false,
+          isProcessing: false,
+          pendingAudioMarks: new Set(),
+          markCounter: 0,
         };
 
-        // Start Deepgram STT
         sttStream = await createTranscriptionStream();
 
         sttStream.on("transcript", (text: string, isFinal: boolean) => {
           if (!session) return;
 
           if (isFinal) {
-            session.transcriptBuffer += (session.transcriptBuffer ? " " : "") + text;
-
-            // Reset silence timer — process after 1.5s of silence
-            if (session.silenceTimer) clearTimeout(session.silenceTimer);
-            session.silenceTimer = setTimeout(() => {
-              processUtterance(ws, session!);
-            }, 1500);
+            session.transcriptBuffer +=
+              (session.transcriptBuffer ? " " : "") + text;
           }
+
+          // If user starts speaking while we're playing audio, interrupt
+          if (session.pendingAudioMarks.size > 0 && !session.isSpeaking) {
+            session.isSpeaking = true;
+            clearTwilioAudio(ws, session.streamSid);
+            session.pendingAudioMarks.clear();
+          }
+        });
+
+        // UtteranceEnd fires when the speaker stops talking
+        sttStream.on("utterance_end", () => {
+          if (!session || !session.transcriptBuffer.trim()) return;
+          session.isSpeaking = false;
+          processUtterance(ws, session);
         });
 
         sttStream.on("error", (err: Error) => {
           console.error("[voice] STT error:", err);
         });
 
-        // Send initial greeting via TTS
+        // Send initial greeting
         const supabase = createServiceClient();
         const { data: company } = await supabase
           .from("companies")
-          .select("name")
+          .select("name, ai_name, ai_greeting")
           .eq("id", companyId)
           .single();
 
-        const greeting = `Hi, thanks for calling ${company?.name ?? "us"}! How can I help you today?`;
+        const aiName = company?.ai_name || "Alex";
+        const greeting =
+          (
+            company?.ai_greeting ||
+            "Hi, this is {ai_name} with {company_name}! How can I help you today?"
+          )
+            .replace(/\{ai_name\}/g, aiName)
+            .replace(/\{company_name\}/g, company?.name ?? "us");
+
         session.messages.push({ role: "assistant", content: greeting });
+
+        // Save greeting to DB
+        await supabase.from("messages").insert({
+          lead_id: session.leadId,
+          company_id: session.companyId,
+          role: "assistant",
+          content: greeting,
+          channel: "voice",
+        });
 
         const audioBuffer = await textToSpeechBuffer(greeting);
         if (audioBuffer) {
-          sendAudioToTwilio(ws, session.streamSid, audioBuffer);
+          sendAudioToTwilio(ws, session, audioBuffer);
         }
 
         break;
@@ -144,6 +177,12 @@ function handleConnection(ws: WebSocket) {
         if (!sttStream || !msg.media?.payload) break;
         const audio = Buffer.from(msg.media.payload, "base64");
         sttStream.send(audio);
+        break;
+      }
+
+      case "mark": {
+        if (!session || !msg.mark?.name) break;
+        session.pendingAudioMarks.delete(msg.mark.name);
         break;
       }
 
@@ -166,7 +205,6 @@ function handleConnection(ws: WebSocket) {
   });
 
   function cleanup() {
-    if (session?.silenceTimer) clearTimeout(session.silenceTimer);
     sttStream?.close();
     session = null;
     sttStream = null;
@@ -175,15 +213,17 @@ function handleConnection(ws: WebSocket) {
 
 async function processUtterance(ws: WebSocket, session: CallSession) {
   const userText = session.transcriptBuffer.trim();
-  if (!userText) return;
+  if (!userText || session.isProcessing) return;
+
   session.transcriptBuffer = "";
+  session.isProcessing = true;
 
   console.log(`[voice] User said: "${userText}"`);
 
   session.messages.push({ role: "user", content: userText });
 
-  // Save user message to DB
   const supabase = createServiceClient();
+
   await supabase.from("messages").insert({
     lead_id: session.leadId,
     company_id: session.companyId,
@@ -192,20 +232,24 @@ async function processUtterance(ws: WebSocket, session: CallSession) {
     channel: "voice",
   });
 
-  // Get company + services for AI
   const { data: company } = await supabase
     .from("companies")
-    .select("id, name, phone, email")
+    .select("id, name, phone, email, ai_name, ai_greeting, ai_sign_off, handoff_mode, company_context")
     .eq("id", session.companyId)
     .single();
 
   const { data: services } = await supabase
     .from("services")
-    .select("id, name, description, base_price, recurring_price, duration_minutes, service_category")
+    .select(
+      "id, name, description, base_price, recurring_price, duration_minutes, service_category"
+    )
     .eq("company_id", session.companyId)
     .eq("active", true);
 
-  if (!company) return;
+  if (!company) {
+    session.isProcessing = false;
+    return;
+  }
 
   const result = await aiChat(
     company,
@@ -217,7 +261,6 @@ async function processUtterance(ws: WebSocket, session: CallSession) {
 
   session.messages.push({ role: "assistant", content: result.response });
 
-  // Save assistant message
   await supabase.from("messages").insert({
     lead_id: session.leadId,
     company_id: session.companyId,
@@ -226,30 +269,71 @@ async function processUtterance(ws: WebSocket, session: CallSession) {
     channel: "voice",
   });
 
-  // Convert to speech and send
+  // Check if the AI requested a handoff
+  const handoffCall = result.toolCalls.find(
+    (tc) => tc.name === "request_handoff"
+  );
+  if (handoffCall && company.phone) {
+    const audioBuffer = await textToSpeechBuffer(result.response);
+    if (audioBuffer) {
+      sendAudioToTwilio(ws, session, audioBuffer);
+    }
+    // Wait a moment for the audio to play, then transfer
+    setTimeout(async () => {
+      const transferred = await transferCall(session.callSid, company.phone!);
+      if (!transferred) {
+        console.error("[voice] Transfer failed for call", session.callSid);
+      }
+    }, 3000);
+    session.isProcessing = false;
+    return;
+  }
+
   const audioBuffer = await textToSpeechBuffer(result.response);
   if (audioBuffer) {
-    sendAudioToTwilio(ws, session.streamSid, audioBuffer);
+    sendAudioToTwilio(ws, session, audioBuffer);
   }
+
+  session.isProcessing = false;
 }
 
 function sendAudioToTwilio(
   ws: WebSocket,
-  streamSid: string,
+  session: CallSession,
   audio: Buffer
 ) {
-  const CHUNK_SIZE = 320; // 20ms of mulaw at 8000Hz
+  // 20ms of mulaw at 8000Hz = 160 bytes
+  const CHUNK_SIZE = 160;
   for (let i = 0; i < audio.length; i += CHUNK_SIZE) {
     const chunk = audio.subarray(i, i + CHUNK_SIZE);
-    const payload = JSON.stringify({
-      event: "media",
-      streamSid,
-      media: {
-        payload: chunk.toString("base64"),
-      },
-    });
-    ws.send(payload);
+    ws.send(
+      JSON.stringify({
+        event: "media",
+        streamSid: session.streamSid,
+        media: { payload: chunk.toString("base64") },
+      })
+    );
   }
+
+  // Send a mark so we know when this audio finishes playing
+  const markName = `audio_${++session.markCounter}`;
+  session.pendingAudioMarks.add(markName);
+  ws.send(
+    JSON.stringify({
+      event: "mark",
+      streamSid: session.streamSid,
+      mark: { name: markName },
+    })
+  );
+}
+
+function clearTwilioAudio(ws: WebSocket, streamSid: string) {
+  ws.send(
+    JSON.stringify({
+      event: "clear",
+      streamSid,
+    })
+  );
 }
 
 // ---------------------------------------------------------------------------

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { generateVoiceGreetingTwiml } from "@/lib/twilio";
+import { generateInboundTwiml, generateFallbackTwiml } from "@/lib/twilio";
 import { createServiceClient } from "@/lib/supabase/server";
 
 export async function POST(request: NextRequest) {
@@ -27,11 +27,27 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const wsHost = process.env.VOICE_WS_HOST || "localhost:8081";
+  const wsHost = process.env.VOICE_WS_HOST;
+  if (!wsHost) {
+    console.error("[voice] VOICE_WS_HOST not configured");
+    return new NextResponse(generateFallbackTwiml(company.name), {
+      headers: { "Content-Type": "text/xml" },
+    });
+  }
+
   const wsProtocol = wsHost.includes("localhost") ? "ws" : "wss";
   const streamUrl = `${wsProtocol}://${wsHost}`;
 
-  const twiml = generateVoiceGreetingTwiml(company.name, streamUrl);
+  const host = request.headers.get("host") ?? "localhost:3000";
+  const protocol = host.includes("localhost") ? "http" : "https";
+  const dtmfActionUrl = `${protocol}://${host}/api/voice/dtmf`;
+
+  const twiml = generateInboundTwiml(
+    company.name,
+    streamUrl,
+    company.id,
+    dtmfActionUrl
+  );
 
   return new NextResponse(twiml, {
     headers: { "Content-Type": "text/xml" },

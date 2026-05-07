@@ -107,6 +107,17 @@ For each service provide:
 
 Also extract the company phone number if visible.
 
+Also extract a "company_context" block — a short paragraph (3-6 sentences) summarizing key facts about the business that a receptionist would need to know. Include things like:
+- Whether they offer free inspections
+- Guarantees or warranties (e.g. satisfaction guarantee, re-treatment policy)
+- Licensing info
+- Eco-friendly/pet-safe products
+- Years in business or family-owned status
+- Service hours
+- Anything else a customer might ask about that isn't captured in the services list
+
+Write it in second person as if briefing the receptionist: "The company offers..." / "They use..." — keep it factual, not salesy.
+
 Return ONLY valid JSON in this exact format, no other text:
 {
   "services": [
@@ -122,7 +133,8 @@ Return ONLY valid JSON in this exact format, no other text:
     }
   ],
   "phone": "string or null",
-  "company_name": "string or null"
+  "company_name": "string or null",
+  "company_context": "string"
 }`,
         },
       ],
@@ -149,6 +161,13 @@ Return ONLY valid JSON in this exact format, no other text:
     }
 
     const extracted = JSON.parse(jsonMatch[0]);
+
+    if (extracted.company_context) {
+      await supabase
+        .from("companies")
+        .update({ company_context: extracted.company_context })
+        .eq("id", company_id);
+    }
 
     return NextResponse.json(extracted);
   } catch (err) {

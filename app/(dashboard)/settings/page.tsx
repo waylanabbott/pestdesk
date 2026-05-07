@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { BillingSection } from "./billing-section";
+import { CompanyContextSection } from "./company-context-section";
 import { FieldRoutesSection } from "./fieldroutes-section";
 
 export default async function SettingsPage() {
@@ -45,6 +46,11 @@ export default async function SettingsPage() {
           </div>
         </CardContent>
       </Card>
+
+      <CompanyContextSection
+        companyId={company.id}
+        initialContext={company.company_context ?? null}
+      />
 
       <FieldRoutesSection
         companyId={company.id}

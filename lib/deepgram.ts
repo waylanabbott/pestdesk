@@ -12,6 +12,7 @@ export interface TranscriptionStream {
   send(audio: Buffer): void;
   close(): void;
   on(event: "transcript", cb: (text: string, isFinal: boolean) => void): void;
+  on(event: "utterance_end", cb: () => void): void;
   on(event: "error", cb: (err: Error) => void): void;
   on(event: "close", cb: () => void): void;
 }
@@ -24,21 +25,27 @@ export async function createTranscriptionStream(): Promise<TranscriptionStream> 
     language: "en-US",
     smart_format: "true",
     encoding: "mulaw",
-    sample_rate: 8000 as never,
-    channels: 1 as never,
+    sample_rate: 8000,
+    channels: 1,
     interim_results: "true",
-    endpointing: 300 as never,
-    utterance_end_ms: 1000 as never,
+    endpointing: 300,
+    utterance_end_ms: 1000,
     Authorization: `Token ${process.env.DEEPGRAM_API_KEY!}`,
   });
 
   const listeners: {
     transcript: Array<(text: string, isFinal: boolean) => void>;
+    utterance_end: Array<() => void>;
     error: Array<(err: Error) => void>;
     close: Array<() => void>;
-  } = { transcript: [], error: [], close: [] };
+  } = { transcript: [], utterance_end: [], error: [], close: [] };
 
   socket.on("message", (data) => {
+    if (data.type === "UtteranceEnd") {
+      for (const cb of listeners.utterance_end) cb();
+      return;
+    }
+
     if (data.type === "Results") {
       const transcript = data.channel?.alternatives?.[0]?.transcript;
       if (transcript && transcript.trim().length > 0) {
@@ -57,9 +64,7 @@ export async function createTranscriptionStream(): Promise<TranscriptionStream> 
   });
 
   socket.on("close", () => {
-    for (const cb of listeners.close) {
-      cb();
-    }
+    for (const cb of listeners.close) cb();
   });
 
   return {
@@ -69,10 +74,9 @@ export async function createTranscriptionStream(): Promise<TranscriptionStream> 
     close() {
       socket.sendCloseStream({ type: "CloseStream" });
     },
-    on(event: "transcript" | "error" | "close", cb: never) {
+    on(event: string, cb: never) {
       if (event in listeners) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (listeners as any)[event].push(cb);
+        (listeners as Record<string, Array<unknown>>)[event].push(cb);
       }
     },
   };

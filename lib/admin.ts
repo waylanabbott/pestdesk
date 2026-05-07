@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 
-const ADMIN_EMAILS = ["waylan@getdavid.ai"];
+const ADMIN_EMAILS = ["waylan@getdavid.ai", "waylan.abbott@gmail.com"];
 
 export const IMPERSONATE_COOKIE = "pestdesk_admin_company";
 

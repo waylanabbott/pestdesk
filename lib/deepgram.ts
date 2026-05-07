@@ -20,6 +20,8 @@ export interface TranscriptionStream {
 export async function createTranscriptionStream(): Promise<TranscriptionStream> {
   const client = getClient();
 
+  console.log("[deepgram] Creating transcription stream...");
+
   const socket = await client.listen.v1.connect({
     model: "nova-2",
     language: "en-US",
@@ -32,6 +34,8 @@ export async function createTranscriptionStream(): Promise<TranscriptionStream> 
     utterance_end_ms: 1000,
     Authorization: `Token ${process.env.DEEPGRAM_API_KEY!}`,
   });
+
+  console.log("[deepgram] connect() resolved, waiting for open...");
 
   let isOpen = false;
 

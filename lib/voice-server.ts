@@ -87,6 +87,8 @@ function handleConnection(ws: WebSocket) {
         const callSid = msg.start!.callSid;
         const companyId = msg.start!.customParameters?.company_id ?? "";
 
+        console.log("[voice] Stream start — company:", companyId, "call:", callSid);
+
         if (!companyId) {
           console.error("[voice] No company_id in stream parameters");
           ws.close();
@@ -94,6 +96,7 @@ function handleConnection(ws: WebSocket) {
         }
 
         const { leadId } = await initSession(companyId);
+        console.log("[voice] Session initialized — lead:", leadId);
 
         session = {
           streamSid,
@@ -108,7 +111,13 @@ function handleConnection(ws: WebSocket) {
           markCounter: 0,
         };
 
-        sttStream = await createTranscriptionStream();
+        try {
+          sttStream = await createTranscriptionStream();
+          console.log("[voice] STT stream created");
+        } catch (err) {
+          console.error("[voice] STT stream creation failed:", err);
+          break;
+        }
 
         sttStream.on("transcript", (text: string, isFinal: boolean) => {
           if (!session) return;

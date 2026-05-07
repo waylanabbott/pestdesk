@@ -106,7 +106,13 @@ export function RecentLeadsTable({
   async function deleteLead(leadId: string) {
     setActing(leadId);
     try {
-      await fetch(`/api/leads/${leadId}`, { method: "DELETE" });
+      const res = await fetch(`/api/leads/${leadId}`, { method: "DELETE" });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        console.error("Delete failed:", body);
+        alert(body.error ?? "Failed to delete lead");
+        return;
+      }
       setConfirmDelete(null);
       setExpandedId(null);
       router.refresh();

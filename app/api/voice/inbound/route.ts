@@ -46,11 +46,14 @@ export async function POST(request: NextRequest) {
   const protocol = host.includes("localhost") ? "http" : "https";
   const dtmfActionUrl = `${protocol}://${host}/api/voice/dtmf`;
 
+  const callerPhone = formData.get("From") as string | null;
+
   const twiml = generateInboundTwiml(
     company.name,
     streamUrl,
     company.id,
-    dtmfActionUrl
+    dtmfActionUrl,
+    callerPhone
   );
 
   return new NextResponse(twiml, {

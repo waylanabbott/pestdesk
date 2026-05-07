@@ -39,6 +39,7 @@ interface CallSession {
   callSid: string;
   companyId: string;
   leadId: string;
+  callerPhone: string | null;
   messages: Array<{ role: "user" | "assistant"; content: string }>;
   transcriptBuffer: string;
   isSpeaking: boolean;
@@ -49,21 +50,25 @@ interface CallSession {
 }
 
 async function initSession(
-  companyId: string
+  companyId: string,
+  callerPhone: string | null
 ): Promise<{ leadId: string }> {
   const supabase = createServiceClient();
 
-  // Create a tracking lead — won't show on dashboard until contact info is collected
+  const insert: Record<string, unknown> = {
+    company_id: companyId,
+    channel: "voice",
+    status: "tracking",
+  };
+  if (callerPhone) {
+    insert.homeowner_phone = callerPhone;
+  }
+
   const { data: lead } = await supabase
     .from("leads")
-    .insert({
-      company_id: companyId,
-      channel: "voice",
-      status: "tracking",
-    })
+    .insert(insert)
     .select("id")
     .single();
-
 
   return { leadId: lead?.id ?? "" };
 }
@@ -89,8 +94,9 @@ function handleConnection(ws: WebSocket) {
         const streamSid = msg.start!.streamSid;
         const callSid = msg.start!.callSid;
         const companyId = msg.start!.customParameters?.company_id ?? "";
+        const callerPhone = msg.start!.customParameters?.caller_phone ?? null;
 
-        console.log("[voice] Stream start — company:", companyId, "call:", callSid);
+        console.log("[voice] Stream start — company:", companyId, "call:", callSid, "caller:", callerPhone);
 
         if (!companyId) {
           console.error("[voice] No company_id in stream parameters");
@@ -98,7 +104,7 @@ function handleConnection(ws: WebSocket) {
           return;
         }
 
-        const { leadId } = await initSession(companyId);
+        const { leadId } = await initSession(companyId, callerPhone);
         console.log("[voice] Session initialized — lead:", leadId);
 
         session = {
@@ -106,6 +112,7 @@ function handleConnection(ws: WebSocket) {
           callSid,
           companyId,
           leadId,
+          callerPhone,
           messages: [],
           transcriptBuffer: "",
           isSpeaking: false,

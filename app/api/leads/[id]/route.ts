@@ -235,6 +235,7 @@ export async function DELETE(
 
     await svc.from("messages").delete().eq("lead_id", id);
     await svc.from("appointments").delete().eq("lead_id", id);
+    await svc.from("customers").update({ lead_id: null }).eq("lead_id", id);
     const { error } = await svc.from("leads").delete().eq("id", id);
 
     if (error) {

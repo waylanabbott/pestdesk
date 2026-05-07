@@ -25,13 +25,17 @@ export function generateInboundTwiml(
   companyName: string,
   streamUrl: string,
   companyId: string,
-  dtmfActionUrl: string
+  dtmfActionUrl: string,
+  callerPhone?: string | null
 ): string {
+  const callerParam = callerPhone
+    ? `\n      <Parameter name="caller_phone" value="${escapeXml(callerPhone)}" />`
+    : "";
   return `<?xml version="1.0" encoding="UTF-8"?>
 <Response>
   <Connect>
     <Stream url="${escapeXml(streamUrl)}">
-      <Parameter name="company_id" value="${escapeXml(companyId)}" />
+      <Parameter name="company_id" value="${escapeXml(companyId)}" />${callerParam}
     </Stream>
   </Connect>
 </Response>`;

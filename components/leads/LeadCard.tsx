@@ -9,8 +9,8 @@ export interface Lead {
   id: string;
   company_id: string;
   homeowner_name: string | null;
-  phone: string | null;
-  email: string | null;
+  homeowner_phone: string | null;
+  homeowner_email: string | null;
   address: string | null;
   pest_type: string | null;
   severity: string | null;
@@ -18,8 +18,9 @@ export interface Lead {
   channel: string;
   quoted_price: number | null;
   summary: string | null;
-  booking_date: string | null;
-  booking_time: string | null;
+  booked_at: string | null;
+  preferred_date: string | null;
+  preferred_time_slot: string | null;
   created_at: string;
   updated_at: string;
 }

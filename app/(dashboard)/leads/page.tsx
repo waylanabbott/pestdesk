@@ -10,5 +10,5 @@ export default async function LeadsPage() {
     .eq("company_id", company.id)
     .order("created_at", { ascending: false });
 
-  return <LeadListClient leads={leads ?? []} />;
+  return <LeadListClient leads={leads ?? []} companyId={company.id} />;
 }

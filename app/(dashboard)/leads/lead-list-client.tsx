@@ -1,13 +1,15 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect, useCallback } from "react";
 import { Search, MessageSquareOff } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { LeadCard, type Lead } from "@/components/leads/LeadCard";
+import { createClient } from "@/lib/supabase/client";
 
 interface LeadListClientProps {
   leads: Lead[];
+  companyId: string;
 }
 
 const TABS = [
@@ -19,21 +21,37 @@ const TABS = [
   { value: "handed_off", label: "Handed Off" },
 ];
 
-export function LeadListClient({ leads }: LeadListClientProps) {
+export function LeadListClient({ leads: initialLeads, companyId }: LeadListClientProps) {
+  const [leads, setLeads] = useState<Lead[]>(initialLeads);
   const [search, setSearch] = useState("");
   const [activeTab, setActiveTab] = useState("all");
+
+  const refreshLeads = useCallback(async () => {
+    const supabase = createClient();
+    const { data } = await supabase
+      .from("leads")
+      .select("*")
+      .eq("company_id", companyId)
+      .order("created_at", { ascending: false });
+
+    if (data) setLeads(data);
+  }, [companyId]);
+
+  useEffect(() => {
+    const interval = setInterval(refreshLeads, 5000);
+    return () => clearInterval(interval);
+  }, [refreshLeads]);
 
   const filtered = useMemo(() => {
     const query = search.toLowerCase();
     return leads.filter((lead) => {
-      // Status filter
       if (activeTab !== "all" && lead.status !== activeTab) return false;
 
-      // Search filter
       if (query) {
         const name = (lead.homeowner_name ?? "").toLowerCase();
+        const phone = (lead.homeowner_phone ?? "").toLowerCase();
         const pest = (lead.pest_type ?? "").toLowerCase();
-        return name.includes(query) || pest.includes(query);
+        return name.includes(query) || phone.includes(query) || pest.includes(query);
       }
 
       return true;
@@ -44,12 +62,15 @@ export function LeadListClient({ leads }: LeadListClientProps) {
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-semibold">Leads</h1>
+        <span className="text-xs text-muted-foreground">
+          {leads.length} total
+        </span>
       </div>
 
       <div className="relative">
         <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input
-          placeholder="Search by name or pest type..."
+          placeholder="Search by name, phone, or pest type..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           className="pl-9"
@@ -70,7 +91,6 @@ export function LeadListClient({ leads }: LeadListClientProps) {
           ))}
         </TabsList>
 
-        {/* Single content area for all tabs (filtering handled in useMemo) */}
         {TABS.map((tab) => (
           <TabsContent key={tab.value} value={tab.value}>
             {filtered.length === 0 ? (

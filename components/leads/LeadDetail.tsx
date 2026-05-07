@@ -140,8 +140,8 @@ export function LeadDetail({ lead, messages, appointments }: LeadDetailProps) {
         <CardContent>
           <div className="grid gap-2 sm:grid-cols-2">
             <InfoRow icon={User} label="Name" value={lead.homeowner_name} />
-            <InfoRow icon={Phone} label="Phone" value={lead.phone} />
-            <InfoRow icon={Mail} label="Email" value={lead.email} />
+            <InfoRow icon={Phone} label="Phone" value={lead.homeowner_phone} />
+            <InfoRow icon={Mail} label="Email" value={lead.homeowner_email} />
             <InfoRow icon={MapPin} label="Address" value={lead.address} />
             <InfoRow icon={Bug} label="Pest" value={lead.pest_type} />
             <InfoRow
@@ -161,7 +161,7 @@ export function LeadDetail({ lead, messages, appointments }: LeadDetailProps) {
       </Card>
 
       {/* Booking Info */}
-      {(lead.booking_date || lead.booking_time) && (
+      {lead.booked_at && (
         <Card>
           <CardHeader>
             <CardTitle>Booking</CardTitle>
@@ -170,10 +170,16 @@ export function LeadDetail({ lead, messages, appointments }: LeadDetailProps) {
             <div className="flex flex-col gap-2">
               <InfoRow
                 icon={CalendarDays}
-                label="Date"
-                value={lead.booking_date}
+                label="Booked"
+                value={new Date(lead.booked_at).toLocaleDateString("en-US", {
+                  weekday: "short",
+                  month: "short",
+                  day: "numeric",
+                  year: "numeric",
+                  hour: "numeric",
+                  minute: "2-digit",
+                })}
               />
-              <InfoRow icon={Clock} label="Time" value={lead.booking_time} />
             </div>
           </CardContent>
         </Card>

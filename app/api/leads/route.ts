@@ -66,10 +66,9 @@ export async function POST(request: Request) {
 
     const supabase = createServiceClient();
 
-    // Verify company exists
     const { data: company, error: companyError } = await supabase
       .from("companies")
-      .select("id")
+      .select("id, name, ai_name, ai_greeting")
       .eq("id", company_id)
       .single();
 
@@ -97,6 +96,19 @@ export async function POST(request: Request) {
         { status: 500 }
       );
     }
+
+    const aiName = company.ai_name || "Alex";
+    const greeting = (company.ai_greeting || `Hi, this is ${aiName} with ${company.name}! How can I help you today?`)
+      .replace(/\{ai_name\}/g, aiName)
+      .replace(/\{company_name\}/g, company.name);
+
+    await supabase.from("messages").insert({
+      lead_id: lead.id,
+      company_id,
+      role: "assistant",
+      content: greeting,
+      channel: channel || "chat",
+    });
 
     return NextResponse.json(lead, { status: 201 });
   } catch {

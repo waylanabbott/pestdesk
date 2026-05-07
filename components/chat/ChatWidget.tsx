@@ -15,11 +15,20 @@ interface Message {
 interface ChatWidgetProps {
   companyId: string;
   companyName: string;
+  aiName?: string;
+  aiGreeting?: string;
+  aiAvatarUrl?: string | null;
 }
 
 const SESSION_KEY_PREFIX = "pestdesk_lead_";
 
-export function ChatWidget({ companyId, companyName }: ChatWidgetProps) {
+export function ChatWidget({
+  companyId,
+  companyName,
+  aiName,
+  aiGreeting,
+  aiAvatarUrl,
+}: ChatWidgetProps) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [leadId, setLeadId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -55,11 +64,10 @@ export function ChatWidget({ companyId, companyName }: ChatWidgetProps) {
           sessionStorage.setItem(sessionKey, data.id);
         }
 
-        // Add welcome message
         setMessages([
           {
             role: "assistant",
-            content: `Hi! Welcome to ${companyName}. How can I help you today?`,
+            content: aiGreeting || `Hi! Welcome to ${companyName}. How can I help you today?`,
             timestamp: formatTime(new Date()),
           },
         ]);
@@ -156,6 +164,8 @@ export function ChatWidget({ companyId, companyName }: ChatWidgetProps) {
                 role={msg.role}
                 content={msg.content}
                 timestamp={msg.timestamp}
+                avatarUrl={aiAvatarUrl}
+                avatarFallback={aiName?.[0] ?? "A"}
               />
             ))
           )}

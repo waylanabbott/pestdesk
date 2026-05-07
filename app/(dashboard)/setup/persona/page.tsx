@@ -35,6 +35,7 @@ export default async function SetupPersonaPage() {
               company.ai_sign_off ??
               "Is there anything else I can help you with?",
             handoff_mode: company.handoff_mode ?? "rep",
+            ai_avatar_url: company.ai_avatar_url ?? "",
           }}
         />
 

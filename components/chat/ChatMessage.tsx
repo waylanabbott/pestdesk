@@ -1,16 +1,23 @@
 "use client";
 
-import { Bug } from "lucide-react";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 
 interface ChatMessageProps {
   role: "user" | "assistant";
   content: string;
   timestamp?: string;
+  avatarUrl?: string | null;
+  avatarFallback?: string;
 }
 
-export function ChatMessage({ role, content, timestamp }: ChatMessageProps) {
+export function ChatMessage({
+  role,
+  content,
+  timestamp,
+  avatarUrl,
+  avatarFallback = "A",
+}: ChatMessageProps) {
   const isUser = role === "user";
 
   return (
@@ -22,8 +29,9 @@ export function ChatMessage({ role, content, timestamp }: ChatMessageProps) {
     >
       {!isUser && (
         <Avatar size="sm">
-          <AvatarFallback>
-            <Bug className="size-3" />
+          {avatarUrl && <AvatarImage src={avatarUrl} alt="Agent" />}
+          <AvatarFallback className="bg-primary text-primary-foreground text-xs font-semibold">
+            {avatarFallback}
           </AvatarFallback>
         </Avatar>
       )}

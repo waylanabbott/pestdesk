@@ -18,6 +18,7 @@ interface PersonaFormProps {
     ai_greeting: string;
     ai_sign_off: string;
     handoff_mode: string;
+    ai_avatar_url: string;
   };
 }
 
@@ -31,6 +32,7 @@ export function PersonaForm({
   const [greeting, setGreeting] = useState(initialValues.ai_greeting);
   const [signOff, setSignOff] = useState(initialValues.ai_sign_off);
   const [handoffMode, setHandoffMode] = useState(initialValues.handoff_mode);
+  const [avatarUrl, setAvatarUrl] = useState(initialValues.ai_avatar_url);
   const [saving, setSaving] = useState(false);
 
   const handleNameChange = useCallback(
@@ -59,6 +61,7 @@ export function PersonaForm({
           ai_greeting: greeting.trim(),
           ai_sign_off: signOff.trim(),
           handoff_mode: handoffMode,
+          ai_avatar_url: avatarUrl.trim() || null,
         })
         .eq("id", companyId);
 
@@ -71,7 +74,7 @@ export function PersonaForm({
     } finally {
       setSaving(false);
     }
-  }, [aiName, greeting, signOff, handoffMode, companyId, supabase]);
+  }, [aiName, greeting, signOff, handoffMode, avatarUrl, companyId, supabase]);
 
   return (
     <div className="space-y-4">
@@ -93,6 +96,34 @@ export function PersonaForm({
             <p className="text-xs text-muted-foreground">
               This is how the AI will introduce itself to callers and chat
               visitors.
+            </p>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="ai-avatar">Profile Picture URL</Label>
+            <div className="flex items-center gap-3">
+              {avatarUrl ? (
+                <img
+                  src={avatarUrl}
+                  alt="Avatar preview"
+                  className="size-10 rounded-full object-cover border"
+                />
+              ) : (
+                <div className="flex size-10 items-center justify-center rounded-full bg-primary text-primary-foreground font-semibold text-sm">
+                  {aiName?.[0] ?? "A"}
+                </div>
+              )}
+              <Input
+                id="ai-avatar"
+                placeholder="https://example.com/photo.jpg"
+                value={avatarUrl}
+                onChange={(e) => setAvatarUrl(e.target.value)}
+                className="flex-1"
+              />
+            </div>
+            <p className="text-xs text-muted-foreground">
+              A friendly face makes the chat feel more personal. Paste a URL
+              to a headshot or avatar image.
             </p>
           </div>
 

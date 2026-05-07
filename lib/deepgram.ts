@@ -1,12 +1,4 @@
-import { DeepgramClient } from "@deepgram/sdk";
-
-let _client: DeepgramClient | null = null;
-function getClient() {
-  if (!_client) {
-    _client = new DeepgramClient({ apiKey: process.env.DEEPGRAM_API_KEY! });
-  }
-  return _client;
-}
+import WebSocket from "ws";
 
 export interface TranscriptionStream {
   send(audio: Buffer): void;
@@ -17,93 +9,118 @@ export interface TranscriptionStream {
   on(event: "close", cb: () => void): void;
 }
 
-export async function createTranscriptionStream(): Promise<TranscriptionStream> {
-  const client = getClient();
+export function createTranscriptionStream(): Promise<TranscriptionStream> {
+  return new Promise((resolve, reject) => {
+    const apiKey = process.env.DEEPGRAM_API_KEY!;
 
-  console.log("[deepgram] Creating transcription stream...");
+    const params = new URLSearchParams({
+      model: "nova-2",
+      language: "en-US",
+      smart_format: "true",
+      encoding: "mulaw",
+      sample_rate: "8000",
+      channels: "1",
+      interim_results: "true",
+      endpointing: "300",
+      utterance_end_ms: "1000",
+    });
 
-  const socket = await client.listen.v1.connect({
-    model: "nova-2",
-    language: "en-US",
-    smart_format: "true",
-    encoding: "mulaw",
-    sample_rate: 8000,
-    channels: 1,
-    interim_results: "true",
-    endpointing: 300,
-    utterance_end_ms: 1000,
-    Authorization: `Token ${process.env.DEEPGRAM_API_KEY!}`,
-  });
+    const url = `wss://api.deepgram.com/v1/listen?${params.toString()}`;
 
-  console.log("[deepgram] connect() resolved — socket is open");
+    console.log("[deepgram] Connecting to WebSocket...");
 
-  let isOpen = true;
-  let messageCount = 0;
+    const ws = new WebSocket(url, {
+      headers: { Authorization: `Token ${apiKey}` },
+    });
 
-  const listeners: {
-    transcript: Array<(text: string, isFinal: boolean) => void>;
-    utterance_end: Array<() => void>;
-    error: Array<(err: Error) => void>;
-    close: Array<() => void>;
-  } = { transcript: [], utterance_end: [], error: [], close: [] };
+    let isOpen = false;
 
-  socket.on("message", (data) => {
-    messageCount++;
-    if (messageCount <= 3) {
-      console.log("[deepgram] Message #" + messageCount + ":", JSON.stringify(data).slice(0, 200));
-    }
+    const listeners: {
+      transcript: Array<(text: string, isFinal: boolean) => void>;
+      utterance_end: Array<() => void>;
+      error: Array<(err: Error) => void>;
+      close: Array<() => void>;
+    } = { transcript: [], utterance_end: [], error: [], close: [] };
 
-    if (data.type === "UtteranceEnd") {
-      console.log("[deepgram] UtteranceEnd received");
-      for (const cb of listeners.utterance_end) cb();
-      return;
-    }
+    ws.on("open", () => {
+      console.log("[deepgram] WebSocket open");
+      isOpen = true;
+      resolve({
+        send(audio: Buffer) {
+          if (!isOpen) return;
+          try {
+            ws.send(audio);
+          } catch {
+            isOpen = false;
+          }
+        },
+        close() {
+          isOpen = false;
+          try {
+            ws.send(JSON.stringify({ type: "CloseStream" }));
+            ws.close();
+          } catch {
+            // already closed
+          }
+        },
+        on(event: string, cb: never) {
+          if (event in listeners) {
+            (listeners as Record<string, Array<unknown>>)[event].push(cb);
+          }
+        },
+      });
+    });
 
-    if (data.type === "Results") {
-      const transcript = data.channel?.alternatives?.[0]?.transcript;
-      if (transcript && transcript.trim().length > 0) {
-        const isFinal = data.is_final ?? false;
-        for (const cb of listeners.transcript) {
-          cb(transcript.trim(), isFinal);
+    ws.on("message", (raw) => {
+      try {
+        const data = JSON.parse(raw.toString());
+
+        if (data.type === "Metadata") {
+          console.log("[deepgram] Metadata received — stream active");
+          return;
         }
+
+        if (data.type === "UtteranceEnd") {
+          console.log("[deepgram] UtteranceEnd");
+          for (const cb of listeners.utterance_end) cb();
+          return;
+        }
+
+        if (data.type === "Results") {
+          const transcript = data.channel?.alternatives?.[0]?.transcript;
+          if (transcript && transcript.trim().length > 0) {
+            const isFinal = data.is_final ?? false;
+            console.log(`[deepgram] ${isFinal ? "Final" : "Interim"}: "${transcript.trim()}"`);
+            for (const cb of listeners.transcript) {
+              cb(transcript.trim(), isFinal);
+            }
+          }
+        }
+      } catch (err) {
+        console.error("[deepgram] Failed to parse message:", err);
       }
-    }
-  });
+    });
 
-  socket.on("error", (err) => {
-    console.error("[deepgram] Socket error:", err);
-    isOpen = false;
-    for (const cb of listeners.error) {
-      cb(err instanceof Error ? err : new Error(String(err)));
-    }
-  });
-
-  socket.on("close", () => {
-    isOpen = false;
-    for (const cb of listeners.close) cb();
-  });
-
-  return {
-    send(audio: Buffer) {
-      if (!isOpen) return;
-      try {
-        socket.sendMedia(audio);
-      } catch {
-        isOpen = false;
-      }
-    },
-    close() {
+    ws.on("error", (err) => {
+      console.error("[deepgram] WebSocket error:", err);
       isOpen = false;
-      try {
-        socket.sendCloseStream({ type: "CloseStream" });
-      } catch {
-        // already closed
+      for (const cb of listeners.error) {
+        cb(err instanceof Error ? err : new Error(String(err)));
       }
-    },
-    on(event: string, cb: never) {
-      if (event in listeners) {
-        (listeners as Record<string, Array<unknown>>)[event].push(cb);
+      reject(err);
+    });
+
+    ws.on("close", () => {
+      console.log("[deepgram] WebSocket closed");
+      isOpen = false;
+      for (const cb of listeners.close) cb();
+    });
+
+    setTimeout(() => {
+      if (!isOpen) {
+        console.error("[deepgram] Connection timeout");
+        reject(new Error("Deepgram connection timeout"));
       }
-    },
-  };
+    }, 5000);
+  });
 }

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { BillingSection } from "./billing-section";
 import { CompanyContextSection } from "./company-context-section";
@@ -67,6 +68,11 @@ export default async function SettingsPage() {
         hasSubscription={!!company.stripe_subscription_id}
         hasCustomer={!!company.stripe_customer_id}
       />
+
+      <div className="flex gap-4 text-xs text-muted-foreground">
+        <Link href="/tos" className="hover:underline">Terms of Service</Link>
+        <Link href="/privacy" className="hover:underline">Privacy Policy</Link>
+      </div>
     </div>
   );
 }

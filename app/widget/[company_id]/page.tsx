@@ -11,7 +11,7 @@ export default async function WidgetPage({
   const supabase = createServiceClient();
   const { data: company, error } = await supabase
     .from("companies")
-    .select("id, name, ai_name, ai_greeting, ai_avatar_url")
+    .select("id, name, phone, plan, created_at, ai_name, ai_greeting, ai_avatar_url")
     .eq("id", company_id)
     .single();
 
@@ -21,6 +21,30 @@ export default async function WidgetPage({
         <p className="text-sm text-muted-foreground">
           Company not found. Please check the widget configuration.
         </p>
+      </div>
+    );
+  }
+
+  // Check trial / subscription
+  const daysSinceCreation =
+    (Date.now() - new Date(company.created_at).getTime()) / (1000 * 60 * 60 * 24);
+
+  if (!company.plan && daysSinceCreation > 14) {
+    return (
+      <div className="flex h-screen items-center justify-center bg-background p-6">
+        <div className="text-center space-y-3">
+          <p className="text-sm text-muted-foreground">
+            This business is setting up their booking assistant.
+          </p>
+          {company.phone && (
+            <p className="text-sm">
+              Please call them directly at{" "}
+              <a href={`tel:${company.phone}`} className="font-medium text-primary underline">
+                {company.phone}
+              </a>
+            </p>
+          )}
+        </div>
       </div>
     );
   }

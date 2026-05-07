@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import {
   Card,
@@ -8,6 +9,7 @@ import {
 import { ArrowRight, Users, CalendarCheck, FileText, TrendingUp, Eye } from "lucide-react";
 import { getCompanyForDashboard } from "@/lib/admin";
 import { RecentLeadsTable } from "@/components/dashboard/RecentLeadsTable";
+import { UpgradeToast } from "@/components/dashboard/UpgradeToast";
 
 export default async function DashboardPage() {
   const { supabase, company } = await getCompanyForDashboard();
@@ -85,6 +87,9 @@ export default async function DashboardPage() {
 
   return (
     <div className="space-y-6">
+      <Suspense>
+        <UpgradeToast />
+      </Suspense>
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Dashboard</h1>
         <p className="text-sm text-muted-foreground">

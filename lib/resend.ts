@@ -152,6 +152,142 @@ export async function sendCalendarReconnectNotice(company: {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Onboarding sequence
+// ---------------------------------------------------------------------------
+
+export async function sendWelcomeEmail(company: { name: string; email: string }) {
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://pestdesk.vercel.app";
+
+  const html = `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 560px; margin: 0 auto; color: #1a1a1a;">
+      <h2 style="color: #2563eb;">Welcome to PestDesk!</h2>
+      <p>Hi ${escapeHtml(company.name)},</p>
+      <p>Thanks for signing up. You're a few steps away from having an AI receptionist that captures leads, qualifies customers, and books appointments — 24/7.</p>
+      <h3>Here's what happens next:</h3>
+      <ol>
+        <li><strong>Set up your AI persona</strong> — give it a name, greeting, and profile picture</li>
+        <li><strong>Add your services and pricing</strong> — so the AI can quote accurately</li>
+        <li><strong>Connect your calendar</strong> — for automatic appointment booking</li>
+        <li><strong>Install the widget</strong> — one line of code on your site</li>
+      </ol>
+      <p style="margin: 24px 0;">
+        <a href="${appUrl}/setup" style="background: #2563eb; color: white; padding: 12px 24px; border-radius: 6px; text-decoration: none; font-weight: 600;">Complete Setup</a>
+      </p>
+      <p>Your 14-day free trial starts now. No credit card needed.</p>
+      <p style="color: #71717a; font-size: 13px; margin-top: 32px;">— The PestDesk Team</p>
+    </div>
+  `;
+
+  try {
+    await getResend().emails.send({
+      from: FROM_ADDRESS,
+      to: company.email,
+      subject: "Welcome to PestDesk — let's get you set up",
+      html,
+    });
+  } catch (err) {
+    console.error("[resend] Failed to send welcome email:", err);
+  }
+}
+
+export async function sendOnboardingReminder(company: { name: string; email: string }) {
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://pestdesk.vercel.app";
+
+  const html = `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 560px; margin: 0 auto; color: #1a1a1a;">
+      <h2 style="color: #2563eb;">You're one step away</h2>
+      <p>Hi ${escapeHtml(company.name)},</p>
+      <p>You signed up for PestDesk but haven't finished setting up yet. Once you do, your AI receptionist will start capturing leads automatically.</p>
+      <p>Here's what you might still need to do:</p>
+      <ul>
+        <li>Name your AI receptionist and set a greeting</li>
+        <li>Add your pest control services and pricing</li>
+        <li>Connect your Google Calendar</li>
+        <li>Copy the widget code onto your website</li>
+      </ul>
+      <p style="margin: 24px 0;">
+        <a href="${appUrl}/setup" style="background: #2563eb; color: white; padding: 12px 24px; border-radius: 6px; text-decoration: none; font-weight: 600;">Finish Setup</a>
+      </p>
+      <p>It takes about 5 minutes. Your free trial is ticking!</p>
+      <p style="color: #71717a; font-size: 13px; margin-top: 32px;">— The PestDesk Team</p>
+    </div>
+  `;
+
+  try {
+    await getResend().emails.send({
+      from: FROM_ADDRESS,
+      to: company.email,
+      subject: "You're one step away from capturing leads on autopilot",
+      html,
+    });
+  } catch (err) {
+    console.error("[resend] Failed to send onboarding reminder:", err);
+  }
+}
+
+export async function sendGoLiveEmail(company: { name: string; email: string }) {
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://pestdesk.vercel.app";
+
+  const html = `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 560px; margin: 0 auto; color: #1a1a1a;">
+      <h2 style="color: #16a34a;">PestDesk is live on your site!</h2>
+      <p>Hi ${escapeHtml(company.name)},</p>
+      <p>Your AI receptionist is set up and ready to go. Here's what to expect:</p>
+      <ul>
+        <li><strong>New leads</strong> will appear on your <a href="${appUrl}/dashboard">Dashboard</a> as customers chat with your widget</li>
+        <li>Check <a href="${appUrl}/analytics">Analytics</a> to see conversion rates and lead volume</li>
+        <li>Test it yourself — visit your site and start a chat to see how it handles a conversation</li>
+      </ul>
+      <p><strong>Pro tip:</strong> Try chatting as if you're a customer with a spider problem. See how the AI qualifies the lead, quotes a price, and offers to book an appointment.</p>
+      <p style="color: #71717a; font-size: 13px; margin-top: 32px;">— The PestDesk Team</p>
+    </div>
+  `;
+
+  try {
+    await getResend().emails.send({
+      from: FROM_ADDRESS,
+      to: company.email,
+      subject: "PestDesk is live on your site — here's what to watch for",
+      html,
+    });
+  } catch (err) {
+    console.error("[resend] Failed to send go-live email:", err);
+  }
+}
+
+export async function sendRecurringScheduledEmail(
+  company: { name: string; email: string },
+  details: { customerName: string; address: string; serviceName: string; scheduledDate: string }
+) {
+  const html = `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 560px; margin: 0 auto; color: #1a1a1a;">
+      <h2 style="color: #2563eb;">Recurring Appointment Scheduled</h2>
+      <p>Hi ${escapeHtml(company.name)},</p>
+      <p>A recurring appointment has been automatically scheduled:</p>
+      <div style="background: #f4f4f5; border-radius: 8px; padding: 16px 20px; margin: 20px 0;">
+        <p style="margin: 4px 0;"><strong>Customer:</strong> ${escapeHtml(details.customerName)}</p>
+        <p style="margin: 4px 0;"><strong>Service:</strong> ${escapeHtml(details.serviceName)}</p>
+        <p style="margin: 4px 0;"><strong>Address:</strong> ${escapeHtml(details.address)}</p>
+        <p style="margin: 4px 0;"><strong>Date:</strong> ${escapeHtml(details.scheduledDate)}</p>
+      </div>
+      <p>This was auto-scheduled based on the recurring interval. You can modify it from your dashboard.</p>
+      <p style="color: #71717a; font-size: 13px; margin-top: 32px;">Sent by PestDesk AI</p>
+    </div>
+  `;
+
+  try {
+    await getResend().emails.send({
+      from: FROM_ADDRESS,
+      to: company.email,
+      subject: `Recurring appointment auto-scheduled for ${details.customerName}`,
+      html,
+    });
+  } catch (err) {
+    console.error("[resend] Failed to send recurring scheduled email:", err);
+  }
+}
+
 /** Escape HTML special characters to prevent XSS in email bodies */
 function escapeHtml(str: string): string {
   return str

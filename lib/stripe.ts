@@ -2,8 +2,11 @@ import Stripe from "stripe";
 
 let _stripe: Stripe | null = null;
 function getStripe(): Stripe {
+  if (!process.env.STRIPE_SECRET_KEY) {
+    throw new Error("STRIPE_SECRET_KEY is not configured");
+  }
   if (!_stripe) {
-    _stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
+    _stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
       apiVersion: "2026-04-22.dahlia",
     });
   }
@@ -73,9 +76,9 @@ export async function createCheckoutSession(params: {
     cancel_url: params.cancelUrl,
     subscription_data: {
       trial_period_days: 14,
-      metadata: { company_id: params.companyId },
+      metadata: { company_id: params.companyId, plan: params.plan },
     },
-    metadata: { company_id: params.companyId },
+    metadata: { company_id: params.companyId, plan: params.plan },
   };
 
   if (params.customerId) {

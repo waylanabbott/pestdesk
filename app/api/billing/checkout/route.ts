@@ -29,23 +29,38 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid plan" }, { status: 400 });
   }
 
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
-
-  const url = await createCheckoutSession({
-    companyId: company.id,
-    companyEmail: company.email,
-    plan,
-    customerId: company.stripe_customer_id ?? undefined,
-    successUrl: `${appUrl}/settings?billing=success`,
-    cancelUrl: `${appUrl}/settings?billing=cancelled`,
-  });
-
-  if (!url) {
+  if (!process.env.STRIPE_SECRET_KEY) {
     return NextResponse.json(
-      { error: "Failed to create checkout session" },
-      { status: 500 }
+      { error: "Billing is not configured yet. Contact support@pestdesk.ai." },
+      { status: 503 }
     );
   }
 
-  return NextResponse.json({ url });
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+
+  try {
+    const url = await createCheckoutSession({
+      companyId: company.id,
+      companyEmail: company.email,
+      plan,
+      customerId: company.stripe_customer_id ?? undefined,
+      successUrl: `${appUrl}/dashboard?upgraded=${plan}`,
+      cancelUrl: `${appUrl}/pricing`,
+    });
+
+    if (!url) {
+      return NextResponse.json(
+        { error: "Failed to create checkout session — check that Stripe price IDs are configured" },
+        { status: 500 }
+      );
+    }
+
+    return NextResponse.json({ url });
+  } catch (err) {
+    console.error("Stripe checkout error:", err);
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Billing error" },
+      { status: 500 }
+    );
+  }
 }

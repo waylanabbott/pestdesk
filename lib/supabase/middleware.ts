@@ -47,6 +47,9 @@ export async function updateSession(request: NextRequest) {
     path.startsWith("/api/voice") ||
     path.startsWith("/api/sms") ||
     path.startsWith("/pricing") ||
+    path.startsWith("/tos") ||
+    path.startsWith("/privacy") ||
+    path.startsWith("/api/cron") ||
     (path === "/api/leads" && request.method === "POST");
 
   if (!user && !isPublicRoute) {

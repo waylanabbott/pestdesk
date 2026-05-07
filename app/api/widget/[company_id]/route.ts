@@ -12,7 +12,7 @@ export async function GET(
 
     const { data: company, error: companyError } = await supabase
       .from("companies")
-      .select("id, name")
+      .select("id, name, phone, plan, created_at")
       .eq("id", company_id)
       .single();
 
@@ -20,6 +20,22 @@ export async function GET(
       return NextResponse.json(
         { error: "Company not found" },
         { status: 404 }
+      );
+    }
+
+    // Check trial / subscription status
+    const daysSinceCreation =
+      (Date.now() - new Date(company.created_at).getTime()) / (1000 * 60 * 60 * 24);
+
+    if (!company.plan && daysSinceCreation > 14) {
+      return NextResponse.json(
+        {
+          error: "subscription_required",
+          message: "Trial expired",
+          company_name: company.name,
+          company_phone: company.phone,
+        },
+        { status: 402 }
       );
     }
 

@@ -4,6 +4,10 @@ import { createServiceClient } from "@/lib/supabase/server";
 import type Stripe from "stripe";
 
 export async function POST(request: NextRequest) {
+  if (!process.env.STRIPE_SECRET_KEY || !process.env.STRIPE_WEBHOOK_SECRET) {
+    return NextResponse.json({ error: "Stripe not configured" }, { status: 503 });
+  }
+
   const body = await request.text();
   const signature = request.headers.get("stripe-signature");
 
@@ -25,6 +29,7 @@ export async function POST(request: NextRequest) {
     case "checkout.session.completed": {
       const session = event.data.object as Stripe.Checkout.Session;
       const companyId = session.metadata?.company_id;
+      const plan = session.metadata?.plan;
       const customerId = session.customer as string;
       const subscriptionId = session.subscription as string;
 
@@ -34,8 +39,21 @@ export async function POST(request: NextRequest) {
           .update({
             stripe_customer_id: customerId,
             stripe_subscription_id: subscriptionId,
+            plan: plan || "widget",
           })
           .eq("id", companyId);
+      }
+      break;
+    }
+
+    case "invoice.paid": {
+      const invoice = event.data.object as Stripe.Invoice;
+      const subscriptionId = (invoice as unknown as { subscription: string }).subscription;
+      if (subscriptionId) {
+        await supabase
+          .from("companies")
+          .update({ stripe_subscription_id: subscriptionId })
+          .eq("stripe_customer_id", invoice.customer as string);
       }
       break;
     }
@@ -61,7 +79,7 @@ export async function POST(request: NextRequest) {
         .from("companies")
         .update({
           stripe_subscription_id: null,
-          plan: "widget",
+          plan: null,
         })
         .eq("stripe_customer_id", customerId);
       break;

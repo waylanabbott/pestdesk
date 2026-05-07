@@ -1,6 +1,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import Link from "next/link";
 
 const plans = [
   {
@@ -116,6 +117,12 @@ export default function PricingPage() {
           hello@pestdesk.ai
         </a>
       </p>
+
+      <div className="mt-6 flex justify-center gap-4 text-xs text-muted-foreground">
+        <Link href="/tos" className="hover:underline">Terms of Service</Link>
+        <span>|</span>
+        <Link href="/privacy" className="hover:underline">Privacy Policy</Link>
+      </div>
     </div>
   );
 }

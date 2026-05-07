@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
+import { sendWelcomeEmail } from "@/lib/resend";
 
 function friendlyError(raw: string): string {
   if (raw.includes("companies_slug_key")) {
@@ -69,6 +70,8 @@ export async function POST(request: NextRequest) {
       { status: 400 }
     );
   }
+
+  sendWelcomeEmail({ name, email }).catch(() => {});
 
   return NextResponse.json({ ok: true });
 }

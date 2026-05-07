@@ -34,6 +34,7 @@
   // Toggle button
   var btn = document.createElement("button");
   btn.id = "pestdesk-toggle";
+  btn.className = "pestdesk-trigger";
   btn.innerHTML = chatIcon;
   btn.setAttribute("aria-label", "Open chat");
   document.body.appendChild(btn);

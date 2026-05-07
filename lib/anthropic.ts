@@ -1,5 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { getAvailableSlots, bookSlot } from "./google-calendar";
+import { bookSlot } from "./google-calendar";
 import { getQuote } from "./pricing";
 import { createServiceClient } from "./supabase/server";
 import { sendRepHandoff } from "./resend";
@@ -114,21 +114,24 @@ STEP 4 — SQUARE FOOTAGE:
 Ask for their approximate home square footage so you can give an accurate quote.
 
 STEP 5 — COLLECT CONTACT INFO:
-Ask for their name, phone number, and service address (with zip code). Keep it natural: "And who am I speaking with? What's the best number to reach you, and the address we'd be coming to?"
+Ask for their name, phone number, email, and service address INCLUDING ZIP CODE. You MUST get the zip code — it's required for scheduling. Keep it natural: "And who am I speaking with? What's the best number and email to reach you, and the address we'd be coming to — including zip code?"
+If they give an address without a zip code, ask for it: "What's the zip code for that address?"
 
 STEP 6 — QUOTE:
 Provide the price quote based on their answers and the services list.
 
 STEP 7 — SCHEDULE:
-Use the suggest_appointment tool with the customer's zip code to find smart appointment windows. Present them and book when they confirm.
+As soon as you have the zip code, call the suggest_appointment tool. Do NOT ask the customer what date/time they want. Do NOT use check_availability. You MUST use suggest_appointment — it finds the best windows based on the business schedule and existing appointments in the area.
 
-SCHEDULING RULES:
-- As soon as you have the customer's zip code, use the suggest_appointment tool. Do NOT use check_availability — suggest_appointment is smarter and route-aware.
-- ALWAYS present appointment times as WINDOWS, never exact times. Say "between 10 AM and 12 PM" not "at 10 AM". This gives the technician flexibility.
-- When the tool returns windows with reason "We'll be in your area", tell the customer: "We'll already be in your area on [day], would between [start] and [end] work for you?"
+Present the results as windows and book when they confirm. If the customer asks "when are you in my area?" or "what times work?" — this is exactly what suggest_appointment answers.
+
+SCHEDULING RULES — READ CAREFULLY:
+- NEVER offer an exact time like "12:00 PM". ALWAYS say a window: "between 11 AM and 1 PM" or "between 10 AM and 12 PM".
+- NEVER ask the customer to pick a date or time. YOU suggest the windows from the tool, the customer just confirms.
+- When the tool returns windows with reason "We'll be in your area", say: "We'll already be in your area on [day] — would between [start] and [end] work for you?"
 - When the tool returns windows with reason "Earliest available", say: "Our earliest opening is [day] between [start] and [end] — does that work?"
-- Offer up to 3 windows. If none work, ask what day/time is better and try to accommodate within the service schedule.
-- NEVER let the customer pick an arbitrary exact time. Always guide them to one of the suggested windows.
+- Offer up to 3 options. If none work, ask what day is better and try again.
+- If the customer tries to pick a specific time (e.g. "tomorrow at 12"), redirect: "Let me check when we have a crew in your area..." then call suggest_appointment and present the windows.
 - If no windows are available (empty results), collect the customer's preferred day/time and hand off to a rep.
 
 IMPORTANT — PRICE BEFORE INFO: If the homeowner directly asks "what's the price" or "how much" before you've gone through the steps, give them the value pitch first (Step 2), then the price. Don't refuse. Then follow up naturally for their info. Never gate answers behind info collection.
@@ -148,7 +151,7 @@ RULES:
 - Be empathetic about pest problems — homeowners are often stressed.
 - Do not discuss topics unrelated to pest control services.
 - Use the update_lead_info tool to save information as you collect it — don't wait until the end.
-- Always use suggest_appointment (not check_availability) when you have a zip code.`;
+- Always use suggest_appointment to schedule — never ask the customer to pick a time.`;
 }
 
 // ---------------------------------------------------------------------------
@@ -156,20 +159,6 @@ RULES:
 // ---------------------------------------------------------------------------
 
 const tools: Anthropic.Tool[] = [
-  {
-    name: "check_availability",
-    description: "Check available appointment slots for a specific date",
-    input_schema: {
-      type: "object" as const,
-      properties: {
-        date: {
-          type: "string",
-          description: "Date in YYYY-MM-DD format",
-        },
-      },
-      required: ["date"],
-    },
-  },
   {
     name: "book_appointment",
     description: "Book an appointment for the homeowner",
@@ -266,25 +255,6 @@ async function executeTool(
   const supabase = createServiceClient();
 
   switch (toolName) {
-    case "check_availability": {
-      const date = input.date as string;
-      const slots = await getAvailableSlots(companyId, date);
-      if (slots.length === 0) {
-        return {
-          available: false,
-          message: "No available slots on this date.",
-        };
-      }
-      return {
-        available: true,
-        slots: slots.map((s) => ({
-          start: s.start,
-          end: s.end,
-          display: `${new Date(s.start).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true })} – ${new Date(s.end).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true })}`,
-        })),
-      };
-    }
-
     case "book_appointment": {
       const date = input.date as string;
       const timeSlot = input.time_slot as string;

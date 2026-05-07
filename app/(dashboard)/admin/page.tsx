@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { isAdminEmail, getImpersonatedCompanyId } from "@/lib/admin";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -15,7 +15,9 @@ export default async function AdminPage() {
     redirect("/dashboard");
   }
 
-  const { data: companies } = await supabase
+  const admin = createServiceClient();
+
+  const { data: companies } = await admin
     .from("companies")
     .select("id, name, email, plan, onboarding_complete, created_at")
     .order("created_at", { ascending: false });
@@ -24,7 +26,7 @@ export default async function AdminPage() {
 
   const companiesWithStats = await Promise.all(
     (companies ?? []).map(async (company) => {
-      const { count } = await supabase
+      const { count } = await admin
         .from("leads")
         .select("*", { count: "exact", head: true })
         .eq("company_id", company.id);

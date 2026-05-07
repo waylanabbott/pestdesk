@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 
 const ADMIN_EMAILS = ["waylan@getdavid.ai", "waylan.abbott@gmail.com"];
@@ -30,14 +30,15 @@ export async function getCompanyForDashboard() {
   const impersonatingId = admin ? await getImpersonatedCompanyId() : null;
 
   if (impersonatingId) {
-    const { data: company } = await supabase
+    const serviceClient = createServiceClient();
+    const { data: company } = await serviceClient
       .from("companies")
       .select("*")
       .eq("id", impersonatingId)
       .single();
 
     if (!company) redirect("/admin");
-    return { supabase, user, company, admin, impersonating: true };
+    return { supabase: serviceClient, user, company, admin, impersonating: true };
   }
 
   const { data: company } = await supabase

@@ -171,10 +171,14 @@ export default async function DashboardPage() {
               </TableHeader>
               <TableBody>
                 {recentLeads.map((lead) => (
-                  <TableRow key={lead.id}>
-                    <TableCell className="font-medium">{lead.name}</TableCell>
-                    <TableCell>{lead.phone ?? "-"}</TableCell>
-                    <TableCell>{lead.service_type ?? "-"}</TableCell>
+                  <TableRow key={lead.id} className="cursor-pointer hover:bg-muted/50">
+                    <TableCell>
+                      <Link href={`/leads/${lead.id}`} className="font-medium hover:underline">
+                        {lead.homeowner_name ?? "-"}
+                      </Link>
+                    </TableCell>
+                    <TableCell>{lead.homeowner_phone ?? "-"}</TableCell>
+                    <TableCell className="capitalize">{lead.pest_type ?? "-"}</TableCell>
                     <TableCell>
                       <Badge
                         variant={

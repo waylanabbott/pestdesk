@@ -11,6 +11,7 @@ import {
   ChevronRight,
   Check,
   AlertCircle,
+  Globe,
 } from "lucide-react";
 
 export default async function SetupPage() {
@@ -25,7 +26,10 @@ export default async function SetupPage() {
   const hasPersona = !!company.ai_name;
   const hasCalendar = !!company.google_calendar_token;
 
+  const hasImported = !!company.website_url || !!company.gbp_token;
+
   if (!company.onboarding_complete) {
+    if (!hasImported) redirect("/setup/import");
     if (!hasPersona) redirect("/setup/persona");
     if (!hasServices) redirect("/setup/services");
     if (!hasCalendar) redirect("/setup/calendar");
@@ -33,6 +37,15 @@ export default async function SetupPage() {
   }
 
   const sections = [
+    {
+      href: "/setup/import",
+      icon: Globe,
+      title: "Import Business",
+      description: hasImported
+        ? "Business info imported"
+        : "Auto-import from Google or your website",
+      done: hasImported,
+    },
     {
       href: "/setup/persona",
       icon: Bot,

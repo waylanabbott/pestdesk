@@ -5,14 +5,15 @@ import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const steps = [
-  { number: 1, label: "AI Persona", href: "/setup/persona" },
-  { number: 2, label: "Services & Pricing", href: "/setup/services" },
-  { number: 3, label: "Connect Calendar", href: "/setup/calendar" },
-  { number: 4, label: "Get Widget Code", href: "/setup/widget" },
+  { number: 1, label: "Import Business", href: "/setup/import" },
+  { number: 2, label: "AI Persona", href: "/setup/persona" },
+  { number: 3, label: "Services & Pricing", href: "/setup/services" },
+  { number: 4, label: "Connect Calendar", href: "/setup/calendar" },
+  { number: 5, label: "Get Widget Code", href: "/setup/widget" },
 ] as const;
 
 interface SetupWizardProps {
-  currentStep: 1 | 2 | 3 | 4;
+  currentStep: 1 | 2 | 3 | 4 | 5;
 }
 
 export function SetupWizard({ currentStep }: SetupWizardProps) {

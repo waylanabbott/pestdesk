@@ -10,7 +10,7 @@ export default async function SetupPersonaPage() {
 
   return (
     <div className="mx-auto max-w-2xl py-8 px-4">
-      {!editing && <SetupWizard currentStep={1} />}
+      {!editing && <SetupWizard currentStep={2} />}
 
       <div className="space-y-6">
         <div>

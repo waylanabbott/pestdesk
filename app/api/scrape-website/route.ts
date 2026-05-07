@@ -118,6 +118,11 @@ Also extract a "company_context" block — a short paragraph (3-6 sentences) sum
 
 Write it in second person as if briefing the receptionist: "The company offers..." / "They use..." — keep it factual, not salesy.
 
+Also extract:
+- "address": the company's physical address if listed (string or null)
+- "service_area": an array of city/area names or zip codes the company services. Look for phrases like "serving", "we service", "coverage area", or lists of cities/neighborhoods. Return as an array of strings. If not found, return [].
+- "hours": business hours as an array of objects with "day" (e.g. "Monday"), "open" (e.g. "08:00"), "close" (e.g. "17:00"). If not found, return [].
+
 Return ONLY valid JSON in this exact format, no other text:
 {
   "services": [
@@ -134,7 +139,10 @@ Return ONLY valid JSON in this exact format, no other text:
   ],
   "phone": "string or null",
   "company_name": "string or null",
-  "company_context": "string"
+  "company_context": "string",
+  "address": "string or null",
+  "service_area": ["string"],
+  "hours": [{"day": "string", "open": "HH:MM", "close": "HH:MM"}]
 }`,
         },
       ],
@@ -162,10 +170,23 @@ Return ONLY valid JSON in this exact format, no other text:
 
     const extracted = JSON.parse(jsonMatch[0]);
 
+    const companyUpdate: Record<string, unknown> = {};
     if (extracted.company_context) {
+      companyUpdate.company_context = extracted.company_context;
+    }
+    if (extracted.service_area?.length > 0) {
+      companyUpdate.service_area = extracted.service_area.join(", ");
+    }
+    if (extracted.hours?.length > 0) {
+      const opens = extracted.hours.map((h: { open: string }) => h.open).sort();
+      const closes = extracted.hours.map((h: { close: string }) => h.close).sort();
+      companyUpdate.service_start_time = opens[0];
+      companyUpdate.service_end_time = closes[closes.length - 1];
+    }
+    if (Object.keys(companyUpdate).length > 0) {
       await supabase
         .from("companies")
-        .update({ company_context: extracted.company_context })
+        .update(companyUpdate)
         .eq("id", company_id);
     }
 

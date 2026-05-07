@@ -38,6 +38,7 @@ export async function createTranscriptionStream(): Promise<TranscriptionStream> 
   console.log("[deepgram] connect() resolved — socket is open");
 
   let isOpen = true;
+  let messageCount = 0;
 
   const listeners: {
     transcript: Array<(text: string, isFinal: boolean) => void>;
@@ -47,7 +48,13 @@ export async function createTranscriptionStream(): Promise<TranscriptionStream> 
   } = { transcript: [], utterance_end: [], error: [], close: [] };
 
   socket.on("message", (data) => {
+    messageCount++;
+    if (messageCount <= 3) {
+      console.log("[deepgram] Message #" + messageCount + ":", JSON.stringify(data).slice(0, 200));
+    }
+
     if (data.type === "UtteranceEnd") {
+      console.log("[deepgram] UtteranceEnd received");
       for (const cb of listeners.utterance_end) cb();
       return;
     }

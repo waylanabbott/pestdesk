@@ -84,6 +84,7 @@ const DURATION_OPTIONS = [
 
 const RECURRING_INTERVALS = [
   { value: "monthly", label: "Monthly" },
+  { value: "bi_monthly", label: "Bi-monthly (every 2 months)" },
   { value: "quarterly", label: "Quarterly (every 3 months)" },
   { value: "semi_annual", label: "Semi-annual (every 6 months)" },
   { value: "annual", label: "Annual" },

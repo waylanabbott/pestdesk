@@ -148,3 +148,58 @@ export async function PATCH(
     );
   }
 }
+
+// DELETE: Remove a lead and its messages
+export async function DELETE(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const { id } = await params;
+
+  try {
+    const supabase = await createClient();
+
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
+
+    if (authError || !user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const { data: lead } = await supabase
+      .from("leads")
+      .select("company_id")
+      .eq("id", id)
+      .single();
+
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("company_id")
+      .eq("id", user.id)
+      .single();
+
+    if (!lead || profile?.company_id !== lead.company_id) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
+    await supabase.from("messages").delete().eq("lead_id", id);
+    const { error } = await supabase.from("leads").delete().eq("id", id);
+
+    if (error) {
+      console.error("Failed to delete lead:", error);
+      return NextResponse.json(
+        { error: "Failed to delete lead" },
+        { status: 500 }
+      );
+    }
+
+    return NextResponse.json({ deleted: true });
+  } catch {
+    return NextResponse.json(
+      { error: "Internal server error" },
+      { status: 500 }
+    );
+  }
+}

@@ -34,63 +34,76 @@ export function ChatWidget({
   const [loading, setLoading] = useState(false);
   const [initializing, setInitializing] = useState(true);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const leadCreatingRef = useRef(false);
 
   const sessionKey = `${SESSION_KEY_PREFIX}${companyId}`;
 
-  // Scroll to bottom whenever messages change
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  // Initialize: create or restore lead
+  // On mount: restore existing lead or just show greeting (no lead creation yet)
   useEffect(() => {
-    async function init() {
-      try {
-        const existingLeadId = sessionStorage.getItem(sessionKey);
-
-        if (existingLeadId) {
-          setLeadId(existingLeadId);
-        } else {
-          const res = await fetch("/api/leads", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ company_id: companyId, channel: "chat" }),
-          });
-
-          if (!res.ok) throw new Error("Failed to create lead");
-
-          const data = await res.json();
-          setLeadId(data.id);
-          sessionStorage.setItem(sessionKey, data.id);
-        }
-
-        setMessages([
-          {
-            role: "assistant",
-            content: aiGreeting || `Hi! Welcome to ${companyName}. How can I help you today?`,
-            timestamp: formatTime(new Date()),
-          },
-        ]);
-      } catch (err) {
-        console.error("Chat init error:", err);
-        setMessages([
-          {
-            role: "assistant",
-            content:
-              "Sorry, we're having trouble connecting. Please try again later.",
-          },
-        ]);
-      } finally {
-        setInitializing(false);
-      }
+    const existingLeadId = sessionStorage.getItem(sessionKey);
+    if (existingLeadId) {
+      setLeadId(existingLeadId);
     }
 
-    init();
-  }, [companyId, companyName, sessionKey]);
+    // Track widget impression
+    fetch("/api/widget/impression", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ company_id: companyId }),
+    }).catch(() => {});
+
+    const greeting =
+      aiGreeting ||
+      `Hi! Welcome to ${companyName}. How can I help you today?`;
+
+    setMessages([
+      {
+        role: "assistant",
+        content: greeting,
+        timestamp: formatTime(new Date()),
+      },
+    ]);
+    setInitializing(false);
+  }, [companyId, companyName, sessionKey, aiGreeting]);
+
+  const ensureLead = useCallback(
+    async (): Promise<string | null> => {
+      const existing = sessionStorage.getItem(sessionKey);
+      if (existing) return existing;
+
+      if (leadCreatingRef.current) return null;
+      leadCreatingRef.current = true;
+
+      try {
+        const res = await fetch("/api/leads", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ company_id: companyId, channel: "chat" }),
+        });
+
+        if (!res.ok) throw new Error("Failed to create lead");
+
+        const data = await res.json();
+        setLeadId(data.id);
+        sessionStorage.setItem(sessionKey, data.id);
+        return data.id;
+      } catch (err) {
+        console.error("Lead creation error:", err);
+        return null;
+      } finally {
+        leadCreatingRef.current = false;
+      }
+    },
+    [companyId, sessionKey]
+  );
 
   const handleSend = useCallback(
     async (content: string) => {
-      if (!leadId || loading) return;
+      if (loading) return;
 
       const userMessage: Message = {
         role: "user",
@@ -102,12 +115,19 @@ export function ChatWidget({
       setLoading(true);
 
       try {
+        let currentLeadId = leadId;
+
+        if (!currentLeadId) {
+          currentLeadId = await ensureLead();
+          if (!currentLeadId) throw new Error("Could not create lead");
+        }
+
         const res = await fetch("/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             company_id: companyId,
-            lead_id: leadId,
+            lead_id: currentLeadId,
             message: content,
           }),
         });
@@ -137,7 +157,7 @@ export function ChatWidget({
         setLoading(false);
       }
     },
-    [leadId, loading, companyId]
+    [leadId, loading, companyId, ensureLead]
   );
 
   return (

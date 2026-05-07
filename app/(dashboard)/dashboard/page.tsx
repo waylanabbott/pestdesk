@@ -5,18 +5,19 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { ArrowRight, Users, CalendarCheck, FileText, TrendingUp } from "lucide-react";
+import { ArrowRight, Users, CalendarCheck, FileText, TrendingUp, Eye } from "lucide-react";
 import { getCompanyForDashboard } from "@/lib/admin";
 import { RecentLeadsTable } from "@/components/dashboard/RecentLeadsTable";
 
 export default async function DashboardPage() {
   const { supabase, company } = await getCompanyForDashboard();
 
-  // Load lead stats
+  // Load lead stats (exclude unqualified from total)
   const { count: totalLeads } = await supabase
     .from("leads")
     .select("*", { count: "exact", head: true })
-    .eq("company_id", company.id);
+    .eq("company_id", company.id)
+    .neq("status", "unqualified");
 
   const { count: bookedCount } = await supabase
     .from("leads")
@@ -35,6 +36,12 @@ export default async function DashboardPage() {
 
   const { count: recentCount } = await supabase
     .from("leads")
+    .select("*", { count: "exact", head: true })
+    .eq("company_id", company.id)
+    .gte("created_at", sevenDaysAgo.toISOString());
+
+  const { count: impressionCount } = await supabase
+    .from("widget_impressions")
     .select("*", { count: "exact", head: true })
     .eq("company_id", company.id)
     .gte("created_at", sevenDaysAgo.toISOString());
@@ -73,6 +80,7 @@ export default async function DashboardPage() {
   const booked = bookedCount ?? 0;
   const quoted = quotedCount ?? 0;
   const recent = recentCount ?? 0;
+  const impressions = impressionCount ?? 0;
   const conversionRate = total > 0 ? Math.round((booked / total) * 100) : 0;
 
   return (
@@ -99,7 +107,22 @@ export default async function DashboardPage() {
       )}
 
       {/* Stat cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Widget Opens
+            </CardTitle>
+            <Eye className="size-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{impressions}</div>
+            <p className="text-xs text-muted-foreground">
+              Last 7 days
+            </p>
+          </CardContent>
+        </Card>
+
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">

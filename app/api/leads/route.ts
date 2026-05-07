@@ -51,7 +51,7 @@ export async function GET() {
   }
 }
 
-// POST: Create a new lead (no auth — used by widget)
+// POST: Create a new lead (no auth — used by widget on first real user message)
 export async function POST(request: Request) {
   try {
     const body = await request.json();

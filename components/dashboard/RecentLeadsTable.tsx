@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   MapPin,
   Phone,
@@ -15,6 +17,8 @@ import {
   ChevronRight,
   AlertTriangle,
   ExternalLink,
+  XCircle,
+  Trash2,
 } from "lucide-react";
 
 interface Lead {
@@ -33,12 +37,13 @@ interface Lead {
   created_at: string;
 }
 
-const statusColor: Record<string, "default" | "secondary" | "outline"> = {
+const statusColor: Record<string, "default" | "secondary" | "outline" | "destructive"> = {
   new: "outline",
   qualified: "outline",
   quoted: "secondary",
   booked: "default",
   handed_off: "secondary",
+  unqualified: "destructive",
   lost: "outline",
 };
 
@@ -80,6 +85,35 @@ export function RecentLeadsTable({
   messagesByLead: Record<string, ChatMessage[]>;
 }) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [acting, setActing] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const router = useRouter();
+
+  async function markUnqualified(leadId: string) {
+    setActing(leadId);
+    try {
+      await fetch(`/api/leads/${leadId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "unqualified" }),
+      });
+      router.refresh();
+    } finally {
+      setActing(null);
+    }
+  }
+
+  async function deleteLead(leadId: string) {
+    setActing(leadId);
+    try {
+      await fetch(`/api/leads/${leadId}`, { method: "DELETE" });
+      setConfirmDelete(null);
+      setExpandedId(null);
+      router.refresh();
+    } finally {
+      setActing(null);
+    }
+  }
 
   if (leads.length === 0) {
     return (
@@ -94,6 +128,7 @@ export function RecentLeadsTable({
       {leads.map((lead) => {
         const isExpanded = expandedId === lead.id;
         const messages = messagesByLead[lead.id] ?? [];
+        const isActing = acting === lead.id;
         return (
           <div key={lead.id}>
             {/* Row */}
@@ -240,16 +275,65 @@ export function RecentLeadsTable({
                 </div>
 
                 <div className="flex items-center justify-between pt-1">
-                  <Badge variant="outline" className="text-xs">
-                    via {lead.channel}
-                  </Badge>
-                  <Link
-                    href={`/leads/${lead.id}`}
-                    className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"
-                  >
-                    Full conversation
-                    <ExternalLink className="size-3" />
-                  </Link>
+                  <div className="flex items-center gap-2">
+                    <Badge variant="outline" className="text-xs">
+                      via {lead.channel}
+                    </Badge>
+                    <Link
+                      href={`/leads/${lead.id}`}
+                      className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"
+                    >
+                      Full conversation
+                      <ExternalLink className="size-3" />
+                    </Link>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    {lead.status !== "unqualified" && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={isActing}
+                        onClick={() => markUnqualified(lead.id)}
+                        className="h-7 gap-1.5 text-xs"
+                      >
+                        <XCircle className="size-3" />
+                        Unqualified
+                      </Button>
+                    )}
+
+                    {confirmDelete === lead.id ? (
+                      <div className="flex items-center gap-1.5">
+                        <Button
+                          variant="destructive"
+                          size="sm"
+                          disabled={isActing}
+                          onClick={() => deleteLead(lead.id)}
+                          className="h-7 text-xs"
+                        >
+                          Confirm
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setConfirmDelete(null)}
+                          className="h-7 text-xs"
+                        >
+                          Cancel
+                        </Button>
+                      </div>
+                    ) : (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setConfirmDelete(lead.id)}
+                        className="h-7 gap-1.5 text-xs text-destructive hover:text-destructive"
+                      >
+                        <Trash2 className="size-3" />
+                        Delete
+                      </Button>
+                    )}
+                  </div>
                 </div>
               </div>
             )}

@@ -275,7 +275,8 @@ async function processUtterance(ws: WebSocket, session: CallSession) {
     services ?? [],
     session.messages,
     session.companyId,
-    session.leadId
+    session.leadId,
+    "voice"
   );
 
   session.messages.push({ role: "assistant", content: result.response });

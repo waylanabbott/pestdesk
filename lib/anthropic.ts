@@ -51,7 +51,8 @@ interface Message {
 
 export function buildSystemPrompt(
   company: Company,
-  services: Service[]
+  services: Service[],
+  channel: "chat" | "voice" = "chat"
 ): string {
   const standardServices = services.filter((s) => s.service_category === "standard");
   const specialtyServices = services.filter((s) => s.service_category !== "standard");
@@ -151,7 +152,14 @@ RULES:
 - Be empathetic about pest problems — homeowners are often stressed.
 - Do not discuss topics unrelated to pest control services.
 - Use the update_lead_info tool to save information as you collect it — don't wait until the end.
-- Always use suggest_appointment to schedule — never ask the customer to pick a time.`;
+- Always use suggest_appointment to schedule — never ask the customer to pick a time.${channel === "voice" ? `
+
+VOICE CHANNEL RULES (you are speaking on a phone call, not chat):
+- Keep every response to 1-2 short sentences. The customer is listening, not reading.
+- Never use bullet points, lists, or formatted text — speak naturally.
+- Don't spell out URLs, emails, or long strings. Just say "we'll send you a confirmation."
+- Be conversational and warm — you're on a phone call, not writing a message.
+- Respond quickly and directly. No filler phrases like "Great question!" or "Thanks for asking!"` : ""}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -367,21 +375,24 @@ async function executeTool(
         .eq("id", leadId)
         .single();
 
-      // Send handoff email to the company
-      await sendRepHandoff(
-        { name: company.name, email: company.email, phone: company.phone },
-        {
-          homeowner_name: lead?.homeowner_name ?? null,
-          homeowner_phone: lead?.homeowner_phone ?? null,
-          address: lead?.address ?? null,
-          pest_type: lead?.pest_type ?? null,
-          severity: lead?.severity ?? null,
-          quoted_price: lead?.quoted_price ?? null,
-          preferred_date: lead?.preferred_date ?? null,
-          preferred_time_slot: lead?.preferred_time_slot ?? null,
-          summary,
-        }
-      );
+      try {
+        await sendRepHandoff(
+          { name: company.name, email: company.email, phone: company.phone },
+          {
+            homeowner_name: lead?.homeowner_name ?? null,
+            homeowner_phone: lead?.homeowner_phone ?? null,
+            address: lead?.address ?? null,
+            pest_type: lead?.pest_type ?? null,
+            severity: lead?.severity ?? null,
+            quoted_price: lead?.quoted_price ?? null,
+            preferred_date: lead?.preferred_date ?? null,
+            preferred_time_slot: lead?.preferred_time_slot ?? null,
+            summary,
+          }
+        );
+      } catch (err) {
+        console.error("[handoff] Email send failed (non-fatal):", err);
+      }
 
       return {
         success: true,
@@ -454,7 +465,8 @@ export async function chat(
   services: Service[],
   messages: Message[],
   companyId: string,
-  leadId: string
+  leadId: string,
+  channel: "chat" | "voice" = "chat"
 ): Promise<{
   response: string;
   toolCalls: Array<{
@@ -463,7 +475,8 @@ export async function chat(
     result: unknown;
   }>;
 }> {
-  const systemPrompt = buildSystemPrompt(company, services);
+  const model = channel === "voice" ? "claude-haiku-4-5-20251001" : "claude-sonnet-4-5";
+  const systemPrompt = buildSystemPrompt(company, services, channel);
 
   // Convert our simple messages to Anthropic MessageParam format
   const apiMessages: Anthropic.MessageParam[] = messages.map((m) => ({
@@ -479,7 +492,7 @@ export async function chat(
 
   // Initial API call
   let response = await getClient().messages.create({
-    model: "claude-sonnet-4-5",
+    model,
     max_tokens: 1024,
     system: systemPrompt,
     messages: apiMessages,
@@ -532,7 +545,7 @@ export async function chat(
 
     // Call the API again with tool results
     response = await getClient().messages.create({
-      model: "claude-sonnet-4-5",
+      model,
       max_tokens: 1024,
       system: systemPrompt,
       messages: apiMessages,

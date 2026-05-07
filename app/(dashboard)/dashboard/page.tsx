@@ -5,17 +5,9 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { ArrowRight, Users, CalendarCheck, FileText, TrendingUp } from "lucide-react";
 import { getCompanyForDashboard } from "@/lib/admin";
+import { RecentLeadsTable } from "@/components/dashboard/RecentLeadsTable";
 
 export default async function DashboardPage() {
   const { supabase, company } = await getCompanyForDashboard();
@@ -59,12 +51,6 @@ export default async function DashboardPage() {
   const quoted = quotedCount ?? 0;
   const recent = recentCount ?? 0;
   const conversionRate = total > 0 ? Math.round((booked / total) * 100) : 0;
-
-  const statusColor: Record<string, "default" | "secondary" | "outline"> = {
-    new: "outline",
-    quoted: "secondary",
-    booked: "default",
-  };
 
   return (
     <div className="space-y-6">
@@ -158,48 +144,7 @@ export default async function DashboardPage() {
           <CardTitle>Recent Leads</CardTitle>
         </CardHeader>
         <CardContent>
-          {recentLeads && recentLeads.length > 0 ? (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Phone</TableHead>
-                  <TableHead>Service</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Date</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {recentLeads.map((lead) => (
-                  <TableRow key={lead.id} className="cursor-pointer hover:bg-muted/50">
-                    <TableCell>
-                      <Link href={`/leads/${lead.id}`} className="font-medium hover:underline">
-                        {lead.homeowner_name ?? "-"}
-                      </Link>
-                    </TableCell>
-                    <TableCell>{lead.homeowner_phone ?? "-"}</TableCell>
-                    <TableCell className="capitalize">{lead.pest_type ?? "-"}</TableCell>
-                    <TableCell>
-                      <Badge
-                        variant={
-                          statusColor[lead.status as string] ?? "outline"
-                        }
-                      >
-                        {lead.status}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>
-                      {new Date(lead.created_at).toLocaleDateString()}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          ) : (
-            <p className="py-8 text-center text-sm text-muted-foreground">
-              No leads yet. Share your widget to start capturing leads.
-            </p>
-          )}
+          <RecentLeadsTable leads={recentLeads ?? []} />
         </CardContent>
       </Card>
     </div>

@@ -46,6 +46,9 @@ export async function getCompanyForDashboard() {
     .eq("user_id", user.id)
     .single();
 
-  if (!company) redirect("/setup");
+  if (!company) {
+    if (admin) redirect("/admin");
+    redirect("/setup");
+  }
   return { supabase, user, company, admin, impersonating: false };
 }

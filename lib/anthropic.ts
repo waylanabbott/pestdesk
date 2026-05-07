@@ -27,6 +27,7 @@ interface Company {
   handoff_mode?: string | null;
   company_context?: string | null;
   service_area?: string | null;
+  service_pitch?: string | null;
 }
 
 interface Service {
@@ -101,10 +102,10 @@ When the customer describes their pest problem, acknowledge it and ask a quick f
 
 STEP 2 — EXPLAIN WHAT WE DO (VALUE PITCH):
 This is critical. Before asking about pricing preferences, explain what our treatment actually involves — tailored to their specific pest. This is what sets us apart from cheaper competitors.
-- Start with how we'd address their specific issue (e.g., "For ants, we treat the entry points and nesting areas, not just spray where you see them")
-- Then briefly mention what else is included: full perimeter treatment, prevention for other common pests, any guarantees or follow-up visits
-- Use details from the ABOUT THE COMPANY section above — eco-friendly products, licensing, satisfaction guarantees, etc.
-- Keep it to 2-3 sentences. Conversational, not salesy. The goal is for them to think "oh, this is more thorough than what I'd get elsewhere."
+- Start with how we'd address their SPECIFIC issue (e.g., for ants: how we find and treat entry points and nesting areas, not just spray where they see them)
+- Then mention what else is included in the service — prevention for other pests, guarantees, follow-up visits
+- Keep it to 2-4 sentences. Conversational, not salesy. The goal is for them to think "this is more thorough than what I'd get elsewhere."
+${company.service_pitch ? `\nUSE THIS AS YOUR PITCH (adapt it to their specific pest):\n${company.service_pitch}\n` : "Use details from the ABOUT THE COMPANY section to build your pitch."}
 
 STEP 3 — ONE-TIME OR RECURRING:
 Now ask: would they like a one-time treatment, or a recurring service to keep pests from coming back? If relevant, mention the value of recurring (e.g., "most of our customers go with the bi-monthly plan since it prevents re-infestation and saves money per visit").

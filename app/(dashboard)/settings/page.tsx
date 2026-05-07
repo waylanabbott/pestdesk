@@ -1,6 +1,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { BillingSection } from "./billing-section";
 import { CompanyContextSection } from "./company-context-section";
+import { ServicePitchSection } from "./service-pitch-section";
 import { ServiceAreaSection } from "./service-area-section";
 import { RouteZonesSection } from "./route-zones-section";
 import { FieldRoutesSection } from "./fieldroutes-section";
@@ -42,6 +43,11 @@ export default async function SettingsPage() {
       />
 
       <RouteZonesSection />
+
+      <ServicePitchSection
+        companyId={company.id}
+        initialPitch={company.service_pitch ?? null}
+      />
 
       <CompanyContextSection
         companyId={company.id}

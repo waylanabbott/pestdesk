@@ -10,6 +10,7 @@ import {
   Bug,
   LayoutDashboard,
   Users,
+  UserCheck,
   Settings,
   Wrench,
   LogOut,
@@ -17,11 +18,16 @@ import {
   X,
   Phone,
   ShieldAlert,
+  Calendar,
+  Route,
 } from "lucide-react";
 
 const navItems = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/leads", label: "Leads", icon: Users },
+  { href: "/customers", label: "Customers", icon: UserCheck },
+  { href: "/schedule", label: "Schedule", icon: Calendar },
+  { href: "/routes", label: "Routes", icon: Route },
   { href: "/voice-agent", label: "Voice Agent", icon: Phone },
   { href: "/setup", label: "Setup", icon: Wrench },
   { href: "/settings", label: "Settings", icon: Settings },

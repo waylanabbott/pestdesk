@@ -33,6 +33,7 @@ export async function updateSession(request: NextRequest) {
 
   // Public routes that don't need auth
   const isPublicRoute =
+    path === "/" ||
     path.startsWith("/login") ||
     path.startsWith("/signup") ||
     path.startsWith("/widget") ||

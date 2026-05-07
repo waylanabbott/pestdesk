@@ -6,7 +6,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { ArrowRight, Users, CalendarCheck, FileText, TrendingUp, Eye } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { ArrowRight, Users, CalendarCheck, FileText, TrendingUp, Eye, UserCheck, DollarSign, CheckCircle2 } from "lucide-react";
 import { getCompanyForDashboard } from "@/lib/admin";
 import { RecentLeadsTable } from "@/components/dashboard/RecentLeadsTable";
 import { UpgradeToast } from "@/components/dashboard/UpgradeToast";
@@ -48,6 +49,32 @@ export default async function DashboardPage() {
     .select("*", { count: "exact", head: true })
     .eq("company_id", company.id)
     .gte("created_at", sevenDaysAgo.toISOString());
+
+  const { count: customerCount } = await supabase
+    .from("customers")
+    .select("*", { count: "exact", head: true })
+    .eq("company_id", company.id)
+    .eq("status", "active");
+
+  const todayStr = new Date().toISOString().split("T")[0];
+  const { data: todayVisits } = await supabase
+    .from("service_visits")
+    .select("id, scheduled_date, scheduled_time_slot, status, assigned_tech, customer:customers(first_name, last_name, address_line1), service:services(name)")
+    .eq("company_id", company.id)
+    .eq("scheduled_date", todayStr)
+    .order("scheduled_time_slot");
+
+  const weekStart = new Date();
+  weekStart.setDate(weekStart.getDate() - weekStart.getDay());
+  const weekEnd = new Date(weekStart);
+  weekEnd.setDate(weekStart.getDate() + 6);
+
+  const { count: visitsThisWeek } = await supabase
+    .from("service_visits")
+    .select("*", { count: "exact", head: true })
+    .eq("company_id", company.id)
+    .gte("scheduled_date", weekStart.toISOString().split("T")[0])
+    .lte("scheduled_date", weekEnd.toISOString().split("T")[0]);
 
   const { data: recentLeads } = await supabase
     .from("leads")
@@ -114,7 +141,7 @@ export default async function DashboardPage() {
       )}
 
       {/* Stat cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-8">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">
@@ -189,7 +216,84 @@ export default async function DashboardPage() {
             </p>
           </CardContent>
         </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Customers
+            </CardTitle>
+            <UserCheck className="size-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{customerCount ?? 0}</div>
+            <p className="text-xs text-muted-foreground">
+              Active accounts
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Visits This Week
+            </CardTitle>
+            <CalendarCheck className="size-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{visitsThisWeek ?? 0}</div>
+            <p className="text-xs text-muted-foreground">
+              Scheduled + completed
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Today
+            </CardTitle>
+            <CheckCircle2 className="size-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{(todayVisits ?? []).length}</div>
+            <p className="text-xs text-muted-foreground">
+              Visits scheduled today
+            </p>
+          </CardContent>
+        </Card>
       </div>
+
+      {/* Today's visits */}
+      {(todayVisits ?? []).length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Today&apos;s Visits</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-2">
+              {(todayVisits ?? []).map((v: Record<string, unknown>) => {
+                const cust = (Array.isArray(v.customer) ? v.customer[0] : v.customer) as { first_name: string; last_name: string; address_line1: string } | null;
+                const svc = (Array.isArray(v.service) ? v.service[0] : v.service) as { name: string } | null;
+                return (
+                  <div key={v.id as string} className="flex items-center justify-between rounded-lg border p-3">
+                    <div>
+                      <p className="text-sm font-medium">
+                        {cust ? `${cust.first_name} ${cust.last_name}` : "Unknown"}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {cust?.address_line1 ?? ""} {svc ? `· ${svc.name}` : ""} {v.scheduled_time_slot ? `· ${v.scheduled_time_slot}` : ""}
+                      </p>
+                    </div>
+                    <Badge variant="secondary" className={`text-[10px] ${(v.status as string) === "completed" ? "bg-green-100 text-green-800" : "bg-blue-100 text-blue-800"}`}>
+                      {v.status as string}
+                    </Badge>
+                  </div>
+                );
+              })}
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Recent leads table */}
       <Card>

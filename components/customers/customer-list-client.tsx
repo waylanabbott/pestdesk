@@ -1,0 +1,198 @@
+"use client";
+
+import { useState, useMemo } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  Search,
+  Plus,
+  UserCheck,
+  UserX,
+  CreditCard,
+  UsersRound,
+} from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+
+interface ServicePlan {
+  id: string;
+  interval: string;
+  next_service_date: string;
+  status: string;
+  service: { name: string } | { name: string }[] | null;
+}
+
+export interface Customer {
+  id: string;
+  company_id: string;
+  first_name: string;
+  last_name: string;
+  email: string | null;
+  phone: string | null;
+  address_line1: string;
+  address_city: string;
+  address_state: string;
+  address_zip: string;
+  status: string;
+  card_on_file: boolean;
+  source: string;
+  created_at: string;
+  service_plans: ServicePlan[];
+}
+
+const STATUS_TABS = [
+  { value: "all", label: "All" },
+  { value: "active", label: "Active" },
+  { value: "inactive", label: "Inactive" },
+  { value: "cancelled", label: "Cancelled" },
+];
+
+function statusColor(s: string) {
+  if (s === "active") return "bg-green-100 text-green-800";
+  if (s === "inactive") return "bg-yellow-100 text-yellow-800";
+  return "bg-red-100 text-red-800";
+}
+
+function getServiceName(plan: ServicePlan): string {
+  if (!plan.service) return "Service";
+  if (Array.isArray(plan.service)) return plan.service[0]?.name ?? "Service";
+  return plan.service.name;
+}
+
+export function CustomerListClient({
+  customers: initial,
+  companyId,
+}: {
+  customers: Customer[];
+  companyId: string;
+}) {
+  const router = useRouter();
+  const [customers] = useState<Customer[]>(initial);
+  const [search, setSearch] = useState("");
+  const [activeTab, setActiveTab] = useState("all");
+
+  const filtered = useMemo(() => {
+    const q = search.toLowerCase();
+    return customers.filter((c) => {
+      if (activeTab !== "all" && c.status !== activeTab) return false;
+      if (q) {
+        const name = `${c.first_name} ${c.last_name}`.toLowerCase();
+        const addr = `${c.address_line1} ${c.address_city}`.toLowerCase();
+        const phone = (c.phone ?? "").toLowerCase();
+        return name.includes(q) || addr.includes(q) || phone.includes(q);
+      }
+      return true;
+    });
+  }, [customers, search, activeTab]);
+
+  const activePlan = (c: Customer) =>
+    c.service_plans?.find((p) => p.status === "active");
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex items-center justify-between">
+        <h1 className="text-xl font-semibold">Customers</h1>
+        <Link href="/customers/new">
+          <Button size="sm">
+            <Plus className="mr-1.5 size-4" />
+            Add Customer
+          </Button>
+        </Link>
+      </div>
+
+      <div className="relative">
+        <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          placeholder="Search by name, address, or phone..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="pl-9"
+        />
+      </div>
+
+      <Tabs value={activeTab} onValueChange={setActiveTab}>
+        <TabsList variant="line">
+          {STATUS_TABS.map((tab) => (
+            <TabsTrigger key={tab.value} value={tab.value}>
+              {tab.label}
+              {tab.value !== "all" && (
+                <span className="ml-1 text-xs text-muted-foreground">
+                  {customers.filter((c) => c.status === tab.value).length}
+                </span>
+              )}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+
+        {STATUS_TABS.map((tab) => (
+          <TabsContent key={tab.value} value={tab.value}>
+            {filtered.length === 0 ? (
+              <div className="flex flex-col items-center justify-center gap-3 py-16 text-center">
+                <UsersRound className="size-10 text-muted-foreground/50" />
+                <p className="text-sm font-medium text-muted-foreground">
+                  {customers.length === 0
+                    ? "No customers yet"
+                    : "No matching customers"}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {customers.length === 0
+                    ? "Add your first customer or convert a booked lead."
+                    : "Try adjusting your search or filter."}
+                </p>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-2">
+                {filtered.map((c) => {
+                  const plan = activePlan(c);
+                  return (
+                    <Link key={c.id} href={`/customers/${c.id}`}>
+                      <Card className="cursor-pointer transition-colors hover:bg-muted/50">
+                        <CardContent className="flex items-center justify-between gap-4">
+                          <div className="flex flex-col gap-1 min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="truncate text-sm font-medium">
+                                {c.first_name} {c.last_name}
+                              </span>
+                              <Badge
+                                variant="secondary"
+                                className={`text-[10px] ${statusColor(c.status)}`}
+                              >
+                                {c.status}
+                              </Badge>
+                            </div>
+                            <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                              <span className="truncate">
+                                {c.address_line1}, {c.address_city}
+                              </span>
+                              {c.phone && <span>{c.phone}</span>}
+                            </div>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-3 text-xs text-muted-foreground">
+                            {plan && (
+                              <span className="hidden sm:inline">
+                                Next: {plan.next_service_date} &middot;{" "}
+                                {getServiceName(plan)}
+                              </span>
+                            )}
+                            {c.card_on_file ? (
+                              <CreditCard className="size-4 text-green-600" />
+                            ) : (
+                              <CreditCard className="size-4 text-muted-foreground/30" />
+                            )}
+                          </div>
+                        </CardContent>
+                      </Card>
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
+          </TabsContent>
+        ))}
+      </Tabs>
+    </div>
+  );
+}

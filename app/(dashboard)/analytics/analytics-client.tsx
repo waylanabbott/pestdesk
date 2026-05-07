@@ -76,10 +76,16 @@ export function AnalyticsClient({ data }: { data: AnalyticsData }) {
     topPestTypes,
   } = data;
 
+  const hasAnyLeads = totalLeads > 0;
+  const hasLeadsByDay = leadsByDay.some((d) => d.count > 0);
+
   const formattedLeadsByDay = leadsByDay.map((d) => ({
     ...d,
     label: formatDate(d.date),
   }));
+
+  const emptyMessage =
+    "No data yet. Leads will appear here once your widget starts receiving conversations.";
 
   return (
     <div className="space-y-6">
@@ -89,6 +95,14 @@ export function AnalyticsClient({ data }: { data: AnalyticsData }) {
           Lead performance and conversion metrics
         </p>
       </div>
+
+      {!hasAnyLeads && (
+        <Card>
+          <CardContent className="py-12 text-center">
+            <p className="text-sm text-muted-foreground">{emptyMessage}</p>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Row 1: Stat cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -153,7 +167,7 @@ export function AnalyticsClient({ data }: { data: AnalyticsData }) {
           <CardTitle>Leads by Day</CardTitle>
         </CardHeader>
         <CardContent>
-          {formattedLeadsByDay.length > 0 ? (
+          {hasLeadsByDay ? (
             <ResponsiveContainer width="100%" height={300}>
               <BarChart data={formattedLeadsByDay}>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} />
@@ -176,7 +190,7 @@ export function AnalyticsClient({ data }: { data: AnalyticsData }) {
             </ResponsiveContainer>
           ) : (
             <p className="py-12 text-center text-sm text-muted-foreground">
-              No data for the last 30 days
+              {emptyMessage}
             </p>
           )}
         </CardContent>
@@ -223,7 +237,7 @@ export function AnalyticsClient({ data }: { data: AnalyticsData }) {
               </ResponsiveContainer>
             ) : (
               <p className="py-12 text-center text-sm text-muted-foreground">
-                No channel data available
+                {emptyMessage}
               </p>
             )}
           </CardContent>
@@ -257,7 +271,7 @@ export function AnalyticsClient({ data }: { data: AnalyticsData }) {
               </ResponsiveContainer>
             ) : (
               <p className="py-12 text-center text-sm text-muted-foreground">
-                No pest type data available
+                {emptyMessage}
               </p>
             )}
           </CardContent>
@@ -301,7 +315,7 @@ export function AnalyticsClient({ data }: { data: AnalyticsData }) {
             </ResponsiveContainer>
           ) : (
             <p className="py-12 text-center text-sm text-muted-foreground">
-              No status data available
+              {emptyMessage}
             </p>
           )}
         </CardContent>

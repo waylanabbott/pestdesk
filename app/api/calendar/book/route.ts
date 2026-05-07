@@ -4,15 +4,14 @@ import { createServiceClient } from "@/lib/supabase/server";
 
 interface BookRequest {
   company_id: string;
+  lead_id: string;
   slot: { start: string; end: string };
   lead_details: {
     name: string;
     phone?: string;
-    email?: string;
     address: string;
     service: string;
-    pest_type?: string;
-    notes?: string;
+    service_id?: string;
   };
 }
 
@@ -24,17 +23,16 @@ export async function POST(request: NextRequest) {
     return Response.json({ error: "Invalid JSON body" }, { status: 400 });
   }
 
-  const { company_id, slot, lead_details } = body;
+  const { company_id, lead_id, slot, lead_details } = body;
 
-  if (!company_id || !slot?.start || !slot?.end || !lead_details?.name || !lead_details?.address) {
+  if (!company_id || !lead_id || !slot?.start || !slot?.end || !lead_details?.name || !lead_details?.address) {
     return Response.json(
-      { error: "company_id, slot (start/end), and lead_details (name, address) are required" },
+      { error: "company_id, lead_id, slot (start/end), and lead_details (name, address) are required" },
       { status: 400 }
     );
   }
 
   try {
-    // Book the calendar event
     const eventId = await bookSlot(company_id, slot, {
       name: lead_details.name,
       phone: lead_details.phone,
@@ -49,22 +47,20 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Create the appointment record in DB
+    const durationMs = new Date(slot.end).getTime() - new Date(slot.start).getTime();
+    const durationMinutes = Math.round(durationMs / 60000);
+
     const supabase = createServiceClient();
     const { data: appointment, error } = await supabase
       .from("appointments")
       .insert({
         company_id,
-        google_event_id: eventId,
-        customer_name: lead_details.name,
-        customer_phone: lead_details.phone ?? null,
-        customer_email: lead_details.email ?? null,
+        lead_id,
+        service_id: lead_details.service_id ?? null,
+        scheduled_at: slot.start,
+        duration_minutes: durationMinutes || 60,
         address: lead_details.address,
-        service: lead_details.service,
-        pest_type: lead_details.pest_type ?? null,
-        notes: lead_details.notes ?? null,
-        scheduled_start: slot.start,
-        scheduled_end: slot.end,
+        calendar_event_id: eventId,
         status: "confirmed",
       })
       .select()
@@ -72,14 +68,11 @@ export async function POST(request: NextRequest) {
 
     if (error) {
       console.error("Failed to save appointment record:", error);
-      // The calendar event was created successfully, so we still return a
-      // partial success rather than a 500 — the event exists on Google.
       return Response.json({
         success: true,
         warning: "Calendar event created but DB record failed to save",
         event_id: eventId,
-        scheduled_start: slot.start,
-        scheduled_end: slot.end,
+        scheduled_at: slot.start,
       });
     }
 
@@ -88,8 +81,8 @@ export async function POST(request: NextRequest) {
       appointment: {
         id: appointment.id,
         event_id: eventId,
-        scheduled_start: slot.start,
-        scheduled_end: slot.end,
+        scheduled_at: appointment.scheduled_at,
+        duration_minutes: appointment.duration_minutes,
         status: appointment.status,
       },
     });

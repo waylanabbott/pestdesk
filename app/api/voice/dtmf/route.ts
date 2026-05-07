@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { generateTransferTwiml, generateFallbackTwiml } from "@/lib/twilio";
 import { createServiceClient } from "@/lib/supabase/server";
 
+export async function GET() {
+  return NextResponse.json({ status: "ok" });
+}
+
 export async function POST(request: NextRequest) {
   const formData = await request.formData();
   const digits = formData.get("Digits") as string | null;

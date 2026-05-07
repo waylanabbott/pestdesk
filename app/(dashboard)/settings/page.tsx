@@ -1,24 +1,11 @@
-import { createClient } from "@/lib/supabase/server";
-import { redirect } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { BillingSection } from "./billing-section";
 import { CompanyContextSection } from "./company-context-section";
 import { FieldRoutesSection } from "./fieldroutes-section";
+import { getCompanyForDashboard } from "@/lib/admin";
 
 export default async function SettingsPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
-
-  const { data: company } = await supabase
-    .from("companies")
-    .select("*")
-    .eq("user_id", user.id)
-    .single();
-
-  if (!company) redirect("/signup");
+  const { company } = await getCompanyForDashboard();
 
   return (
     <div className="space-y-6">

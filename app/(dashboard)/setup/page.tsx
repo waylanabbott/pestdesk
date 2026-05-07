@@ -1,21 +1,8 @@
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { getCompanyForDashboard } from "@/lib/admin";
 
 export default async function SetupPage() {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
-
-  const { data: company } = await supabase
-    .from("companies")
-    .select("id, onboarding_complete, google_calendar_token, ai_name")
-    .eq("user_id", user.id)
-    .single();
-
-  if (!company) redirect("/signup");
+  const { supabase, company } = await getCompanyForDashboard();
 
   // Route to the first incomplete step
   if (!company.ai_name) {

@@ -1,23 +1,9 @@
-import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
 import { SetupWizard } from "@/components/setup/SetupWizard";
 import { WidgetCodeBlock } from "./WidgetCodeBlock";
+import { getCompanyForDashboard } from "@/lib/admin";
 
 export default async function SetupWidgetPage() {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
-
-  const { data: company } = await supabase
-    .from("companies")
-    .select("id")
-    .eq("user_id", user.id)
-    .single();
-
-  if (!company) redirect("/signup");
+  const { company } = await getCompanyForDashboard();
 
   return (
     <div className="mx-auto max-w-2xl py-8 px-4">

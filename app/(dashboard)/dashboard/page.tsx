@@ -1,6 +1,4 @@
-import { redirect } from "next/navigation";
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/server";
 import {
   Card,
   CardContent,
@@ -17,27 +15,10 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { ArrowRight, Users, CalendarCheck, FileText, TrendingUp } from "lucide-react";
+import { getCompanyForDashboard } from "@/lib/admin";
 
 export default async function DashboardPage() {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    redirect("/login");
-  }
-
-  const { data: company } = await supabase
-    .from("companies")
-    .select("*")
-    .eq("user_id", user.id)
-    .single();
-
-  if (!company) {
-    redirect("/setup");
-  }
+  const { supabase, company } = await getCompanyForDashboard();
 
   // Load lead stats
   const { count: totalLeads } = await supabase

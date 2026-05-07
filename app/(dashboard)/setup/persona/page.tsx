@@ -1,25 +1,11 @@
-import { redirect } from "next/navigation";
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/server";
 import { SetupWizard } from "@/components/setup/SetupWizard";
 import { PersonaForm } from "@/components/setup/PersonaForm";
 import { buttonVariants } from "@/components/ui/button";
+import { getCompanyForDashboard } from "@/lib/admin";
 
 export default async function SetupPersonaPage() {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
-
-  const { data: company } = await supabase
-    .from("companies")
-    .select("id, name, ai_name, ai_greeting, ai_sign_off, handoff_mode")
-    .eq("user_id", user.id)
-    .single();
-
-  if (!company) redirect("/signup");
+  const { company } = await getCompanyForDashboard();
 
   return (
     <div className="mx-auto max-w-2xl py-8 px-4">

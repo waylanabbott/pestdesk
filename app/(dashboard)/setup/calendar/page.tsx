@@ -1,25 +1,11 @@
-import { redirect } from "next/navigation";
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/server";
 import { SetupWizard } from "@/components/setup/SetupWizard";
 import { CalendarConnect } from "@/components/setup/CalendarConnect";
 import { buttonVariants } from "@/components/ui/button";
+import { getCompanyForDashboard } from "@/lib/admin";
 
 export default async function SetupCalendarPage() {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
-
-  const { data: company } = await supabase
-    .from("companies")
-    .select("id, google_calendar_token, google_calendar_id")
-    .eq("user_id", user.id)
-    .single();
-
-  if (!company) redirect("/signup");
+  const { company } = await getCompanyForDashboard();
 
   const isConnected = !!company.google_calendar_token;
 

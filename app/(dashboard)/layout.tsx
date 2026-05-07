@@ -15,13 +15,20 @@ import {
   LogOut,
   Menu,
   X,
+  Phone,
+  ShieldAlert,
 } from "lucide-react";
 
 const navItems = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/leads", label: "Leads", icon: Users },
+  { href: "/voice-agent", label: "Voice Agent", icon: Phone },
   { href: "/setup", label: "Setup", icon: Wrench },
   { href: "/settings", label: "Settings", icon: Settings },
+];
+
+const adminNavItems = [
+  { href: "/admin", label: "Admin", icon: ShieldAlert },
 ];
 
 export default function DashboardLayout({
@@ -34,6 +41,11 @@ export default function DashboardLayout({
   const [companyName, setCompanyName] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [impersonating, setImpersonating] = useState<{
+    id: string;
+    name: string;
+  } | null>(null);
 
   useEffect(() => {
     const supabase = createClient();
@@ -56,6 +68,19 @@ export default function DashboardLayout({
 
       if (company) {
         setCompanyName(company.name);
+      }
+
+      const adminRes = await fetch("/api/admin/status");
+      const adminData = await adminRes.json();
+      if (adminData.admin) {
+        setIsAdmin(true);
+        if (adminData.impersonatingId && adminData.impersonatingName) {
+          setImpersonating({
+            id: adminData.impersonatingId,
+            name: adminData.impersonatingName,
+          });
+          setCompanyName(adminData.impersonatingName);
+        }
       }
 
       setAuthChecked(true);
@@ -128,6 +153,29 @@ export default function DashboardLayout({
               </Link>
             );
           })}
+          {isAdmin && (
+            <>
+              <Separator className="my-2" />
+              {adminNavItems.map((item) => {
+                const isActive = pathname.startsWith(item.href);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setSidebarOpen(false)}
+                    className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                      isActive
+                        ? "bg-primary/10 text-primary"
+                        : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                    }`}
+                  >
+                    <item.icon className="size-4" />
+                    {item.label}
+                  </Link>
+                );
+              })}
+            </>
+          )}
         </nav>
 
         <div className="mt-auto border-t px-3 py-4">
@@ -160,6 +208,34 @@ export default function DashboardLayout({
             <span className="text-sm font-semibold">PestDesk</span>
           </div>
         </header>
+
+        {impersonating && (
+          <div className="flex items-center justify-between bg-amber-500 px-4 py-2 text-sm font-medium text-black">
+            <div className="flex items-center gap-2">
+              <ShieldAlert className="size-4" />
+              <span>
+                Viewing as <strong>{impersonating.name}</strong>
+              </span>
+            </div>
+            <Button
+              size="sm"
+              variant="secondary"
+              className="h-7 text-xs"
+              onClick={async () => {
+                await fetch("/api/admin/impersonate", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ companyId: null }),
+                });
+                setImpersonating(null);
+                router.push("/dashboard");
+                router.refresh();
+              }}
+            >
+              Exit
+            </Button>
+          </div>
+        )}
 
         <main className="flex-1 overflow-y-auto p-4 lg:p-6">{children}</main>
       </div>

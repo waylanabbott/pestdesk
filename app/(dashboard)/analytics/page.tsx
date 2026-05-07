@@ -1,28 +1,8 @@
-import { createClient } from "@/lib/supabase/server";
-import { redirect } from "next/navigation";
 import { AnalyticsClient } from "./analytics-client";
+import { getCompanyForDashboard } from "@/lib/admin";
 
 export default async function AnalyticsPage() {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    redirect("/login");
-  }
-
-  const { data: company } = await supabase
-    .from("companies")
-    .select("id")
-    .eq("user_id", user.id)
-    .single();
-
-  if (!company) {
-    redirect("/setup");
-  }
-
+  const { supabase, company } = await getCompanyForDashboard();
   const companyId = company.id;
 
   // Date boundaries

@@ -1,23 +1,9 @@
-import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
 import { SetupWizard } from "@/components/setup/SetupWizard";
 import { ServicesForm } from "@/components/setup/ServicesForm";
+import { getCompanyForDashboard } from "@/lib/admin";
 
 export default async function SetupServicesPage() {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
-
-  const { data: company } = await supabase
-    .from("companies")
-    .select("id, website_url")
-    .eq("user_id", user.id)
-    .single();
-
-  if (!company) redirect("/signup");
+  const { supabase, company } = await getCompanyForDashboard();
 
   const { data: services } = await supabase
     .from("services")

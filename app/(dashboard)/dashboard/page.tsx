@@ -14,12 +14,12 @@ import { UpgradeToast } from "@/components/dashboard/UpgradeToast";
 export default async function DashboardPage() {
   const { supabase, company } = await getCompanyForDashboard();
 
-  // Load lead stats (exclude unqualified from total)
+  // Load lead stats (exclude tracking and unqualified from total)
   const { count: totalLeads } = await supabase
     .from("leads")
     .select("*", { count: "exact", head: true })
     .eq("company_id", company.id)
-    .neq("status", "unqualified");
+    .not("status", "in", '("unqualified","tracking")');
 
   const { count: bookedCount } = await supabase
     .from("leads")
@@ -40,6 +40,7 @@ export default async function DashboardPage() {
     .from("leads")
     .select("*", { count: "exact", head: true })
     .eq("company_id", company.id)
+    .neq("status", "tracking")
     .gte("created_at", sevenDaysAgo.toISOString());
 
   const { count: impressionCount } = await supabase
@@ -52,6 +53,7 @@ export default async function DashboardPage() {
     .from("leads")
     .select("*")
     .eq("company_id", company.id)
+    .neq("status", "tracking")
     .order("created_at", { ascending: false })
     .limit(10);
 

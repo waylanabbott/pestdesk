@@ -52,15 +52,17 @@ async function initSession(
 ): Promise<{ leadId: string }> {
   const supabase = createServiceClient();
 
+  // Create a tracking lead — won't show on dashboard until contact info is collected
   const { data: lead } = await supabase
     .from("leads")
     .insert({
       company_id: companyId,
       channel: "voice",
-      status: "new",
+      status: "tracking",
     })
     .select("id")
     .single();
+
 
   return { leadId: lead?.id ?? "" };
 }

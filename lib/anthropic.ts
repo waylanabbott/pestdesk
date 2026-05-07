@@ -398,7 +398,6 @@ async function executeTool(
     }
 
     case "update_lead_info": {
-      // Build update payload from provided fields only
       const update: Record<string, unknown> = {};
       if (input.homeowner_name) update.homeowner_name = input.homeowner_name;
       if (input.homeowner_phone)
@@ -409,7 +408,19 @@ async function executeTool(
       if (input.pest_type) update.pest_type = input.pest_type;
       if (input.severity) update.severity = input.severity;
 
-      // Get a price quote if we have enough info
+      // Promote tracking leads to "new" once we have contact info
+      const hasContact = !!(input.homeowner_name && (input.homeowner_phone || input.homeowner_email));
+      if (hasContact) {
+        const { data: currentLead } = await supabase
+          .from("leads")
+          .select("status")
+          .eq("id", leadId)
+          .single();
+        if (currentLead?.status === "tracking") {
+          update.status = "new";
+        }
+      }
+
       if (input.pest_type) {
         const quote = await getQuote(
           companyId,

@@ -1,6 +1,15 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 
+async function getCompanyId(supabase: Awaited<ReturnType<typeof createClient>>, userId: string) {
+  const { data } = await supabase
+    .from("companies")
+    .select("id")
+    .eq("user_id", userId)
+    .single();
+  return data?.id ?? null;
+}
+
 // GET: Single lead with messages (auth required)
 export async function GET(
   request: Request,
@@ -20,7 +29,6 @@ export async function GET(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    // Load lead
     const { data: lead, error: leadError } = await supabase
       .from("leads")
       .select("*")
@@ -31,18 +39,11 @@ export async function GET(
       return NextResponse.json({ error: "Lead not found" }, { status: 404 });
     }
 
-    // Verify user has access via their company
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("company_id")
-      .eq("id", user.id)
-      .single();
-
-    if (profile?.company_id !== lead.company_id) {
+    const companyId = await getCompanyId(supabase, user.id);
+    if (!companyId || companyId !== lead.company_id) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    // Load messages
     const { data: messages } = await supabase
       .from("messages")
       .select("*")
@@ -79,7 +80,6 @@ export async function PATCH(
 
     const body = await request.json();
 
-    // Only allow updating specific fields
     const allowedFields = [
       "status",
       "summary",
@@ -108,20 +108,14 @@ export async function PATCH(
       );
     }
 
-    // Verify ownership
     const { data: lead } = await supabase
       .from("leads")
       .select("company_id")
       .eq("id", id)
       .single();
 
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("company_id")
-      .eq("id", user.id)
-      .single();
-
-    if (!lead || profile?.company_id !== lead.company_id) {
+    const companyId = await getCompanyId(supabase, user.id);
+    if (!lead || !companyId || companyId !== lead.company_id) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
@@ -174,13 +168,8 @@ export async function DELETE(
       .eq("id", id)
       .single();
 
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("company_id")
-      .eq("id", user.id)
-      .single();
-
-    if (!lead || profile?.company_id !== lead.company_id) {
+    const companyId = await getCompanyId(supabase, user.id);
+    if (!lead || !companyId || companyId !== lead.company_id) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 

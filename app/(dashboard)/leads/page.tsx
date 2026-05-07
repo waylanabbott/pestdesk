@@ -8,6 +8,7 @@ export default async function LeadsPage() {
     .from("leads")
     .select("*")
     .eq("company_id", company.id)
+    .neq("status", "tracking")
     .order("created_at", { ascending: false });
 
   return <LeadListClient leads={leads ?? []} companyId={company.id} />;

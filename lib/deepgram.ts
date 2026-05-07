@@ -33,12 +33,19 @@ export async function createTranscriptionStream(): Promise<TranscriptionStream> 
     Authorization: `Token ${process.env.DEEPGRAM_API_KEY!}`,
   });
 
+  let isOpen = false;
+
   const listeners: {
     transcript: Array<(text: string, isFinal: boolean) => void>;
     utterance_end: Array<() => void>;
     error: Array<(err: Error) => void>;
     close: Array<() => void>;
   } = { transcript: [], utterance_end: [], error: [], close: [] };
+
+  socket.on("open", () => {
+    console.log("[deepgram] Socket open");
+    isOpen = true;
+  });
 
   socket.on("message", (data) => {
     if (data.type === "UtteranceEnd") {
@@ -58,21 +65,34 @@ export async function createTranscriptionStream(): Promise<TranscriptionStream> 
   });
 
   socket.on("error", (err) => {
+    console.error("[deepgram] Socket error:", err);
+    isOpen = false;
     for (const cb of listeners.error) {
       cb(err instanceof Error ? err : new Error(String(err)));
     }
   });
 
   socket.on("close", () => {
+    isOpen = false;
     for (const cb of listeners.close) cb();
   });
 
   return {
     send(audio: Buffer) {
-      socket.sendMedia(audio);
+      if (!isOpen) return;
+      try {
+        socket.sendMedia(audio);
+      } catch {
+        isOpen = false;
+      }
     },
     close() {
-      socket.sendCloseStream({ type: "CloseStream" });
+      isOpen = false;
+      try {
+        socket.sendCloseStream({ type: "CloseStream" });
+      } catch {
+        // already closed
+      }
     },
     on(event: string, cb: never) {
       if (event in listeners) {

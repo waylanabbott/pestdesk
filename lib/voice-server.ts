@@ -341,6 +341,13 @@ function clearTwilioAudio(ws: WebSocket, streamSid: string) {
 // ---------------------------------------------------------------------------
 
 if (require.main === module) {
+  process.on("uncaughtException", (err) => {
+    console.error("[voice] Uncaught exception (kept alive):", err.message);
+  });
+  process.on("unhandledRejection", (err) => {
+    console.error("[voice] Unhandled rejection (kept alive):", err);
+  });
+
   const wss = new WebSocketServer({ port: PORT });
   console.log(`[voice] WebSocket server listening on ws://localhost:${PORT}`);
 

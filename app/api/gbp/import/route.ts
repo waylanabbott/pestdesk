@@ -5,6 +5,7 @@ import { fetchBusinessProfile } from "@/lib/google-business";
 export async function POST() {
   const { supabase, company } = await getCompanyForDashboard();
 
+  // Fetch the profile and return it for review
   const profile = await fetchBusinessProfile(company.id);
   if (!profile) {
     return NextResponse.json(
@@ -13,12 +14,10 @@ export async function POST() {
     );
   }
 
-  // Build service area text from GBP data
   const serviceAreaText = profile.service_area.length > 0
     ? profile.service_area.join(", ")
     : null;
 
-  // Find earliest open and latest close from hours
   let serviceStart: string | null = null;
   let serviceEnd: string | null = null;
   if (profile.hours.length > 0) {
@@ -28,25 +27,46 @@ export async function POST() {
     serviceEnd = closes[closes.length - 1];
   }
 
-  // Build update payload — only set fields that have data
-  const update: Record<string, unknown> = {};
-  if (profile.phone && !company.phone) update.phone = profile.phone;
-  if (profile.website) update.website_url = profile.website;
-  if (profile.description && !company.company_context) {
-    update.company_context = profile.description;
-  }
-  if (serviceAreaText && !company.service_area) {
-    update.service_area = serviceAreaText;
-  }
-  if (serviceStart) update.service_start_time = serviceStart;
-  if (serviceEnd) update.service_end_time = serviceEnd;
+  // Build list of changes that would be made, flagging conflicts
+  const changes: Array<{
+    field: string;
+    label: string;
+    current: string | null;
+    incoming: string | null;
+    conflict: boolean;
+    db_field: string;
+  }> = [];
 
-  if (Object.keys(update).length > 0) {
-    await supabase.from("companies").update(update).eq("id", company.id);
+  function addChange(field: string, label: string, current: string | null, incoming: string | null, dbField: string) {
+    if (!incoming) return;
+    const conflict = !!current && current !== incoming;
+    changes.push({ field, label, current, incoming, conflict, db_field: dbField });
   }
+
+  addChange("phone", "Phone", company.phone ?? null, profile.phone, "phone");
+  addChange("service_area", "Service Area", company.service_area ?? null, serviceAreaText, "service_area");
+  addChange("service_start_time", "Service Start", company.service_start_time ?? null, serviceStart, "service_start_time");
+  addChange("service_end_time", "Service End", company.service_end_time ?? null, serviceEnd, "service_end_time");
+  addChange("company_context", "Business Info", company.company_context ?? null, profile.description, "company_context");
+
+  // Auto-apply non-conflicting changes (empty fields)
+  const autoApply: Record<string, unknown> = {};
+  for (const change of changes) {
+    if (!change.conflict) {
+      autoApply[change.db_field] = change.incoming;
+    }
+  }
+  if (profile.website) autoApply.website_url = profile.website;
+
+  if (Object.keys(autoApply).length > 0) {
+    await supabase.from("companies").update(autoApply).eq("id", company.id);
+  }
+
+  const conflicts = changes.filter((c) => c.conflict);
 
   return NextResponse.json({
     profile,
-    applied: Object.keys(update),
+    auto_applied: Object.keys(autoApply),
+    conflicts,
   });
 }

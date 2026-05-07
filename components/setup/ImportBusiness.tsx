@@ -16,12 +16,23 @@ import {
   Loader2,
   ExternalLink,
   Sparkles,
+  ArrowRight,
+  X,
+  AlertTriangle,
 } from "lucide-react";
 
 interface BusinessHours {
   day: string;
   open: string;
   close: string;
+}
+
+interface Conflict {
+  field: string;
+  label: string;
+  current: string | null;
+  incoming: string | null;
+  db_field: string;
 }
 
 interface ImportedData {
@@ -33,6 +44,8 @@ interface ImportedData {
   company_context: string | null;
   services_count?: number;
   source: "gbp" | "website";
+  auto_applied: string[];
+  conflicts: Conflict[];
 }
 
 interface ImportBusinessProps {
@@ -46,7 +59,13 @@ function formatTime(t: string) {
   const [h, m] = t.split(":").map(Number);
   const period = h >= 12 ? "PM" : "AM";
   const hour = h > 12 ? h - 12 : h === 0 ? 12 : h;
-  return m === 0 ? `${hour} ${period}` : `${hour}:${m.toString().padStart(2, "0")} ${period}`;
+  return m === 0
+    ? `${hour} ${period}`
+    : `${hour}:${m.toString().padStart(2, "0")} ${period}`;
+}
+
+function truncate(s: string, len: number) {
+  return s.length > len ? s.slice(0, len) + "…" : s;
 }
 
 export function ImportBusiness({
@@ -60,6 +79,7 @@ export function ImportBusiness({
   const [importingGBP, setImportingGBP] = useState(false);
   const [imported, setImported] = useState<ImportedData | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [resolving, setResolving] = useState(false);
 
   async function handleScrape() {
     if (!url.trim()) return;
@@ -91,6 +111,8 @@ export function ImportBusiness({
         company_context: data.company_context ?? null,
         services_count: data.services?.length ?? 0,
         source: "website",
+        auto_applied: data.auto_applied ?? [],
+        conflicts: data.conflicts ?? [],
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to scan website");
@@ -104,7 +126,11 @@ export function ImportBusiness({
     setImportingGBP(true);
 
     try {
-      const res = await fetch("/api/gbp/import", { method: "POST" });
+      const res = await fetch("/api/gbp/import", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
       if (!res.ok) {
         const data = await res.json();
         throw new Error(data.error || "Failed to import from Google");
@@ -120,6 +146,8 @@ export function ImportBusiness({
         hours: profile.hours ?? [],
         company_context: profile.description ?? null,
         source: "gbp",
+        auto_applied: data.auto_applied ?? [],
+        conflicts: data.conflicts ?? [],
       });
     } catch (err) {
       setError(
@@ -129,6 +157,34 @@ export function ImportBusiness({
       setImportingGBP(false);
     }
   }
+
+  async function resolveConflict(conflict: Conflict, accept: boolean) {
+    if (accept) {
+      setResolving(true);
+      await fetch("/api/company/apply-import", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          updates: { [conflict.db_field]: conflict.incoming },
+        }),
+      });
+      setResolving(false);
+    }
+
+    // Remove this conflict from the list
+    setImported((prev) =>
+      prev
+        ? {
+            ...prev,
+            conflicts: prev.conflicts.filter(
+              (c) => c.field !== conflict.field
+            ),
+          }
+        : prev
+    );
+  }
+
+  const hasConflicts = (imported?.conflicts.length ?? 0) > 0;
 
   return (
     <div className="space-y-6">
@@ -140,8 +196,8 @@ export function ImportBusiness({
             Google Business Profile
           </CardTitle>
           <p className="text-sm text-muted-foreground">
-            Connect your Google Business Profile to auto-import hours, service
-            area, phone number, and business description.
+            Connect your Google Business Profile so we can train your AI agent
+            on your service area, service hours, and other business information.
           </p>
         </CardHeader>
         <CardContent>
@@ -219,12 +275,79 @@ export function ImportBusiness({
         </CardContent>
       </Card>
 
-      {error && (
-        <p className="text-sm text-destructive">{error}</p>
+      {error && <p className="text-sm text-destructive">{error}</p>}
+
+      {/* Conflicts */}
+      {imported && hasConflicts && (
+        <Card className="border-amber-200 bg-amber-50/50">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <AlertTriangle className="size-5 text-amber-600" />
+              Review Changes
+            </CardTitle>
+            <p className="text-sm text-muted-foreground">
+              Some imported info differs from what you&apos;ve already entered.
+              Your manual input is kept unless you choose to update.
+            </p>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {imported.conflicts.map((conflict) => (
+              <div
+                key={conflict.field}
+                className="rounded-lg border bg-background p-4 space-y-3"
+              >
+                <p className="text-sm font-medium">{conflict.label}</p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <div className="rounded-md border border-blue-200 bg-blue-50/50 p-3">
+                    <p className="text-xs font-medium text-blue-700 mb-1">
+                      Your current value
+                    </p>
+                    <p className="text-sm">
+                      {conflict.field.includes("time")
+                        ? formatTime(conflict.current!)
+                        : truncate(conflict.current!, 120)}
+                    </p>
+                  </div>
+                  <div className="rounded-md border border-amber-200 bg-amber-50/50 p-3">
+                    <p className="text-xs font-medium text-amber-700 mb-1">
+                      {imported.source === "gbp"
+                        ? "From Google Business Profile"
+                        : "From your website"}
+                    </p>
+                    <p className="text-sm">
+                      {conflict.field.includes("time")
+                        ? formatTime(conflict.incoming!)
+                        : truncate(conflict.incoming!, 120)}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => resolveConflict(conflict, true)}
+                    disabled={resolving}
+                  >
+                    <ArrowRight className="mr-1.5 size-3" />
+                    Use imported value
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => resolveConflict(conflict, false)}
+                  >
+                    <X className="mr-1.5 size-3" />
+                    Keep mine
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
       )}
 
-      {/* Results */}
-      {imported && (
+      {/* Results summary */}
+      {imported && !hasConflicts && (
         <Card className="border-green-200 bg-green-50/50">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">

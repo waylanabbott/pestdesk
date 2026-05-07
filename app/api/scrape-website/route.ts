@@ -170,27 +170,54 @@ Return ONLY valid JSON in this exact format, no other text:
 
     const extracted = JSON.parse(jsonMatch[0]);
 
-    const companyUpdate: Record<string, unknown> = {};
-    if (extracted.company_context) {
-      companyUpdate.company_context = extracted.company_context;
-    }
-    if (extracted.service_area?.length > 0) {
-      companyUpdate.service_area = extracted.service_area.join(", ");
-    }
+    // Fetch current company data to detect conflicts
+    const { data: currentCompany } = await supabase
+      .from("companies")
+      .select("company_context, service_area, service_start_time, service_end_time")
+      .eq("id", company_id)
+      .single();
+
+    const incomingServiceArea = extracted.service_area?.length > 0
+      ? extracted.service_area.join(", ")
+      : null;
+
+    let incomingStart: string | null = null;
+    let incomingEnd: string | null = null;
     if (extracted.hours?.length > 0) {
       const opens = extracted.hours.map((h: { open: string }) => h.open).sort();
       const closes = extracted.hours.map((h: { close: string }) => h.close).sort();
-      companyUpdate.service_start_time = opens[0];
-      companyUpdate.service_end_time = closes[closes.length - 1];
-    }
-    if (Object.keys(companyUpdate).length > 0) {
-      await supabase
-        .from("companies")
-        .update(companyUpdate)
-        .eq("id", company_id);
+      incomingStart = opens[0];
+      incomingEnd = closes[closes.length - 1];
     }
 
-    return NextResponse.json(extracted);
+    // Build conflict list
+    type Change = { field: string; label: string; current: string | null; incoming: string | null; conflict: boolean; db_field: string };
+    const changes: Change[] = [];
+    function addChange(field: string, label: string, current: string | null, incoming: string | null, dbField: string) {
+      if (!incoming) return;
+      const conflict = !!current && current !== incoming;
+      changes.push({ field, label, current, incoming, conflict, db_field: dbField });
+    }
+
+    addChange("company_context", "Business Info", currentCompany?.company_context ?? null, extracted.company_context ?? null, "company_context");
+    addChange("service_area", "Service Area", currentCompany?.service_area ?? null, incomingServiceArea, "service_area");
+    addChange("service_start_time", "Service Start", currentCompany?.service_start_time ?? null, incomingStart, "service_start_time");
+    addChange("service_end_time", "Service End", currentCompany?.service_end_time ?? null, incomingEnd, "service_end_time");
+
+    // Auto-apply only empty fields
+    const autoApply: Record<string, unknown> = {};
+    for (const change of changes) {
+      if (!change.conflict) {
+        autoApply[change.db_field] = change.incoming;
+      }
+    }
+    if (Object.keys(autoApply).length > 0) {
+      await supabase.from("companies").update(autoApply).eq("id", company_id);
+    }
+
+    const conflicts = changes.filter((c) => c.conflict);
+
+    return NextResponse.json({ ...extracted, conflicts });
   } catch (err) {
     console.error("Scrape error:", err);
     return NextResponse.json(

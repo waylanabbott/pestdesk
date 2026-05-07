@@ -45,6 +45,7 @@ interface CallSession {
   isProcessing: boolean;
   pendingAudioMarks: Set<string>;
   markCounter: number;
+  _mediaCount?: number;
 }
 
 async function initSession(
@@ -123,6 +124,7 @@ function handleConnection(ws: WebSocket) {
 
         sttStream.on("transcript", (text: string, isFinal: boolean) => {
           if (!session) return;
+          console.log(`[voice] Transcript (final=${isFinal}): "${text}"`);
 
           if (isFinal) {
             session.transcriptBuffer +=
@@ -157,13 +159,7 @@ function handleConnection(ws: WebSocket) {
           .single();
 
         const aiName = company?.ai_name || "Alex";
-        const greeting =
-          (
-            company?.ai_greeting ||
-            "Hi, this is {ai_name} with {company_name}! How can I help you today?"
-          )
-            .replace(/\{ai_name\}/g, aiName)
-            .replace(/\{company_name\}/g, company?.name ?? "us");
+        const greeting = `Hi, this is ${aiName} with ${company?.name ?? "us"}. Who am I speaking with, and how can I help you today?`;
 
         session.messages.push({ role: "assistant", content: greeting });
 
@@ -186,6 +182,11 @@ function handleConnection(ws: WebSocket) {
 
       case "media": {
         if (!sttStream || !msg.media?.payload) break;
+        if (!session) break;
+        if (!session._mediaCount) session._mediaCount = 0;
+        session._mediaCount++;
+        if (session._mediaCount === 1) console.log("[voice] First audio chunk received");
+        if (session._mediaCount % 500 === 0) console.log(`[voice] Audio chunks received: ${session._mediaCount}`);
         const audio = Buffer.from(msg.media.payload, "base64");
         sttStream.send(audio);
         break;

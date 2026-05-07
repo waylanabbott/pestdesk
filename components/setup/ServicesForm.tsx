@@ -33,6 +33,8 @@ import {
   ChevronDown,
   ChevronRight,
   X,
+  Calendar,
+  Info,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
@@ -151,11 +153,41 @@ export function ServicesForm({
   >(null);
   const [expandedCards, setExpandedCards] = useState<Set<number>>(new Set());
   const [newPestInput, setNewPestInput] = useState("");
+  const [intervalPopup, setIntervalPopup] = useState<Service | null>(null);
+  const [intervalSaving, setIntervalSaving] = useState(false);
 
   const openNewForm = useCallback(() => {
     setEditingService(emptyService(companyId));
     setIsNew(true);
   }, [companyId]);
+
+  const openNewSpecialty = useCallback(() => {
+    const s = emptyService(companyId);
+    s.service_category = "specialty";
+    s.is_recurring = false;
+    setEditingService(s);
+    setIsNew(true);
+  }, [companyId]);
+
+  const handleChangeInterval = useCallback(async (service: Service, newInterval: string) => {
+    setIntervalSaving(true);
+    try {
+      const { error } = await supabase
+        .from("services")
+        .update({ recurring_interval: newInterval })
+        .eq("id", service.id!);
+      if (error) throw error;
+      setServices((prev) =>
+        prev.map((s) => s.id === service.id ? { ...s, recurring_interval: newInterval } : s)
+      );
+      setIntervalPopup(null);
+      toast.success(`Interval changed to ${newInterval.replace("_", "-")}`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to update interval");
+    } finally {
+      setIntervalSaving(false);
+    }
+  }, [supabase]);
 
   const openEditForm = useCallback((service: Service) => {
     setEditingService({ ...service });
@@ -706,6 +738,24 @@ export function ServicesForm({
         </CardContent>
       </Card>
 
+      {/* Quick tips banner */}
+      {services.length > 0 && !editingService && (
+        <div className="rounded-lg border border-blue-200 bg-blue-50 p-4 dark:border-blue-900 dark:bg-blue-950/30">
+          <div className="flex gap-3">
+            <Info className="mt-0.5 size-4 shrink-0 text-blue-600" />
+            <div className="space-y-1 text-sm">
+              <p className="font-medium text-blue-900 dark:text-blue-100">Review your services before continuing</p>
+              <ul className="space-y-0.5 text-blue-800 dark:text-blue-200">
+                <li>Click <strong>Change interval</strong> on any service to switch between monthly, bi-monthly, quarterly, etc.</li>
+                <li>Click <strong>Edit</strong> to update pricing, descriptions, or service duration.</li>
+                <li>Use <strong>Add Specialty Service</strong> below to add things like scorpion treatment or rodent control separately.</li>
+                <li>Residential and commercial services should be listed separately if pricing differs.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Standard services section */}
       {standardServices.length > 0 && (
         <div className="space-y-3">
@@ -724,6 +774,7 @@ export function ServicesForm({
               service={service}
               onEdit={openEditForm}
               onDelete={handleDelete}
+              onChangeInterval={(s) => setIntervalPopup(s)}
               deleting={deleting}
               editDisabled={!!editingService}
             />
@@ -749,6 +800,7 @@ export function ServicesForm({
               service={service}
               onEdit={openEditForm}
               onDelete={handleDelete}
+              onChangeInterval={(s) => setIntervalPopup(s)}
               deleting={deleting}
               editDisabled={!!editingService}
             />
@@ -1010,10 +1062,53 @@ export function ServicesForm({
       )}
 
       {!editingService && (
-        <Button variant="outline" onClick={openNewForm} className="w-full">
-          <Plus className="mr-1.5 size-4" />
-          Add Service
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={openNewForm} className="flex-1">
+            <Plus className="mr-1.5 size-4" />
+            Add Service
+          </Button>
+          <Button variant="outline" onClick={openNewSpecialty} className="flex-1">
+            <Sparkles className="mr-1.5 size-4 text-blue-600" />
+            Add Specialty Service
+          </Button>
+        </div>
+      )}
+
+      {/* Interval change popup */}
+      {intervalPopup && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+          <div className="w-full max-w-sm rounded-lg border bg-background p-6 shadow-lg">
+            <h3 className="text-lg font-semibold">Change Billing Interval</h3>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {intervalPopup.name} &mdash; currently{" "}
+              <strong>{intervalPopup.recurring_interval?.replace("_", "-") ?? "not set"}</strong>
+            </p>
+            <div className="mt-4 space-y-2">
+              {RECURRING_INTERVALS.map((opt) => (
+                <button
+                  key={opt.value}
+                  className={`flex w-full items-center justify-between rounded-md border px-4 py-3 text-sm transition-colors hover:bg-muted ${
+                    intervalPopup.recurring_interval === opt.value
+                      ? "border-primary bg-primary/5 font-medium"
+                      : ""
+                  }`}
+                  disabled={intervalSaving}
+                  onClick={() => handleChangeInterval(intervalPopup, opt.value)}
+                >
+                  <span>{opt.label}</span>
+                  {intervalPopup.recurring_interval === opt.value && (
+                    <Badge variant="secondary" className="text-xs">Current</Badge>
+                  )}
+                </button>
+              ))}
+            </div>
+            <div className="mt-4 flex justify-end">
+              <Button variant="ghost" size="sm" onClick={() => setIntervalPopup(null)} disabled={intervalSaving}>
+                Cancel
+              </Button>
+            </div>
+          </div>
+        </div>
       )}
 
       {nextHref && (
@@ -1036,45 +1131,39 @@ function ServiceCard({
   service,
   onEdit,
   onDelete,
+  onChangeInterval,
   deleting,
   editDisabled,
 }: {
   service: Service;
   onEdit: (s: Service) => void;
   onDelete: (id: string) => void;
+  onChangeInterval: (s: Service) => void;
   deleting: string | null;
   editDisabled: boolean;
 }) {
   return (
     <Card size="sm">
-      <CardContent className="flex items-center justify-between px-4 py-3">
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <p className="font-medium">{service.name}</p>
-            {service.is_recurring && (
-              <Badge variant="secondary" className="gap-1 text-xs">
-                <Repeat className="size-3" />
-                {service.recurring_interval?.replace("_", "-") ?? "recurring"}
-              </Badge>
-            )}
+      <CardContent className="px-4 py-3">
+        <div className="flex items-center justify-between">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2">
+              <p className="font-medium">{service.name}</p>
+              {service.is_recurring && (
+                <Badge variant="secondary" className="gap-1 text-xs">
+                  <Repeat className="size-3" />
+                  {service.recurring_interval?.replace("_", "-") ?? "recurring"}
+                </Badge>
+              )}
+            </div>
+            <div className="flex items-center gap-3 text-sm text-muted-foreground">
+              <span>${service.base_price.toFixed(2)} one-time</span>
+              {service.recurring_price != null && (
+                <span>${service.recurring_price.toFixed(2)} recurring</span>
+              )}
+              <span>&middot; {service.duration_minutes} min</span>
+            </div>
           </div>
-          <div className="flex items-center gap-3 text-sm text-muted-foreground">
-            <span>${service.base_price.toFixed(2)} one-time</span>
-            {service.recurring_price != null && (
-              <span>${service.recurring_price.toFixed(2)} recurring</span>
-            )}
-            <span>&middot; {service.duration_minutes} min</span>
-          </div>
-        </div>
-        <div className="flex items-center gap-1">
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            onClick={() => onEdit(service)}
-            disabled={editDisabled}
-          >
-            <Pencil className="size-3.5" />
-          </Button>
           <Button
             variant="destructive"
             size="icon-xs"
@@ -1087,6 +1176,30 @@ function ServiceCard({
               <Trash2 className="size-3.5" />
             )}
           </Button>
+        </div>
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-7 text-xs"
+            onClick={() => onEdit(service)}
+            disabled={editDisabled}
+          >
+            <Pencil className="mr-1 size-3" />
+            Edit Service
+          </Button>
+          {service.is_recurring && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-7 text-xs"
+              onClick={() => onChangeInterval(service)}
+              disabled={editDisabled}
+            >
+              <Calendar className="mr-1 size-3" />
+              Change Interval
+            </Button>
+          )}
         </div>
       </CardContent>
     </Card>

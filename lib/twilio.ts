@@ -29,9 +29,7 @@ export function generateInboundTwiml(
 ): string {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <Response>
-  <Gather numDigits="1" action="${escapeXml(dtmfActionUrl)}?company_id=${escapeXml(companyId)}" method="POST" timeout="3">
-    <Say voice="Polly.Joanna">Thank you for calling ${escapeXml(companyName)}. Press 1 at any time to speak with a representative, or stay on the line for assistance.</Say>
-  </Gather>
+  <Say voice="Polly.Joanna">Thank you for calling ${escapeXml(companyName)}. Press 1 at any time to speak with a representative, or stay on the line for assistance.</Say>
   <Connect>
     <Stream url="${escapeXml(streamUrl)}">
       <Parameter name="company_id" value="${escapeXml(companyId)}" />

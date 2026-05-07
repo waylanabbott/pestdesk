@@ -1,7 +1,6 @@
-import Link from "next/link";
 import { SetupWizard } from "@/components/setup/SetupWizard";
 import { PersonaForm } from "@/components/setup/PersonaForm";
-import { buttonVariants } from "@/components/ui/button";
+import { SetupBackButton, SetupBottomNav } from "@/components/setup/SetupNav";
 import { getCompanyForDashboard } from "@/lib/admin";
 
 export default async function SetupPersonaPage() {
@@ -10,6 +9,7 @@ export default async function SetupPersonaPage() {
 
   return (
     <div className="mx-auto max-w-2xl py-8 px-4">
+      {editing && <SetupBackButton />}
       {!editing && <SetupWizard currentStep={2} />}
 
       <div className="space-y-6">
@@ -39,17 +39,12 @@ export default async function SetupPersonaPage() {
           }}
         />
 
-        <div className="flex justify-end gap-3 pt-4">
-          {editing ? (
-            <Link href="/setup" className={buttonVariants({ variant: "outline" })}>
-              Back to Setup
-            </Link>
-          ) : (
-            <Link href="/setup/services" className={buttonVariants()}>
-              Continue
-            </Link>
-          )}
-        </div>
+        <SetupBottomNav
+          editing={editing}
+          backHref="/setup/import"
+          backLabel="Back"
+          nextHref="/setup/services"
+        />
       </div>
     </div>
   );

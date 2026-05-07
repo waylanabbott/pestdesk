@@ -1,13 +1,13 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Loader2 } from "lucide-react";
+import { Loader2, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 
 interface PersonaFormProps {
@@ -34,6 +34,40 @@ export function PersonaForm({
   const [handoffMode, setHandoffMode] = useState(initialValues.handoff_mode);
   const [avatarUrl, setAvatarUrl] = useState(initialValues.ai_avatar_url);
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [dragOver, setDragOver] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  async function uploadAvatar(file: File) {
+    if (!file.type.startsWith("image/")) {
+      toast.error("Please upload an image file");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error("Image must be under 5 MB");
+      return;
+    }
+
+    setUploading(true);
+    try {
+      const ext = file.name.split(".").pop() ?? "jpg";
+      const path = `${companyId}/avatar.${ext}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from("avatars")
+        .upload(path, file, { upsert: true });
+
+      if (uploadError) throw uploadError;
+
+      const { data } = supabase.storage.from("avatars").getPublicUrl(path);
+      setAvatarUrl(`${data.publicUrl}?t=${Date.now()}`);
+      toast.success("Avatar uploaded");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Upload failed");
+    } finally {
+      setUploading(false);
+    }
+  }
 
   const handleNameChange = useCallback(
     (newName: string) => {
@@ -100,30 +134,74 @@ export function PersonaForm({
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="ai-avatar">Profile Picture URL</Label>
-            <div className="flex items-center gap-3">
+            <Label>Profile Picture</Label>
+            <div className="flex items-start gap-4">
               {avatarUrl ? (
-                <img
-                  src={avatarUrl}
-                  alt="Avatar preview"
-                  className="size-10 rounded-full object-cover border"
-                />
+                <div className="relative">
+                  <img
+                    src={avatarUrl}
+                    alt="Avatar preview"
+                    className="size-16 rounded-full object-cover border"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setAvatarUrl("")}
+                    className="absolute -right-1 -top-1 flex size-5 items-center justify-center rounded-full bg-destructive text-destructive-foreground"
+                  >
+                    <X className="size-3" />
+                  </button>
+                </div>
               ) : (
-                <div className="flex size-10 items-center justify-center rounded-full bg-primary text-primary-foreground font-semibold text-sm">
+                <div className="flex size-16 items-center justify-center rounded-full bg-primary text-primary-foreground font-semibold text-lg">
                   {aiName?.[0] ?? "A"}
                 </div>
               )}
-              <Input
-                id="ai-avatar"
-                placeholder="https://example.com/photo.jpg"
-                value={avatarUrl}
-                onChange={(e) => setAvatarUrl(e.target.value)}
-                className="flex-1"
+              <div
+                className={`flex flex-1 cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed px-4 py-6 transition-colors ${
+                  dragOver
+                    ? "border-primary bg-primary/5"
+                    : "border-muted-foreground/25 hover:border-muted-foreground/50"
+                }`}
+                onClick={() => fileInputRef.current?.click()}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDragOver(true);
+                }}
+                onDragLeave={() => setDragOver(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setDragOver(false);
+                  const file = e.dataTransfer.files[0];
+                  if (file) uploadAvatar(file);
+                }}
+              >
+                {uploading ? (
+                  <Loader2 className="size-6 animate-spin text-muted-foreground" />
+                ) : (
+                  <>
+                    <Upload className="size-6 text-muted-foreground" />
+                    <p className="mt-2 text-sm text-muted-foreground">
+                      Drop an image here or click to upload
+                    </p>
+                    <p className="text-xs text-muted-foreground/60">
+                      PNG, JPG up to 5 MB
+                    </p>
+                  </>
+                )}
+              </div>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) uploadAvatar(file);
+                }}
               />
             </div>
             <p className="text-xs text-muted-foreground">
-              A friendly face makes the chat feel more personal. Paste a URL
-              to a headshot or avatar image.
+              A friendly face makes the chat feel more personal.
             </p>
           </div>
 

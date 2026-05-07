@@ -1,5 +1,6 @@
 import { SetupWizard } from "@/components/setup/SetupWizard";
 import { ServicesForm } from "@/components/setup/ServicesForm";
+import { SetupBackButton } from "@/components/setup/SetupNav";
 import { getCompanyForDashboard } from "@/lib/admin";
 
 export default async function SetupServicesPage() {
@@ -14,6 +15,7 @@ export default async function SetupServicesPage() {
 
   return (
     <div className="mx-auto max-w-2xl py-8 px-4">
+      {editing && <SetupBackButton />}
       {!editing && <SetupWizard currentStep={3} />}
 
       <div className="space-y-6">

@@ -1,7 +1,6 @@
-import Link from "next/link";
 import { SetupWizard } from "@/components/setup/SetupWizard";
 import { WidgetCodeBlock } from "./WidgetCodeBlock";
-import { buttonVariants } from "@/components/ui/button";
+import { SetupBackButton, SetupBottomNav } from "@/components/setup/SetupNav";
 import { getCompanyForDashboard } from "@/lib/admin";
 
 export default async function SetupWidgetPage() {
@@ -10,6 +9,7 @@ export default async function SetupWidgetPage() {
 
   return (
     <div className="mx-auto max-w-2xl py-8 px-4">
+      {editing && <SetupBackButton />}
       {!editing && <SetupWizard currentStep={5} />}
 
       <div className="space-y-6">
@@ -28,13 +28,11 @@ export default async function SetupWidgetPage() {
 
         <WidgetCodeBlock companyId={company.id} />
 
-        {editing && (
-          <div className="flex justify-end pt-4">
-            <Link href="/setup" className={buttonVariants({ variant: "outline" })}>
-              Back to Setup
-            </Link>
-          </div>
-        )}
+        <SetupBottomNav
+          editing={editing}
+          backHref="/setup/calendar"
+          backLabel="Back"
+        />
       </div>
     </div>
   );

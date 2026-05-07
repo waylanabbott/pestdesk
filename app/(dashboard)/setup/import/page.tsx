@@ -1,7 +1,6 @@
-import Link from "next/link";
 import { SetupWizard } from "@/components/setup/SetupWizard";
 import { ImportBusiness } from "@/components/setup/ImportBusiness";
-import { buttonVariants } from "@/components/ui/button";
+import { SetupBackButton, SetupBottomNav } from "@/components/setup/SetupNav";
 import { getCompanyForDashboard } from "@/lib/admin";
 
 export default async function SetupImportPage() {
@@ -10,6 +9,7 @@ export default async function SetupImportPage() {
 
   return (
     <div className="mx-auto max-w-2xl py-8 px-4">
+      {editing && <SetupBackButton />}
       {!editing && <SetupWizard currentStep={1} />}
 
       <div className="space-y-6">
@@ -31,28 +31,11 @@ export default async function SetupImportPage() {
           websiteUrl={company.website_url ?? null}
         />
 
-        <div className="flex justify-end gap-3 pt-4">
-          {editing ? (
-            <Link
-              href="/setup"
-              className={buttonVariants({ variant: "outline" })}
-            >
-              Back to Setup
-            </Link>
-          ) : (
-            <>
-              <Link
-                href="/setup/persona"
-                className={buttonVariants({ variant: "ghost" })}
-              >
-                Skip
-              </Link>
-              <Link href="/setup/persona" className={buttonVariants()}>
-                Continue
-              </Link>
-            </>
-          )}
-        </div>
+        <SetupBottomNav
+          editing={editing}
+          skipHref="/setup/persona"
+          nextHref="/setup/persona"
+        />
       </div>
     </div>
   );

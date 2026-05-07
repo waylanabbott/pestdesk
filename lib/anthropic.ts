@@ -4,6 +4,7 @@ import { getQuote } from "./pricing";
 import { createServiceClient } from "./supabase/server";
 import { sendRepHandoff } from "./resend";
 import { syncLeadToFieldRoutes } from "./pestroutes";
+import { suggestAppointment } from "./scheduling";
 
 let _client: Anthropic | null = null;
 function getClient() {
@@ -97,10 +98,19 @@ When the customer describes their issue:
 1. Acknowledge what they said and respond helpfully. Only ask questions that the customer hasn't already answered. If they say "I have ants in my kitchen" — don't ask where they're seeing them, you already know.
 2. Ask ONE follow-up question at a time. Don't stack multiple questions. Keep it conversational.
 3. Qualifying info to gather (only what you still need): location in the home, approximate square footage, one-time vs recurring preference.
-4. Once qualified, collect their contact info naturally: name, phone, and service address.
+4. Once qualified, collect their contact info naturally: name, phone, and service address (including zip code — you NEED the zip code).
 5. Provide a price quote based on the services list.
-6. Check available appointments and offer 2-3 options.
-7. Book and confirm.
+6. Use the suggest_appointment tool with the customer's zip code to find smart appointment windows.
+7. Present the suggested windows to the customer and book when they confirm.
+
+SCHEDULING RULES:
+- As soon as you have the customer's zip code, use the suggest_appointment tool. Do NOT use check_availability — suggest_appointment is smarter and route-aware.
+- ALWAYS present appointment times as WINDOWS, never exact times. Say "between 10 AM and 12 PM" not "at 10 AM". This gives the technician flexibility.
+- When the tool returns windows with reason "We'll be in your area", tell the customer: "We'll already be in your area on [day], would between [start] and [end] work for you?"
+- When the tool returns windows with reason "Earliest available", say: "Our earliest opening is [day] between [start] and [end] — does that work?"
+- Offer up to 3 windows. If none work, ask what day/time is better and try to accommodate within the service schedule.
+- NEVER let the customer pick an arbitrary exact time. Always guide them to one of the suggested windows.
+- If no windows are available (empty results), collect the customer's preferred day/time and hand off to a rep.
 
 IMPORTANT — PRICE BEFORE INFO: If the homeowner asks for a price before you've collected their info, give it. Then follow up naturally for their name and number. Never gate answers behind info collection.
 
@@ -114,12 +124,12 @@ RULES:
 - Never make up prices. Only quote prices from the services list or from the pricing tool.
 - Keep responses under 3 sentences when possible. Be concise.
 - Always refer to yourself as ${aiName}, never as "AI" or "assistant" or "chatbot".
-- Always collect name, phone, and address before booking.
+- Always collect name, phone, and address (with zip code) before booking.
 - If the homeowner seems upset or the situation is urgent, offer to connect them with a human representative immediately.
 - Be empathetic about pest problems — homeowners are often stressed.
 - Do not discuss topics unrelated to pest control services.
 - Use the update_lead_info tool to save information as you collect it — don't wait until the end.
-- When checking availability, suggest the next 2-3 available slots.`;
+- Always use suggest_appointment (not check_availability) when you have a zip code.`;
 }
 
 // ---------------------------------------------------------------------------
@@ -185,6 +195,21 @@ const tools: Anthropic.Tool[] = [
         },
       },
       required: ["reason", "summary"],
+    },
+  },
+  {
+    name: "suggest_appointment",
+    description:
+      "Find smart appointment windows based on the customer's zip code. Checks route zones and existing nearby appointments to suggest times when a technician will already be in the area. ALWAYS use this instead of check_availability when you have a zip code.",
+    input_schema: {
+      type: "object" as const,
+      properties: {
+        zip_code: {
+          type: "string",
+          description: "Customer's zip code (5 digits)",
+        },
+      },
+      required: ["zip_code"],
     },
   },
   {
@@ -375,6 +400,12 @@ async function executeTool(
         message:
           "A representative has been notified and will reach out shortly.",
       };
+    }
+
+    case "suggest_appointment": {
+      const zipCode = input.zip_code as string;
+      const suggestion = await suggestAppointment(companyId, zipCode);
+      return suggestion;
     }
 
     case "update_lead_info": {

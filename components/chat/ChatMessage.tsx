@@ -2,6 +2,33 @@
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
+import { type ReactNode } from "react";
+
+function renderInlineMarkdown(text: string): ReactNode[] {
+  const parts: ReactNode[] = [];
+  const regex = /(\*\*(.+?)\*\*)|(\*(.+?)\*)|(\n)/g;
+  let last = 0;
+  let match: RegExpExecArray | null;
+  let key = 0;
+
+  while ((match = regex.exec(text)) !== null) {
+    if (match.index > last) {
+      parts.push(text.slice(last, match.index));
+    }
+    if (match[1]) {
+      parts.push(<strong key={key++}>{match[2]}</strong>);
+    } else if (match[3]) {
+      parts.push(<em key={key++}>{match[4]}</em>);
+    } else if (match[5]) {
+      parts.push(<br key={key++} />);
+    }
+    last = match.index + match[0].length;
+  }
+  if (last < text.length) {
+    parts.push(text.slice(last));
+  }
+  return parts;
+}
 
 interface ChatMessageProps {
   role: "user" | "assistant";
@@ -50,7 +77,7 @@ export function ChatMessage({
               : "bg-muted text-foreground rounded-bl-md"
           )}
         >
-          {content}
+          {renderInlineMarkdown(content)}
         </div>
 
         {timestamp && (

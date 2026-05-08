@@ -37,16 +37,39 @@ export async function POST(request: Request) {
       .eq("company_id", company_id)
       .eq("active", true);
 
+    // Verify lead exists (session storage may hold a stale ID)
+    let activeLead = lead_id;
+    const { data: leadCheck } = await supabase
+      .from("leads")
+      .select("id")
+      .eq("id", lead_id)
+      .maybeSingle();
+
+    if (!leadCheck) {
+      const { data: newLead } = await supabase
+        .from("leads")
+        .insert({ company_id, channel: "chat", status: "new" })
+        .select("id")
+        .single();
+      if (!newLead) {
+        return NextResponse.json(
+          { error: "Failed to create lead" },
+          { status: 500 }
+        );
+      }
+      activeLead = newLead.id;
+    }
+
     // Load existing conversation messages
     const { data: existingMessages } = await supabase
       .from("messages")
       .select("role, content, created_at")
-      .eq("lead_id", lead_id)
+      .eq("lead_id", activeLead)
       .order("created_at", { ascending: true });
 
     // Save user message to DB
     const { error: insertError } = await supabase.from("messages").insert({
-      lead_id,
+      lead_id: activeLead,
       company_id,
       role: "user",
       content: message,
@@ -73,14 +96,14 @@ export async function POST(request: Request) {
       services ?? [],
       allMessages,
       company_id,
-      lead_id
+      activeLead
     );
 
     // Save assistant response to DB
     const { error: assistantInsertError } = await supabase
       .from("messages")
       .insert({
-        lead_id,
+        lead_id: activeLead,
         company_id,
         role: "assistant",
         content: result.response,
@@ -91,7 +114,7 @@ export async function POST(request: Request) {
       console.error("Failed to save assistant message:", assistantInsertError);
     }
 
-    return NextResponse.json({ response: result.response, lead_id });
+    return NextResponse.json({ response: result.response, lead_id: activeLead });
   } catch (err) {
     console.error("Chat API error:", err);
     return NextResponse.json(

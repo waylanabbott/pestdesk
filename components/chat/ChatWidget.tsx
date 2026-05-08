@@ -136,6 +136,12 @@ export function ChatWidget({
 
         const data = await res.json();
 
+        // Server may have replaced a stale lead_id with a new one
+        if (data.lead_id && data.lead_id !== currentLeadId) {
+          setLeadId(data.lead_id);
+          sessionStorage.setItem(sessionKey, data.lead_id);
+        }
+
         const assistantMessage: Message = {
           role: "assistant",
           content: data.response,

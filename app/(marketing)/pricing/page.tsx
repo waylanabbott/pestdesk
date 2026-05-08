@@ -5,54 +5,73 @@ import Link from "next/link";
 
 const plans = [
   {
-    key: "widget",
-    name: "PestDesk Widget",
-    price: 149,
-    description: "AI chat widget for your existing website",
+    key: "starter",
+    name: "Starter",
+    price: 99,
+    description: "For small operators getting started",
+    customerLimit: "Up to 200 customers",
     features: [
-      "AI-powered chat widget",
-      "Lead intake & qualification",
-      "Google Calendar integration",
-      "Automated booking",
-      "Email notifications",
+      "Invoicing & payment tracking",
+      "Customer management (CRM)",
+      "Scheduling & routes",
+      "AI chat widget",
+      "200 AI conversations/mo",
       "Analytics dashboard",
-      "14-day free trial",
+      "Email invoice delivery",
     ],
     cta: "Start Free Trial",
     popular: false,
   },
   {
-    key: "full_site",
-    name: "PestDesk Full Site",
-    price: 299,
-    description: "Complete AI-powered website + all features",
+    key: "pro",
+    name: "Pro",
+    price: 199,
+    description: "For growing companies that need the full toolkit",
+    customerLimit: "Up to 1,000 customers",
     features: [
-      "Everything in Widget",
-      "AI-powered full website",
-      "Voice call handling",
-      "SMS follow-up sequences",
-      "PestRoutes integration",
+      "Everything in Starter",
+      "AI voice agent",
+      "SMS reminders",
+      "1,000 AI conversations/mo",
+      "Google Calendar sync",
+      "Recurring service plans",
       "Priority support",
-      "14-day free trial",
     ],
     cta: "Start Free Trial",
     popular: true,
+  },
+  {
+    key: "business",
+    name: "Business",
+    price: 349,
+    description: "For established companies with large customer bases",
+    customerLimit: "Unlimited customers",
+    features: [
+      "Everything in Pro",
+      "Unlimited AI conversations",
+      "Online payments (Stripe Connect)",
+      "Batch invoicing",
+      "Route optimization",
+      "Dedicated support",
+    ],
+    cta: "Start Free Trial",
+    popular: false,
   },
 ];
 
 export default function PricingPage() {
   return (
-    <div className="mx-auto max-w-4xl px-4 py-16">
+    <div className="mx-auto max-w-5xl px-4 py-16">
       <div className="text-center">
         <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
-          Simple, transparent pricing
+          Simple pricing that scales with you
         </h1>
         <p className="mt-3 text-lg text-muted-foreground">
           Start with a 14-day free trial. No credit card required.
         </p>
       </div>
 
-      <div className="mt-12 grid gap-6 sm:grid-cols-2">
+      <div className="mt-12 grid gap-6 sm:grid-cols-3">
         {plans.map((plan) => (
           <Card
             key={plan.key}
@@ -72,6 +91,9 @@ export default function PricingPage() {
                 <span className="text-4xl font-bold">${plan.price}</span>
                 <span className="text-muted-foreground">/month</span>
               </div>
+              <p className="mt-1 text-sm font-medium text-primary">
+                {plan.customerLimit}
+              </p>
             </CardHeader>
             <CardContent className="flex flex-1 flex-col">
               <ul className="flex-1 space-y-2">
@@ -106,6 +128,37 @@ export default function PricingPage() {
             </CardContent>
           </Card>
         ))}
+      </div>
+
+      <div className="mx-auto mt-16 max-w-2xl">
+        <h3 className="text-center text-lg font-semibold">
+          Frequently asked questions
+        </h3>
+        <div className="mt-6 space-y-4">
+          {[
+            {
+              q: "Can I switch plans later?",
+              a: "Yes — upgrade or downgrade anytime from your dashboard. Changes take effect on your next billing cycle.",
+            },
+            {
+              q: "What counts as an AI conversation?",
+              a: "Each chat widget session or voice call counts as one conversation. If a visitor comes back later and starts a new chat, that's a new conversation.",
+            },
+            {
+              q: "Do I need Stripe to use invoicing?",
+              a: "No. You can create invoices, email them, and mark payments as received (cash, check, Zelle, etc.) without Stripe. Stripe Connect is optional and only available on the Business plan for online \"Pay Now\" links.",
+            },
+            {
+              q: "What happens if I go over my customer or conversation limit?",
+              a: "We'll let you know and give you time to upgrade. We won't cut off your service or charge overages without warning.",
+            },
+          ].map((faq) => (
+            <div key={faq.q} className="rounded-lg border p-4">
+              <p className="text-sm font-medium">{faq.q}</p>
+              <p className="mt-1 text-sm text-muted-foreground">{faq.a}</p>
+            </div>
+          ))}
+        </div>
       </div>
 
       <p className="mt-8 text-center text-sm text-muted-foreground">

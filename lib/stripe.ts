@@ -20,29 +20,51 @@ export { getStripe };
 // ---------------------------------------------------------------------------
 
 export const PLANS = {
-  widget: {
-    name: "PestDesk Widget",
-    price: 14900, // $149/mo in cents
-    priceId: process.env.STRIPE_WIDGET_PRICE_ID || "",
+  starter: {
+    name: "Starter",
+    price: 9900, // $99/mo in cents
+    priceId: process.env.STRIPE_STARTER_PRICE_ID || "",
+    customerLimit: 200,
+    aiConversations: 200,
     features: [
-      "AI chat widget for your website",
-      "Lead intake & qualification",
-      "Google Calendar integration",
-      "Email notifications",
+      "Up to 200 customers",
+      "Invoicing & payments tracking",
+      "Customer management (CRM)",
+      "Scheduling & routes",
+      "AI chat widget",
+      "200 AI conversations/mo",
       "Analytics dashboard",
     ],
   },
-  full_site: {
-    name: "PestDesk Full Site",
-    price: 29900, // $299/mo in cents
-    priceId: process.env.STRIPE_FULL_SITE_PRICE_ID || "",
+  pro: {
+    name: "Pro",
+    price: 19900, // $199/mo in cents
+    priceId: process.env.STRIPE_PRO_PRICE_ID || "",
+    customerLimit: 1000,
+    aiConversations: 1000,
     features: [
-      "Everything in Widget plan",
-      "AI-powered full website",
-      "Voice call handling",
-      "SMS follow-up sequences",
-      "PestRoutes integration",
+      "Up to 1,000 customers",
+      "Everything in Starter",
+      "AI voice agent",
+      "SMS reminders",
+      "1,000 AI conversations/mo",
+      "Google Calendar sync",
       "Priority support",
+    ],
+  },
+  business: {
+    name: "Business",
+    price: 34900, // $349/mo in cents
+    priceId: process.env.STRIPE_BUSINESS_PRICE_ID || "",
+    customerLimit: -1, // unlimited
+    aiConversations: -1, // unlimited
+    features: [
+      "Unlimited customers",
+      "Everything in Pro",
+      "Unlimited AI conversations",
+      "Online payments (Stripe Connect)",
+      "Batch invoicing",
+      "Dedicated support",
     ],
   },
 } as const;

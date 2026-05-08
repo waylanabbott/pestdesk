@@ -25,7 +25,7 @@ export async function POST(request: NextRequest) {
   const body = await request.json();
   const plan = body.plan as PlanKey;
 
-  if (!plan || !["widget", "full_site"].includes(plan)) {
+  if (!plan || !["starter", "pro", "business"].includes(plan)) {
     return NextResponse.json({ error: "Invalid plan" }, { status: 400 });
   }
 

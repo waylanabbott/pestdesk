@@ -234,35 +234,49 @@ export default async function LandingPage() {
       <section className="border-t bg-muted/40 py-20">
         <div className="mx-auto max-w-5xl px-4 text-center">
           <h2 className="text-2xl font-bold sm:text-3xl">
-            Plans that make sense for your business
+            Pricing that scales with your business
           </h2>
           <p className="mx-auto mt-3 max-w-xl text-muted-foreground">
-            Start with the widget on your existing site, or let us build you a
-            complete AI-powered website.
+            Invoicing, CRM, scheduling, and AI — all in one platform.
+            No hidden fees.
           </p>
-          <div className="mt-10 grid gap-6 sm:grid-cols-2 sm:max-w-2xl sm:mx-auto">
+          <div className="mt-10 grid gap-6 sm:grid-cols-3 sm:max-w-3xl sm:mx-auto">
             <Card className="text-left">
               <CardContent className="pt-6">
-                <p className="text-sm font-medium text-muted-foreground">Widget</p>
+                <p className="text-sm font-medium text-muted-foreground">Starter</p>
                 <p className="mt-1 text-3xl font-bold">
-                  $149<span className="text-base font-normal text-muted-foreground">/mo</span>
+                  $99<span className="text-base font-normal text-muted-foreground">/mo</span>
                 </p>
+                <p className="mt-1 text-xs font-medium text-primary">Up to 200 customers</p>
                 <p className="mt-2 text-sm text-muted-foreground">
-                  AI chat widget + lead dashboard + calendar booking
+                  CRM + invoicing + AI chat widget
                 </p>
               </CardContent>
             </Card>
             <Card className="text-left border-green-600 shadow-md">
               <CardContent className="pt-6">
                 <div className="flex items-center justify-between">
-                  <p className="text-sm font-medium text-muted-foreground">Full Site</p>
+                  <p className="text-sm font-medium text-muted-foreground">Pro</p>
                   <Badge className="bg-green-600 text-white hover:bg-green-700">Popular</Badge>
                 </div>
                 <p className="mt-1 text-3xl font-bold">
-                  $299<span className="text-base font-normal text-muted-foreground">/mo</span>
+                  $199<span className="text-base font-normal text-muted-foreground">/mo</span>
                 </p>
+                <p className="mt-1 text-xs font-medium text-primary">Up to 1,000 customers</p>
                 <p className="mt-2 text-sm text-muted-foreground">
-                  Everything in Widget + AI website + voice agent + SMS
+                  Everything + voice agent + SMS reminders
+                </p>
+              </CardContent>
+            </Card>
+            <Card className="text-left">
+              <CardContent className="pt-6">
+                <p className="text-sm font-medium text-muted-foreground">Business</p>
+                <p className="mt-1 text-3xl font-bold">
+                  $349<span className="text-base font-normal text-muted-foreground">/mo</span>
+                </p>
+                <p className="mt-1 text-xs font-medium text-primary">Unlimited customers</p>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  Everything + online payments + batch invoicing
                 </p>
               </CardContent>
             </Card>

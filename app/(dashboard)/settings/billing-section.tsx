@@ -11,6 +11,12 @@ interface BillingSectionProps {
   hasCustomer: boolean;
 }
 
+const plans = [
+  { key: "starter", label: "Starter", price: 99 },
+  { key: "pro", label: "Pro", price: 199 },
+  { key: "business", label: "Business", price: 349 },
+] as const;
+
 export function BillingSection({
   currentPlan,
   hasSubscription,
@@ -18,7 +24,7 @@ export function BillingSection({
 }: BillingSectionProps) {
   const [loading, setLoading] = useState<string | null>(null);
 
-  async function handleCheckout(plan: "widget" | "full_site") {
+  async function handleCheckout(plan: string) {
     setLoading(plan);
     try {
       const res = await fetch("/api/billing/checkout", {
@@ -52,6 +58,8 @@ export function BillingSection({
     }
   }
 
+  const currentIdx = plans.findIndex((p) => p.key === currentPlan);
+
   return (
     <Card>
       <CardHeader>
@@ -61,7 +69,7 @@ export function BillingSection({
         <div className="flex items-center gap-3">
           <p className="text-sm text-muted-foreground">Current plan:</p>
           <Badge variant="secondary" className="capitalize">
-            {currentPlan.replace("_", " ")}
+            {currentPlan}
           </Badge>
           {hasSubscription && (
             <Badge variant="outline" className="text-green-600">
@@ -76,40 +84,35 @@ export function BillingSection({
         </div>
 
         <div className="flex flex-wrap gap-3">
-          {!hasSubscription && (
-            <>
+          {!hasSubscription &&
+            plans.map((plan) => (
               <Button
-                variant="default"
-                onClick={() => handleCheckout("widget")}
+                key={plan.key}
+                variant={plan.key === "pro" ? "default" : "outline"}
+                onClick={() => handleCheckout(plan.key)}
                 disabled={loading !== null}
               >
-                {loading === "widget"
+                {loading === plan.key
                   ? "Redirecting..."
-                  : "Subscribe — Widget ($149/mo)"}
+                  : `${plan.label} — $${plan.price}/mo`}
               </Button>
-              <Button
-                variant="default"
-                onClick={() => handleCheckout("full_site")}
-                disabled={loading !== null}
-              >
-                {loading === "full_site"
-                  ? "Redirecting..."
-                  : "Subscribe — Full Site ($299/mo)"}
-              </Button>
-            </>
-          )}
+            ))}
 
-          {hasSubscription && currentPlan === "widget" && (
-            <Button
-              variant="default"
-              onClick={() => handleCheckout("full_site")}
-              disabled={loading !== null}
-            >
-              {loading === "full_site"
-                ? "Redirecting..."
-                : "Upgrade to Full Site ($299/mo)"}
-            </Button>
-          )}
+          {hasSubscription &&
+            plans
+              .filter((_, i) => i > currentIdx)
+              .map((plan) => (
+                <Button
+                  key={plan.key}
+                  variant="default"
+                  onClick={() => handleCheckout(plan.key)}
+                  disabled={loading !== null}
+                >
+                  {loading === plan.key
+                    ? "Redirecting..."
+                    : `Upgrade to ${plan.label} ($${plan.price}/mo)`}
+                </Button>
+              ))}
 
           {hasCustomer && (
             <Button

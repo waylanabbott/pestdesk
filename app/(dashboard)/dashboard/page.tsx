@@ -7,15 +7,25 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { ArrowRight, Users, CalendarCheck, FileText, TrendingUp, Eye, UserCheck, DollarSign, CheckCircle2 } from "lucide-react";
+import {
+  ArrowRight,
+  Users,
+  CalendarCheck,
+  TrendingUp,
+  Eye,
+  UserCheck,
+  Clock,
+  ArrowUpRight,
+  ArrowDownRight,
+} from "lucide-react";
 import { getCompanyForDashboard } from "@/lib/admin";
 import { RecentLeadsTable } from "@/components/dashboard/RecentLeadsTable";
+import { LeadsChart, PipelineChart } from "@/components/dashboard/DashboardCharts";
 import { UpgradeToast } from "@/components/dashboard/UpgradeToast";
 
 export default async function DashboardPage() {
   const { supabase, company } = await getCompanyForDashboard();
 
-  // Load lead stats (exclude tracking and unqualified from total)
   const { count: totalLeads } = await supabase
     .from("leads")
     .select("*", { count: "exact", head: true })
@@ -28,12 +38,6 @@ export default async function DashboardPage() {
     .eq("company_id", company.id)
     .eq("status", "booked");
 
-  const { count: quotedCount } = await supabase
-    .from("leads")
-    .select("*", { count: "exact", head: true })
-    .eq("company_id", company.id)
-    .eq("status", "quoted");
-
   const sevenDaysAgo = new Date();
   sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
 
@@ -43,6 +47,16 @@ export default async function DashboardPage() {
     .eq("company_id", company.id)
     .neq("status", "tracking")
     .gte("created_at", sevenDaysAgo.toISOString());
+
+  const fourteenDaysAgo = new Date();
+  fourteenDaysAgo.setDate(fourteenDaysAgo.getDate() - 14);
+  const { count: priorWeekCount } = await supabase
+    .from("leads")
+    .select("*", { count: "exact", head: true })
+    .eq("company_id", company.id)
+    .neq("status", "tracking")
+    .gte("created_at", fourteenDaysAgo.toISOString())
+    .lt("created_at", sevenDaysAgo.toISOString());
 
   const { count: impressionCount } = await supabase
     .from("widget_impressions")
@@ -76,6 +90,52 @@ export default async function DashboardPage() {
     .gte("scheduled_date", weekStart.toISOString().split("T")[0])
     .lte("scheduled_date", weekEnd.toISOString().split("T")[0]);
 
+  // 30-day lead history for chart
+  const thirtyDaysAgo = new Date();
+  thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+  const { data: recentLeadsForChart } = await supabase
+    .from("leads")
+    .select("created_at")
+    .eq("company_id", company.id)
+    .neq("status", "tracking")
+    .gte("created_at", thirtyDaysAgo.toISOString())
+    .order("created_at");
+
+  const leadsByDay: { date: string; count: number }[] = [];
+  for (let i = 29; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    const key = d.toISOString().split("T")[0];
+    const label = d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    const count = (recentLeadsForChart ?? []).filter(
+      (l) => l.created_at.split("T")[0] === key
+    ).length;
+    leadsByDay.push({ date: label, count });
+  }
+
+  // Pipeline stage counts
+  const stages = ["new", "qualified", "quoted", "booked"] as const;
+  const stageColors: Record<string, string> = {
+    new: "#6366f1",
+    qualified: "#f59e0b",
+    quoted: "#3b82f6",
+    booked: "#22c55e",
+  };
+
+  const pipelineCounts: { stage: string; count: number; color: string }[] = [];
+  for (const stage of stages) {
+    const { count } = await supabase
+      .from("leads")
+      .select("*", { count: "exact", head: true })
+      .eq("company_id", company.id)
+      .eq("status", stage);
+    pipelineCounts.push({
+      stage: stage.charAt(0).toUpperCase() + stage.slice(1),
+      count: count ?? 0,
+      color: stageColors[stage],
+    });
+  }
+
   const { data: recentLeads } = await supabase
     .from("leads")
     .select("*")
@@ -84,7 +144,6 @@ export default async function DashboardPage() {
     .order("created_at", { ascending: false })
     .limit(10);
 
-  // Load last few messages per lead for the expanded preview
   const leadIds = (recentLeads ?? []).map((l) => l.id);
   const { data: allMessages } = leadIds.length > 0
     ? await supabase
@@ -95,7 +154,6 @@ export default async function DashboardPage() {
         .limit(100)
     : { data: [] };
 
-  // Group last 4 messages per lead (reversed to chronological)
   const messagesByLead: Record<string, Array<{ role: string; content: string }>> = {};
   for (const msg of allMessages ?? []) {
     if (!messagesByLead[msg.lead_id]) messagesByLead[msg.lead_id] = [];
@@ -109,24 +167,25 @@ export default async function DashboardPage() {
 
   const total = totalLeads ?? 0;
   const booked = bookedCount ?? 0;
-  const quoted = quotedCount ?? 0;
   const recent = recentCount ?? 0;
+  const prior = priorWeekCount ?? 0;
   const impressions = impressionCount ?? 0;
   const conversionRate = total > 0 ? Math.round((booked / total) * 100) : 0;
+  const leadsTrend = prior > 0 ? Math.round(((recent - prior) / prior) * 100) : recent > 0 ? 100 : 0;
 
   return (
     <div className="space-y-6">
       <Suspense>
         <UpgradeToast />
       </Suspense>
+
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Dashboard</h1>
         <p className="text-sm text-muted-foreground">
-          Overview of your pest control leads
+          {new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}
         </p>
       </div>
 
-      {/* Onboarding banner */}
       {!company.onboarding_complete && (
         <Link
           href="/setup"
@@ -140,151 +199,185 @@ export default async function DashboardPage() {
         </Link>
       )}
 
-      {/* Stat cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-8">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
+      {/* Stat cards — 2 rows of 3 */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <Card className="relative overflow-hidden">
+          <div className="absolute inset-y-0 left-0 w-1 bg-indigo-500" />
+          <CardHeader className="flex flex-row items-center justify-between pb-1">
             <CardTitle className="text-sm font-medium text-muted-foreground">
-              Widget Opens
+              New Leads
             </CardTitle>
-            <Eye className="size-4 text-muted-foreground" />
+            <div className="rounded-lg bg-indigo-500/10 p-2">
+              <Users className="size-4 text-indigo-500" />
+            </div>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{impressions}</div>
-            <p className="text-xs text-muted-foreground">
-              Last 7 days
-            </p>
+            <div className="flex items-baseline gap-2">
+              <span className="text-3xl font-bold">{recent}</span>
+              <span className="text-sm text-muted-foreground">this week</span>
+            </div>
+            {leadsTrend !== 0 && (
+              <div className={`mt-1 flex items-center gap-1 text-xs font-medium ${leadsTrend > 0 ? "text-green-600" : "text-red-500"}`}>
+                {leadsTrend > 0 ? <ArrowUpRight className="size-3" /> : <ArrowDownRight className="size-3" />}
+                {Math.abs(leadsTrend)}% vs last week
+              </div>
+            )}
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Total Leads
-            </CardTitle>
-            <Users className="size-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{total}</div>
-            <p className="text-xs text-muted-foreground">
-              {recent} in last 7 days
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
+        <Card className="relative overflow-hidden">
+          <div className="absolute inset-y-0 left-0 w-1 bg-green-500" />
+          <CardHeader className="flex flex-row items-center justify-between pb-1">
             <CardTitle className="text-sm font-medium text-muted-foreground">
               Booked
             </CardTitle>
-            <CalendarCheck className="size-4 text-muted-foreground" />
+            <div className="rounded-lg bg-green-500/10 p-2">
+              <CalendarCheck className="size-4 text-green-500" />
+            </div>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{booked}</div>
-            <p className="text-xs text-muted-foreground">
-              Confirmed appointments
-            </p>
+            <div className="flex items-baseline gap-2">
+              <span className="text-3xl font-bold">{booked}</span>
+              <span className="text-sm text-muted-foreground">confirmed</span>
+            </div>
+            <div className="mt-1 text-xs text-muted-foreground">
+              {conversionRate}% conversion rate
+            </div>
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
+        <Card className="relative overflow-hidden">
+          <div className="absolute inset-y-0 left-0 w-1 bg-sky-500" />
+          <CardHeader className="flex flex-row items-center justify-between pb-1">
             <CardTitle className="text-sm font-medium text-muted-foreground">
-              Quoted
+              Widget Opens
             </CardTitle>
-            <FileText className="size-4 text-muted-foreground" />
+            <div className="rounded-lg bg-sky-500/10 p-2">
+              <Eye className="size-4 text-sky-500" />
+            </div>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{quoted}</div>
-            <p className="text-xs text-muted-foreground">
-              Awaiting customer response
-            </p>
+            <div className="flex items-baseline gap-2">
+              <span className="text-3xl font-bold">{impressions}</span>
+              <span className="text-sm text-muted-foreground">last 7 days</span>
+            </div>
+            {impressions > 0 && total > 0 && (
+              <div className="mt-1 text-xs text-muted-foreground">
+                {Math.round((total / impressions) * 100)}% engagement rate
+              </div>
+            )}
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Conversion Rate
-            </CardTitle>
-            <TrendingUp className="size-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{conversionRate}%</div>
-            <p className="text-xs text-muted-foreground">
-              Leads to booked ratio
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
+        <Card className="relative overflow-hidden">
+          <div className="absolute inset-y-0 left-0 w-1 bg-amber-500" />
+          <CardHeader className="flex flex-row items-center justify-between pb-1">
             <CardTitle className="text-sm font-medium text-muted-foreground">
               Customers
             </CardTitle>
-            <UserCheck className="size-4 text-muted-foreground" />
+            <div className="rounded-lg bg-amber-500/10 p-2">
+              <UserCheck className="size-4 text-amber-500" />
+            </div>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{customerCount ?? 0}</div>
-            <p className="text-xs text-muted-foreground">
-              Active accounts
-            </p>
+            <div className="flex items-baseline gap-2">
+              <span className="text-3xl font-bold">{customerCount ?? 0}</span>
+              <span className="text-sm text-muted-foreground">active</span>
+            </div>
+            <div className="mt-1 text-xs text-muted-foreground">
+              {total} total leads
+            </div>
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
+        <Card className="relative overflow-hidden">
+          <div className="absolute inset-y-0 left-0 w-1 bg-violet-500" />
+          <CardHeader className="flex flex-row items-center justify-between pb-1">
             <CardTitle className="text-sm font-medium text-muted-foreground">
               Visits This Week
             </CardTitle>
-            <CalendarCheck className="size-4 text-muted-foreground" />
+            <div className="rounded-lg bg-violet-500/10 p-2">
+              <TrendingUp className="size-4 text-violet-500" />
+            </div>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{visitsThisWeek ?? 0}</div>
-            <p className="text-xs text-muted-foreground">
-              Scheduled + completed
-            </p>
+            <div className="flex items-baseline gap-2">
+              <span className="text-3xl font-bold">{visitsThisWeek ?? 0}</span>
+              <span className="text-sm text-muted-foreground">scheduled</span>
+            </div>
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
+        <Card className="relative overflow-hidden">
+          <div className="absolute inset-y-0 left-0 w-1 bg-rose-500" />
+          <CardHeader className="flex flex-row items-center justify-between pb-1">
             <CardTitle className="text-sm font-medium text-muted-foreground">
               Today
             </CardTitle>
-            <CheckCircle2 className="size-4 text-muted-foreground" />
+            <div className="rounded-lg bg-rose-500/10 p-2">
+              <Clock className="size-4 text-rose-500" />
+            </div>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{(todayVisits ?? []).length}</div>
-            <p className="text-xs text-muted-foreground">
-              Visits scheduled today
-            </p>
+            <div className="flex items-baseline gap-2">
+              <span className="text-3xl font-bold">{(todayVisits ?? []).length}</span>
+              <span className="text-sm text-muted-foreground">visits today</span>
+            </div>
+            {(todayVisits ?? []).length > 0 && (
+              <div className="mt-1 text-xs text-muted-foreground">
+                {(todayVisits ?? []).filter((v: Record<string, unknown>) => v.status === "completed").length} completed
+              </div>
+            )}
           </CardContent>
         </Card>
+      </div>
+
+      {/* Charts row */}
+      <div className="grid gap-4 lg:grid-cols-3">
+        <LeadsChart data={leadsByDay} />
+        <PipelineChart data={pipelineCounts} />
       </div>
 
       {/* Today's visits */}
       {(todayVisits ?? []).length > 0 && (
         <Card>
-          <CardHeader>
-            <CardTitle>Today&apos;s Visits</CardTitle>
+          <CardHeader className="pb-3">
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-base">Today&apos;s Visits</CardTitle>
+              <Link
+                href="/schedule"
+                className="text-xs font-medium text-primary hover:underline"
+              >
+                View schedule
+              </Link>
+            </div>
           </CardHeader>
           <CardContent>
             <div className="space-y-2">
               {(todayVisits ?? []).map((v: Record<string, unknown>) => {
                 const cust = (Array.isArray(v.customer) ? v.customer[0] : v.customer) as { first_name: string; last_name: string; address_line1: string } | null;
                 const svc = (Array.isArray(v.service) ? v.service[0] : v.service) as { name: string } | null;
+                const isComplete = (v.status as string) === "completed";
                 return (
-                  <div key={v.id as string} className="flex items-center justify-between rounded-lg border p-3">
-                    <div>
-                      <p className="text-sm font-medium">
-                        {cust ? `${cust.first_name} ${cust.last_name}` : "Unknown"}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {cust?.address_line1 ?? ""} {svc ? `· ${svc.name}` : ""} {v.scheduled_time_slot ? `· ${v.scheduled_time_slot}` : ""}
-                      </p>
+                  <div
+                    key={v.id as string}
+                    className={`flex items-center justify-between rounded-lg border p-3 ${isComplete ? "bg-green-50/50 border-green-200" : "bg-background"}`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className={`size-2 rounded-full ${isComplete ? "bg-green-500" : "bg-blue-500"}`} />
+                      <div>
+                        <p className="text-sm font-medium">
+                          {cust ? `${cust.first_name} ${cust.last_name}` : "Unknown"}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {cust?.address_line1 ?? ""} {svc ? `· ${svc.name}` : ""} {v.scheduled_time_slot ? `· ${v.scheduled_time_slot}` : ""}
+                        </p>
+                      </div>
                     </div>
-                    <Badge variant="secondary" className={`text-[10px] ${(v.status as string) === "completed" ? "bg-green-100 text-green-800" : "bg-blue-100 text-blue-800"}`}>
+                    <Badge
+                      variant="secondary"
+                      className={`text-[10px] ${isComplete ? "bg-green-100 text-green-800" : "bg-blue-100 text-blue-800"}`}
+                    >
                       {v.status as string}
                     </Badge>
                   </div>
@@ -297,8 +390,16 @@ export default async function DashboardPage() {
 
       {/* Recent leads table */}
       <Card>
-        <CardHeader>
-          <CardTitle>Recent Leads</CardTitle>
+        <CardHeader className="pb-3">
+          <div className="flex items-center justify-between">
+            <CardTitle className="text-base">Recent Leads</CardTitle>
+            <Link
+              href="/leads"
+              className="text-xs font-medium text-primary hover:underline"
+            >
+              View all
+            </Link>
+          </div>
         </CardHeader>
         <CardContent>
           <RecentLeadsTable leads={recentLeads ?? []} messagesByLead={messagesByLead} />

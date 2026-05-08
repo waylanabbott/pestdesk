@@ -103,7 +103,7 @@ export async function getAvailableSlots(
 
   const { data: company, error } = await supabase
     .from("companies")
-    .select("google_calendar_token")
+    .select("google_calendar_token, timezone")
     .eq("id", companyId)
     .single();
 
@@ -112,6 +112,7 @@ export async function getAvailableSlots(
   }
 
   const token = company.google_calendar_token as CalendarToken;
+  const tz = (company.timezone as string) ?? "America/Los_Angeles";
 
   let client: CalendarClientResult;
   try {
@@ -131,16 +132,15 @@ export async function getAvailableSlots(
       .eq("id", companyId);
   }
 
-  // Business hours: 8am–6pm in the date's local context (treat as UTC for simplicity)
-  const dayStart = new Date(`${date}T08:00:00`);
-  const dayEnd = new Date(`${date}T18:00:00`);
-
+  // Business hours: 8am–6pm in the company's timezone
+  // Use Google Calendar API's timeZone parameter so it interprets these as local times
   let events: calendar_v3.Schema$Event[] = [];
   try {
     const res = await calendar.events.list({
       calendarId: "primary",
-      timeMin: dayStart.toISOString(),
-      timeMax: dayEnd.toISOString(),
+      timeMin: `${date}T08:00:00`,
+      timeMax: `${date}T18:00:00`,
+      timeZone: tz,
       singleEvents: true,
       orderBy: "startTime",
     });
@@ -149,35 +149,47 @@ export async function getAvailableSlots(
     return [];
   }
 
-  // Build list of busy intervals
-  const busy: { start: number; end: number }[] = events
+  // Build list of busy intervals as hour values in company timezone
+  // Google returns event times in the requested timezone when timeZone is set
+  const busy: { startHour: number; endHour: number }[] = events
     .filter((e) => e.start?.dateTime && e.end?.dateTime)
-    .map((e) => ({
-      start: new Date(e.start!.dateTime!).getTime(),
-      end: new Date(e.end!.dateTime!).getTime(),
-    }));
+    .map((e) => {
+      const s = new Date(e.start!.dateTime!);
+      const eEnd = new Date(e.end!.dateTime!);
+      // Extract hour in company timezone
+      const startHour = Number(
+        s.toLocaleString("en-US", { timeZone: tz, hour: "numeric", hour12: false })
+      );
+      const startMin = Number(
+        s.toLocaleString("en-US", { timeZone: tz, minute: "numeric" })
+      );
+      const endHour = Number(
+        eEnd.toLocaleString("en-US", { timeZone: tz, hour: "numeric", hour12: false })
+      );
+      const endMin = Number(
+        eEnd.toLocaleString("en-US", { timeZone: tz, minute: "numeric" })
+      );
+      return {
+        startHour: startHour + startMin / 60,
+        endHour: endHour + endMin / 60,
+      };
+    });
 
-  // Generate 1-hour slots from 8am to 6pm, excluding overlapping ones
+  // Generate 1-hour slots from 8am to 6pm in company timezone
   const slots: { start: string; end: string }[] = [];
-  const slotDuration = 60 * 60 * 1000; // 1 hour in ms
 
-  for (
-    let t = dayStart.getTime();
-    t + slotDuration <= dayEnd.getTime();
-    t += slotDuration
-  ) {
-    const slotStart = t;
-    const slotEnd = t + slotDuration;
+  for (let hour = 8; hour < 18; hour++) {
+    const slotStartHour = hour;
+    const slotEndHour = hour + 1;
 
     const overlaps = busy.some(
-      (b) => b.start < slotEnd && b.end > slotStart
+      (b) => b.startHour < slotEndHour && b.endHour > slotStartHour
     );
 
     if (!overlaps) {
-      slots.push({
-        start: new Date(slotStart).toISOString(),
-        end: new Date(slotEnd).toISOString(),
-      });
+      const slotStart = `${date}T${hour.toString().padStart(2, "0")}:00:00`;
+      const slotEnd = `${date}T${(hour + 1).toString().padStart(2, "0")}:00:00`;
+      slots.push({ start: slotStart, end: slotEnd });
     }
   }
 
@@ -198,7 +210,7 @@ export async function bookSlot(
 
   const { data: company, error } = await supabase
     .from("companies")
-    .select("google_calendar_token, name")
+    .select("google_calendar_token, name, timezone")
     .eq("id", companyId)
     .single();
 
@@ -224,6 +236,8 @@ export async function bookSlot(
       .eq("id", companyId);
   }
 
+  const tz = (company.timezone as string) ?? "America/Los_Angeles";
+
   try {
     const description = [
       `Service: ${leadDetails.service}`,
@@ -240,8 +254,8 @@ export async function bookSlot(
       requestBody: {
         summary: `${leadDetails.service} — ${leadDetails.name}`,
         description,
-        start: { dateTime: slot.start },
-        end: { dateTime: slot.end },
+        start: { dateTime: slot.start, timeZone: tz },
+        end: { dateTime: slot.end, timeZone: tz },
         location: leadDetails.address,
       },
     });

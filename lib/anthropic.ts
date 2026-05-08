@@ -349,6 +349,54 @@ async function executeTool(
         recurring_interval: recurringInterval,
       });
 
+      // Auto-create customer + service_visit for the schedule
+      try {
+        let customerId: string | null = null;
+        const { data: existingCustomer } = await supabase
+          .from("customers")
+          .select("id")
+          .eq("company_id", companyId)
+          .eq("lead_id", leadId)
+          .maybeSingle();
+
+        if (existingCustomer) {
+          customerId = existingCustomer.id;
+        } else {
+          const parts = (name || "Customer").split(" ");
+          const { data: newCustomer } = await supabase
+            .from("customers")
+            .insert({
+              company_id: companyId,
+              first_name: parts[0] || "Customer",
+              last_name: parts.slice(1).join(" ") || "",
+              email: null,
+              phone: phone ?? null,
+              address_line1: address || "TBD",
+              address_city: "",
+              address_state: "",
+              address_zip: "",
+              source: "lead",
+              lead_id: leadId,
+            })
+            .select("id")
+            .single();
+          customerId = newCustomer?.id ?? null;
+        }
+
+        if (customerId) {
+          await supabase.from("service_visits").insert({
+            company_id: companyId,
+            customer_id: customerId,
+            service_id: quote?.service.id ?? null,
+            scheduled_date: date,
+            scheduled_time_slot: timeSlot,
+            status: "scheduled",
+          });
+        }
+      } catch (err) {
+        console.error("[booking] Failed to create service visit:", err);
+      }
+
       // Auto-sync to FieldRoutes if connected (fire and forget)
       syncLeadToFieldRoutes(companyId, leadId).catch((err) =>
         console.error("[fieldroutes] auto-sync failed:", err)
@@ -411,6 +459,21 @@ async function executeTool(
     }
 
     case "suggest_appointment": {
+      // Check if calendar is connected
+      const { data: calCheck } = await supabase
+        .from("companies")
+        .select("google_calendar_token")
+        .eq("id", companyId)
+        .single();
+
+      if (!calCheck?.google_calendar_token) {
+        return {
+          windows: [],
+          message:
+            "Google Calendar is not connected. Please ask the customer for their preferred date and time, then hand off to a representative to finalize scheduling.",
+        };
+      }
+
       const zipCode = input.zip_code as string;
       const suggestion = await suggestAppointment(companyId, zipCode);
       return suggestion;

@@ -6,8 +6,10 @@ import { sendSms } from "@/lib/twilio";
 import { Resend } from "resend";
 
 let _resend: Resend | null = null;
-function getResend() {
-  if (!_resend) _resend = new Resend(process.env.RESEND_API_KEY);
+function getResend(): Resend | null {
+  const key = process.env.RESEND_API_KEY;
+  if (!key) return null;
+  if (!_resend) _resend = new Resend(key);
   return _resend;
 }
 
@@ -147,12 +149,13 @@ export async function PATCH(
     });
 
     // Email the company
-    if (company?.email) {
+    const resend = getResend();
+    if (resend && company?.email) {
       const customerName = lead?.homeowner_name || "Customer";
       const address = lead?.address || appointment.address;
 
       try {
-        await getResend().emails.send({
+        await resend.emails.send({
           from: "PestDesk <onboarding@resend.dev>",
           to: company.email,
           subject: `Recurring appointment auto-scheduled: ${customerName}`,
@@ -178,13 +181,17 @@ export async function PATCH(
     }
 
     // SMS the homeowner
-    if (lead?.homeowner_phone && company) {
-      const smsBody =
-        `Hi ${lead.homeowner_name || "there"}, your next ${serviceName} appointment ` +
-        `with ${company.name} has been scheduled for ${formattedDate}. ` +
-        `Reply STOP to opt out.`;
+    try {
+      if (lead?.homeowner_phone && company) {
+        const smsBody =
+          `Hi ${lead.homeowner_name || "there"}, your next ${serviceName} appointment ` +
+          `with ${company.name} has been scheduled for ${formattedDate}. ` +
+          `Reply STOP to opt out.`;
 
-      await sendSms(lead.homeowner_phone, smsBody);
+        await sendSms(lead.homeowner_phone, smsBody);
+      }
+    } catch (err) {
+      console.error("[recurring] Failed to send SMS:", err);
     }
   }
 

@@ -14,6 +14,7 @@ export interface Company {
   google_calendar_token: GoogleCalendarToken | null;
   google_calendar_id: string | null;
   twilio_phone_number: string | null;
+  timezone: string;
   created_at: string;
   updated_at: string;
 }
@@ -35,6 +36,8 @@ export interface Service {
   is_recurring: boolean;
   recurring_interval: string | null;
   active: boolean;
+  service_category: "standard" | "specialty";
+  recurring_price: number | null;
   created_at: string;
 }
 
@@ -42,7 +45,7 @@ export interface Lead {
   id: string;
   company_id: string;
   channel: "chat" | "voice" | "sms";
-  status: "new" | "qualified" | "quoted" | "booked" | "handed_off" | "lost";
+  status: "new" | "qualified" | "quoted" | "booked" | "handed_off" | "lost" | "tracking" | "unqualified";
   homeowner_name: string | null;
   homeowner_phone: string | null;
   homeowner_email: string | null;
@@ -84,5 +87,11 @@ export interface Appointment {
   address: string;
   calendar_event_id: string | null;
   status: "scheduled" | "confirmed" | "completed" | "cancelled";
+  is_recurring: boolean;
+  recurring_interval: string | null;
+  parent_appointment_id: string | null;
+  auto_scheduled: boolean;
+  sms_reminder_sent: boolean;
+  sms_reminder_scheduled_at: string | null;
   created_at: string;
 }

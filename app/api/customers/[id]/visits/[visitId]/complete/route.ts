@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { chargeCustomer, isConnectConfigured } from "@/lib/stripe-connect";
 import { sendReminderSms } from "@/lib/twilio";
 
@@ -118,6 +118,61 @@ export async function PATCH(
           scheduled_date: nextDateStr,
           amount_charged: plan.price,
         });
+      }
+    }
+
+    // Auto-create draft invoice
+    const amount = visit.amount_charged ?? (visit.service_plan_id ? null : null);
+    const serviceName = (visit.service as unknown as { name: string })?.name || "Pest Control Service";
+    if (visit.company_id) {
+      try {
+        const svc = createServiceClient();
+        const { data: numResult } = await svc.rpc("next_invoice_number", { p_company_id: visit.company_id });
+        const invoiceNumber = numResult || `INV-${Date.now()}`;
+        const price = chargeResult
+          ? (visit.service_plan_id ? (await supabase.from("service_plans").select("price").eq("id", visit.service_plan_id).single()).data?.price : null) ?? 0
+          : amount ?? 0;
+
+        if (price > 0) {
+          const dueDate = new Date();
+          dueDate.setDate(dueDate.getDate() + 30);
+
+          const { data: invoice } = await svc
+            .from("invoices")
+            .insert({
+              company_id: visit.company_id,
+              customer_id: customerId,
+              visit_id: visitId,
+              invoice_number: invoiceNumber,
+              status: chargeResult ? "paid" : "draft",
+              subtotal: price,
+              total: price,
+              amount_paid: chargeResult ? price : 0,
+              payment_method: chargeResult ? "card" : null,
+              paid_at: chargeResult ? now : null,
+              due_date: dueDate.toISOString().split("T")[0],
+            })
+            .select()
+            .single();
+
+          if (invoice) {
+            await svc.from("invoice_line_items").insert({
+              invoice_id: invoice.id,
+              description: `${serviceName} — ${visit.scheduled_date}`,
+              quantity: 1,
+              unit_price: price,
+              total: price,
+              service_id: visit.service_id || null,
+            });
+
+            await supabase
+              .from("service_visits")
+              .update({ invoice_sent: true })
+              .eq("id", visitId);
+          }
+        }
+      } catch (err) {
+        console.error("[visit-complete] Auto-invoice failed:", err);
       }
     }
 

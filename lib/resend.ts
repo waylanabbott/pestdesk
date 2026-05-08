@@ -288,6 +288,94 @@ export async function sendRecurringScheduledEmail(
   }
 }
 
+export async function sendInvoiceEmail(
+  customer: {
+    name: string;
+    email: string;
+  },
+  invoice: {
+    invoice_number: string;
+    total: number;
+    due_date: string | null;
+    notes: string | null;
+    line_items: { description: string; quantity: number; unit_price: number; total: number }[];
+  },
+  company: { name: string; phone: string | null }
+) {
+  const dueDateStr = invoice.due_date
+    ? new Date(invoice.due_date + "T00:00:00").toLocaleDateString("en-US", {
+        month: "long",
+        day: "numeric",
+        year: "numeric",
+      })
+    : "Upon receipt";
+
+  const lineItemRows = invoice.line_items
+    .map(
+      (li) => `
+      <tr>
+        <td style="padding: 8px 0; border-bottom: 1px solid #e4e4e7;">${escapeHtml(li.description)}</td>
+        <td style="padding: 8px 0; border-bottom: 1px solid #e4e4e7; text-align: center;">${li.quantity}</td>
+        <td style="padding: 8px 0; border-bottom: 1px solid #e4e4e7; text-align: right;">$${li.unit_price.toFixed(2)}</td>
+        <td style="padding: 8px 0; border-bottom: 1px solid #e4e4e7; text-align: right; font-weight: 600;">$${li.total.toFixed(2)}</td>
+      </tr>`
+    )
+    .join("");
+
+  const html = `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 560px; margin: 0 auto; color: #1a1a1a;">
+      <div style="border-bottom: 2px solid #2563eb; padding-bottom: 12px; margin-bottom: 24px;">
+        <h2 style="margin: 0; color: #1a1a1a;">${escapeHtml(company.name)}</h2>
+        <p style="margin: 4px 0 0; color: #71717a; font-size: 13px;">Invoice ${escapeHtml(invoice.invoice_number)}</p>
+      </div>
+
+      <p>Hi ${escapeHtml(customer.name)},</p>
+      <p>Here's your invoice from <strong>${escapeHtml(company.name)}</strong>.</p>
+
+      <div style="background: #fafafa; border-radius: 8px; padding: 20px; margin: 20px 0;">
+        <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
+          <thead>
+            <tr style="color: #71717a; font-size: 12px; text-transform: uppercase;">
+              <th style="text-align: left; padding-bottom: 8px; border-bottom: 1px solid #e4e4e7;">Description</th>
+              <th style="text-align: center; padding-bottom: 8px; border-bottom: 1px solid #e4e4e7;">Qty</th>
+              <th style="text-align: right; padding-bottom: 8px; border-bottom: 1px solid #e4e4e7;">Price</th>
+              <th style="text-align: right; padding-bottom: 8px; border-bottom: 1px solid #e4e4e7;">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${lineItemRows}
+          </tbody>
+        </table>
+        <div style="margin-top: 12px; padding-top: 12px; border-top: 2px solid #e4e4e7; text-align: right;">
+          <span style="font-size: 18px; font-weight: 700;">Total: $${invoice.total.toFixed(2)}</span>
+        </div>
+      </div>
+
+      <div style="background: #f0f9ff; border-radius: 8px; padding: 16px; margin: 20px 0; border-left: 3px solid #2563eb;">
+        <p style="margin: 0; font-size: 14px;"><strong>Due:</strong> ${dueDateStr}</p>
+        ${company.phone ? `<p style="margin: 4px 0 0; font-size: 14px;">Questions? Call <a href="tel:${escapeHtml(company.phone)}">${escapeHtml(company.phone)}</a></p>` : ""}
+      </div>
+
+      ${invoice.notes ? `<p style="color: #52525b; font-size: 13px; font-style: italic;">${escapeHtml(invoice.notes)}</p>` : ""}
+
+      <p style="color: #71717a; font-size: 12px; margin-top: 32px;">Sent by ${escapeHtml(company.name)} via PestDesk</p>
+    </div>
+  `;
+
+  try {
+    await getResend().emails.send({
+      from: FROM_ADDRESS,
+      to: customer.email,
+      subject: `Invoice ${invoice.invoice_number} — $${invoice.total.toFixed(2)} from ${company.name}`,
+      html,
+    });
+    return { sent: true };
+  } catch (err) {
+    console.error("[resend] Failed to send invoice email:", err);
+    return { sent: false, error: err };
+  }
+}
+
 /** Escape HTML special characters to prevent XSS in email bodies */
 function escapeHtml(str: string): string {
   return str

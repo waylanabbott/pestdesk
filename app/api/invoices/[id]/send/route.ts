@@ -1,0 +1,131 @@
+import { NextResponse } from "next/server";
+import { createClient, createServiceClient } from "@/lib/supabase/server";
+import { sendInvoiceEmail } from "@/lib/resend";
+import {
+  isConnectConfigured,
+  createStripeInvoice,
+  sendStripeInvoice,
+  finalizeStripeInvoice,
+} from "@/lib/stripe-connect";
+
+async function getCompanyId(supabase: Awaited<ReturnType<typeof createClient>>, userId: string) {
+  const { data } = await supabase.from("companies").select("id").eq("user_id", userId).single();
+  return data?.id ?? null;
+}
+
+export async function POST(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const { id } = await params;
+  try {
+    const supabase = await createClient();
+    const { data: { user }, error: authError } = await supabase.auth.getUser();
+    if (authError || !user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+    const companyId = await getCompanyId(supabase, user.id);
+
+    const svc = createServiceClient();
+
+    const { data: invoice } = await svc
+      .from("invoices")
+      .select("*, customer:customers(first_name, last_name, email, stripe_customer_id)")
+      .eq("id", id)
+      .single();
+
+    if (!invoice || !companyId || invoice.company_id !== companyId) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
+    if (invoice.status !== "draft" && invoice.status !== "sent") {
+      return NextResponse.json({ error: "Invoice cannot be sent in current state" }, { status: 400 });
+    }
+
+    const customer = Array.isArray(invoice.customer) ? invoice.customer[0] : invoice.customer;
+
+    if (!customer?.email) {
+      return NextResponse.json({ error: "Customer has no email address" }, { status: 400 });
+    }
+
+    const { data: lineItems } = await svc
+      .from("invoice_line_items")
+      .select("*")
+      .eq("invoice_id", id);
+
+    const { data: company } = await svc
+      .from("companies")
+      .select("name, phone")
+      .eq("id", companyId)
+      .single();
+
+    const now = new Date().toISOString();
+
+    // Primary: send invoice via email (always works, no Stripe needed)
+    const emailResult = await sendInvoiceEmail(
+      {
+        name: `${customer.first_name} ${customer.last_name}`,
+        email: customer.email,
+      },
+      {
+        invoice_number: invoice.invoice_number,
+        total: invoice.total,
+        due_date: invoice.due_date,
+        notes: invoice.notes,
+        line_items: (lineItems ?? []).map((li) => ({
+          description: li.description,
+          quantity: li.quantity,
+          unit_price: li.unit_price,
+          total: li.total,
+        })),
+      },
+      {
+        name: company?.name || "Your pest control company",
+        phone: company?.phone || null,
+      }
+    );
+
+    // Optional: also create/send via Stripe if configured (adds "Pay Now" link)
+    if (isConnectConfigured() && customer.stripe_customer_id) {
+      try {
+        let stripeInvoice;
+        if (!invoice.stripe_invoice_id) {
+          stripeInvoice = await createStripeInvoice({
+            stripeCustomerId: customer.stripe_customer_id,
+            lineItems: (lineItems ?? []).map((li) => ({
+              description: li.description,
+              amount: li.unit_price,
+              quantity: li.quantity,
+            })),
+            dueDate: invoice.due_date ? new Date(invoice.due_date) : undefined,
+            memo: invoice.notes || undefined,
+          });
+
+          await svc
+            .from("invoices")
+            .update({ stripe_invoice_id: stripeInvoice.id, updated_at: now })
+            .eq("id", id);
+        } else {
+          stripeInvoice = { id: invoice.stripe_invoice_id };
+        }
+
+        await finalizeStripeInvoice(stripeInvoice.id);
+        await sendStripeInvoice(stripeInvoice.id);
+      } catch (err) {
+        console.error("[invoice-send] Stripe send failed (email still sent):", err);
+      }
+    }
+
+    await svc
+      .from("invoices")
+      .update({ status: "sent", sent_at: now, updated_at: now })
+      .eq("id", id);
+
+    return NextResponse.json({
+      sent: true,
+      email_sent: emailResult.sent,
+    });
+  } catch (err) {
+    console.error("Invoice send error:", err);
+    return NextResponse.json({ error: "Internal error" }, { status: 500 });
+  }
+}

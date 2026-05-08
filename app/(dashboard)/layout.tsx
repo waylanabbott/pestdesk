@@ -20,12 +20,14 @@ import {
   ShieldAlert,
   Calendar,
   Route,
+  Receipt,
 } from "lucide-react";
 
 const navItems = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/leads", label: "Leads", icon: Users },
   { href: "/customers", label: "Customers", icon: UserCheck },
+  { href: "/invoices", label: "Invoices", icon: Receipt },
   { href: "/schedule", label: "Schedule", icon: Calendar },
   { href: "/routes", label: "Routes", icon: Route },
   { href: "/voice-agent", label: "Voice Agent", icon: Phone },

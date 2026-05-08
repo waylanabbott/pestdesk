@@ -70,3 +70,70 @@ export async function getPaymentHistory(stripeCustomerId: string) {
   });
   return charges.data;
 }
+
+export async function createStripeInvoice(params: {
+  stripeCustomerId: string;
+  lineItems: { description: string; amount: number; quantity?: number }[];
+  dueDate?: Date;
+  memo?: string;
+}) {
+  const stripe = getConnectStripe();
+
+  const invoice = await stripe.invoices.create({
+    customer: params.stripeCustomerId,
+    collection_method: "send_invoice",
+    due_date: params.dueDate
+      ? Math.floor(params.dueDate.getTime() / 1000)
+      : Math.floor(Date.now() / 1000) + 30 * 86400,
+    description: params.memo || undefined,
+  });
+
+  for (const item of params.lineItems) {
+    await stripe.invoiceItems.create({
+      customer: params.stripeCustomerId,
+      invoice: invoice.id,
+      description: item.description,
+      amount: Math.round(item.amount * 100 * (item.quantity ?? 1)),
+      currency: "usd",
+    });
+  }
+
+  return invoice;
+}
+
+export async function sendStripeInvoice(stripeInvoiceId: string) {
+  const stripe = getConnectStripe();
+  return stripe.invoices.sendInvoice(stripeInvoiceId);
+}
+
+export async function finalizeStripeInvoice(stripeInvoiceId: string) {
+  const stripe = getConnectStripe();
+  return stripe.invoices.finalizeInvoice(stripeInvoiceId);
+}
+
+export async function voidStripeInvoice(stripeInvoiceId: string) {
+  const stripe = getConnectStripe();
+  return stripe.invoices.voidInvoice(stripeInvoiceId);
+}
+
+export async function chargeInvoiceNow(stripeCustomerId: string, stripeInvoiceId: string) {
+  const stripe = getConnectStripe();
+
+  const invoice = await stripe.invoices.retrieve(stripeInvoiceId);
+  if (invoice.status === "draft") {
+    await stripe.invoices.finalizeInvoice(stripeInvoiceId);
+  }
+
+  const paymentMethods = await stripe.paymentMethods.list({
+    customer: stripeCustomerId,
+    type: "card",
+  });
+
+  if (!paymentMethods.data.length) {
+    throw new Error("No payment method on file");
+  }
+
+  return stripe.invoices.pay(stripeInvoiceId, {
+    payment_method: paymentMethods.data[0].id,
+  });
+}

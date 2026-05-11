@@ -20,7 +20,7 @@ export default async function NewInvoicePage({
 
   const { data: services } = await supabase
     .from("services")
-    .select("id, name, base_price")
+    .select("id, name, base_price, chemicals_json")
     .eq("company_id", company.id)
     .order("name");
 

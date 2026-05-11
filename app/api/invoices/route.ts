@@ -51,7 +51,7 @@ export async function POST(request: Request) {
     if (!companyId) return NextResponse.json({ error: "No company" }, { status: 403 });
 
     const body = await request.json();
-    const { customer_id, line_items, due_date, notes, visit_id, tax_rate } = body;
+    const { customer_id, line_items, due_date, notes, visit_id, tax_rate, additional_info } = body;
 
     if (!customer_id || !line_items?.length) {
       return NextResponse.json({ error: "customer_id and line_items required" }, { status: 400 });
@@ -84,6 +84,7 @@ export async function POST(request: Request) {
         total,
         due_date: due_date || null,
         notes: notes || null,
+        additional_info: additional_info || null,
       })
       .select()
       .single();

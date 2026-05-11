@@ -39,6 +39,12 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 
+export interface Chemical {
+  name: string;
+  active_ingredient: string;
+  epa_number: string;
+}
+
 export interface Service {
   id?: string;
   company_id: string;
@@ -55,6 +61,7 @@ export interface Service {
     severity_medium: number;
     severity_high: number;
   };
+  chemicals?: Chemical[];
 }
 
 interface ScrapedService {
@@ -129,6 +136,7 @@ function emptyService(companyId: string): Service {
     recurring_interval: null,
     service_category: "specialty",
     price_modifiers: { ...defaultModifiers },
+    chemicals: [],
   };
 }
 
@@ -155,6 +163,7 @@ export function ServicesForm({
   const [newPestInput, setNewPestInput] = useState("");
   const [intervalPopup, setIntervalPopup] = useState<Service | null>(null);
   const [intervalSaving, setIntervalSaving] = useState(false);
+  const [showChemicals, setShowChemicals] = useState(false);
 
   const openNewForm = useCallback(() => {
     setEditingService(emptyService(companyId));
@@ -190,12 +199,13 @@ export function ServicesForm({
   }, [supabase]);
 
   const openEditForm = useCallback((service: Service) => {
-    const raw = service as Service & { price_modifier_json?: Record<string, number> };
+    const raw = service as Service & { price_modifier_json?: Record<string, number>; chemicals_json?: Chemical[] };
     setEditingService({
       ...service,
       price_modifiers: service.price_modifiers ?? raw.price_modifier_json as Service["price_modifiers"] ?? { ...defaultModifiers },
       service_category: service.service_category ?? "specialty",
       recurring_price: service.recurring_price ?? null,
+      chemicals: service.chemicals ?? raw.chemicals_json ?? [],
     });
     setIsNew(false);
   }, []);
@@ -228,6 +238,7 @@ export function ServicesForm({
           : null,
         service_category: editingService.service_category,
         price_modifier_json: editingService.price_modifiers,
+        chemicals_json: (editingService.chemicals ?? []).filter((c) => c.name.trim()),
       };
 
       if (isNew) {
@@ -986,6 +997,84 @@ export function ServicesForm({
                     When a recurring appointment is completed, the next one is
                     automatically scheduled at this interval.
                   </p>
+                </div>
+              )}
+            </div>
+
+            <Separator />
+
+            <div className="space-y-3">
+              <button
+                type="button"
+                className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"
+                onClick={() => setShowChemicals((v) => !v)}
+              >
+                {showChemicals ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
+                Products &amp; Chemicals Used
+                <span className="text-xs font-normal">(optional)</span>
+              </button>
+              {showChemicals && (
+                <div className="space-y-3 pl-1">
+                  <p className="text-xs text-muted-foreground">
+                    Add chemicals or products used for this service. These will appear on invoices.
+                  </p>
+                  {(editingService.chemicals ?? []).map((chem, ci) => (
+                    <div key={ci} className="flex items-start gap-2">
+                      <div className="grid flex-1 grid-cols-3 gap-2">
+                        <Input
+                          placeholder="Product name"
+                          value={chem.name}
+                          onChange={(e) => {
+                            const updated = [...(editingService.chemicals ?? [])];
+                            updated[ci] = { ...updated[ci], name: e.target.value };
+                            updateField("chemicals", updated);
+                          }}
+                        />
+                        <Input
+                          placeholder="Active ingredient"
+                          value={chem.active_ingredient}
+                          onChange={(e) => {
+                            const updated = [...(editingService.chemicals ?? [])];
+                            updated[ci] = { ...updated[ci], active_ingredient: e.target.value };
+                            updateField("chemicals", updated);
+                          }}
+                        />
+                        <Input
+                          placeholder="EPA # (optional)"
+                          value={chem.epa_number}
+                          onChange={(e) => {
+                            const updated = [...(editingService.chemicals ?? [])];
+                            updated[ci] = { ...updated[ci], epa_number: e.target.value };
+                            updateField("chemicals", updated);
+                          }}
+                        />
+                      </div>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="mt-0.5 size-8 shrink-0"
+                        onClick={() => {
+                          const updated = (editingService.chemicals ?? []).filter((_, i) => i !== ci);
+                          updateField("chemicals", updated);
+                        }}
+                      >
+                        <X className="size-3.5" />
+                      </Button>
+                    </div>
+                  ))}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      const updated = [...(editingService.chemicals ?? []), { name: "", active_ingredient: "", epa_number: "" }];
+                      updateField("chemicals", updated);
+                    }}
+                  >
+                    <Plus className="mr-1 size-3.5" />
+                    Add Product
+                  </Button>
                 </div>
               )}
             </div>

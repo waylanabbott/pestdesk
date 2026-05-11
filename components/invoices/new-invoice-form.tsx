@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
-import { ArrowLeft, Plus, Trash2, MapPin, Mail, Phone } from "lucide-react";
+import { ArrowLeft, Plus, Trash2, MapPin, Mail, Phone, ChevronDown, ChevronRight, X } from "lucide-react";
 
 interface ServicePlan {
   id: string;
@@ -31,10 +31,24 @@ interface Customer {
   plans: ServicePlan[];
 }
 
+interface Chemical {
+  name: string;
+  active_ingredient: string;
+  epa_number: string;
+}
+
 interface Service {
   id: string;
   name: string;
   base_price: number | null;
+  chemicals_json?: Chemical[] | null;
+}
+
+interface AdditionalInfo {
+  technician: string;
+  chemicals: Chemical[];
+  issues_targeted: string;
+  locations_treated: string;
 }
 
 interface LineItem {
@@ -165,6 +179,13 @@ export function NewInvoiceForm({
   const [taxSource, setTaxSource] = useState<string | null>(initial.source);
 
   const [notes, setNotes] = useState("");
+  const [showAdditional, setShowAdditional] = useState(false);
+  const [additionalInfo, setAdditionalInfo] = useState<AdditionalInfo>({
+    technician: "",
+    chemicals: [],
+    issues_targeted: "",
+    locations_treated: "",
+  });
   const [lineItems, setLineItems] = useState<LineItem[]>(() => {
     if (preselectedCustomerId) {
       const cust = customers.find((c) => c.id === preselectedCustomerId);
@@ -198,18 +219,35 @@ export function NewInvoiceForm({
         setTaxSource(state);
       }
 
+      const serviceIds: string[] = [];
       if (cust.plans.length > 0) {
         setLineItems(
-          cust.plans.map((p) => ({
-            description: `${p.service_name} (${formatInterval(p.interval)})`,
-            quantity: 1,
-            unit_price: p.price,
-            service_id: p.service_id,
-          }))
+          cust.plans.map((p) => {
+            serviceIds.push(p.service_id);
+            return {
+              description: `${p.service_name} (${formatInterval(p.interval)})`,
+              quantity: 1,
+              unit_price: p.price,
+              service_id: p.service_id,
+            };
+          })
         );
       } else if (services.length > 0) {
         const svc = services[0];
+        serviceIds.push(svc.id);
         setLineItems([{ description: svc.name, quantity: 1, unit_price: svc.base_price ?? 0, service_id: svc.id }]);
+      }
+
+      const chems: Chemical[] = [];
+      const seen = new Set<string>();
+      for (const sid of serviceIds) {
+        const svc = services.find((s) => s.id === sid);
+        for (const c of svc?.chemicals_json ?? []) {
+          if (!seen.has(c.name)) { seen.add(c.name); chems.push(c); }
+        }
+      }
+      if (chems.length > 0) {
+        setAdditionalInfo((prev) => ({ ...prev, chemicals: chems }));
       }
     },
     [customers, services]
@@ -241,7 +279,22 @@ export function NewInvoiceForm({
       unit_price: svc.base_price ?? 0,
     };
     setLineItems(updated);
+
+    const chems = svc.chemicals_json ?? [];
+    if (chems.length > 0) {
+      setAdditionalInfo((prev) => {
+        const existing = new Set(prev.chemicals.map((c) => c.name));
+        const merged = [...prev.chemicals, ...chems.filter((c) => !existing.has(c.name))];
+        return { ...prev, chemicals: merged };
+      });
+    }
   }
+
+  const hasAdditionalInfo =
+    additionalInfo.technician.trim() ||
+    additionalInfo.chemicals.length > 0 ||
+    additionalInfo.issues_targeted.trim() ||
+    additionalInfo.locations_treated.trim();
 
   const subtotal = lineItems.reduce((s, li) => s + li.quantity * li.unit_price, 0);
   const taxPct = parseFloat(taxPercent) || 0;
@@ -265,6 +318,7 @@ export function NewInvoiceForm({
           due_date: dueDate,
           tax_rate: taxDecimal,
           notes: notes || null,
+          additional_info: hasAdditionalInfo ? additionalInfo : null,
         }),
       });
 
@@ -479,6 +533,118 @@ export function NewInvoiceForm({
               </div>
             </div>
           </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="cursor-pointer" onClick={() => setShowAdditional((v) => !v)}>
+            <CardTitle className="flex items-center gap-2 text-sm">
+              {showAdditional ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
+              Additional Information
+              <span className="text-xs font-normal text-muted-foreground">(optional)</span>
+            </CardTitle>
+          </CardHeader>
+          {showAdditional && (
+            <CardContent className="space-y-4">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <Label className="text-xs">Technician</Label>
+                  <Input
+                    value={additionalInfo.technician}
+                    onChange={(e) => setAdditionalInfo((prev) => ({ ...prev, technician: e.target.value }))}
+                    placeholder="Who performed the service"
+                  />
+                </div>
+                <div>
+                  <Label className="text-xs">Issues Targeted</Label>
+                  <Input
+                    value={additionalInfo.issues_targeted}
+                    onChange={(e) => setAdditionalInfo((prev) => ({ ...prev, issues_targeted: e.target.value }))}
+                    placeholder="e.g. Preventative, Scorpions"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <Label className="text-xs">Locations Treated</Label>
+                <Input
+                  value={additionalInfo.locations_treated}
+                  onChange={(e) => setAdditionalInfo((prev) => ({ ...prev, locations_treated: e.target.value }))}
+                  placeholder="e.g. Barrier, Perimeter, Interior"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label className="text-xs">Products &amp; Chemicals</Label>
+                {additionalInfo.chemicals.length === 0 && (
+                  <p className="text-xs text-muted-foreground">
+                    No products added. These auto-populate from service settings.
+                  </p>
+                )}
+                {additionalInfo.chemicals.map((chem, ci) => (
+                  <div key={ci} className="flex items-center gap-2">
+                    <div className="grid flex-1 grid-cols-3 gap-2">
+                      <Input
+                        className="h-8 text-xs"
+                        placeholder="Product name"
+                        value={chem.name}
+                        onChange={(e) => {
+                          const updated = [...additionalInfo.chemicals];
+                          updated[ci] = { ...updated[ci], name: e.target.value };
+                          setAdditionalInfo((prev) => ({ ...prev, chemicals: updated }));
+                        }}
+                      />
+                      <Input
+                        className="h-8 text-xs"
+                        placeholder="Active ingredient"
+                        value={chem.active_ingredient}
+                        onChange={(e) => {
+                          const updated = [...additionalInfo.chemicals];
+                          updated[ci] = { ...updated[ci], active_ingredient: e.target.value };
+                          setAdditionalInfo((prev) => ({ ...prev, chemicals: updated }));
+                        }}
+                      />
+                      <Input
+                        className="h-8 text-xs"
+                        placeholder="EPA #"
+                        value={chem.epa_number}
+                        onChange={(e) => {
+                          const updated = [...additionalInfo.chemicals];
+                          updated[ci] = { ...updated[ci], epa_number: e.target.value };
+                          setAdditionalInfo((prev) => ({ ...prev, chemicals: updated }));
+                        }}
+                      />
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="size-7 shrink-0"
+                      onClick={() => {
+                        const updated = additionalInfo.chemicals.filter((_, i) => i !== ci);
+                        setAdditionalInfo((prev) => ({ ...prev, chemicals: updated }));
+                      }}
+                    >
+                      <X className="size-3" />
+                    </Button>
+                  </div>
+                ))}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setAdditionalInfo((prev) => ({
+                      ...prev,
+                      chemicals: [...prev.chemicals, { name: "", active_ingredient: "", epa_number: "" }],
+                    }));
+                  }}
+                >
+                  <Plus className="mr-1 size-3.5" />
+                  Add Product
+                </Button>
+              </div>
+            </CardContent>
+          )}
         </Card>
 
         <Card>

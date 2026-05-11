@@ -46,6 +46,9 @@ export async function POST(request: Request) {
 
     const html = await res.text();
 
+    // Extract candidate logo URLs from raw HTML before stripping tags
+    const logoUrl = extractLogoUrl(html, url);
+
     // Strip tags, keep text content (rough extraction)
     const textContent = html
       .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, "")
@@ -173,7 +176,7 @@ Return ONLY valid JSON in this exact format, no other text:
     // Fetch current company data to detect conflicts
     const { data: currentCompany } = await supabase
       .from("companies")
-      .select("company_context, service_area, service_start_time, service_end_time")
+      .select("company_context, service_area, service_start_time, service_end_time, logo_url")
       .eq("id", company_id)
       .single();
 
@@ -206,6 +209,9 @@ Return ONLY valid JSON in this exact format, no other text:
 
     // Auto-apply only empty fields
     const autoApply: Record<string, unknown> = {};
+    if (logoUrl && !currentCompany?.logo_url) {
+      autoApply["logo_url"] = logoUrl;
+    }
     for (const change of changes) {
       if (!change.conflict) {
         autoApply[change.db_field] = change.incoming;
@@ -228,4 +234,53 @@ Return ONLY valid JSON in this exact format, no other text:
       { status: 500 }
     );
   }
+}
+
+function extractLogoUrl(html: string, baseUrl: string): string | null {
+  const resolve = (src: string) => {
+    if (!src) return null;
+    try { return new URL(src, baseUrl).href; } catch { return null; }
+  };
+
+  // 1. Open Graph image (og:image) — often the logo or hero
+  const ogMatch = html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i)
+    ?? html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i);
+  if (ogMatch) {
+    const url = resolve(ogMatch[1]);
+    if (url) return url;
+  }
+
+  // 2. <img> with "logo" in src, alt, class, or id
+  const logoImgRegex = /<img[^>]*(?:src|alt|class|id)=["'][^"']*logo[^"']*["'][^>]*>/gi;
+  const logoImgs = html.match(logoImgRegex);
+  if (logoImgs) {
+    for (const tag of logoImgs) {
+      const srcMatch = tag.match(/src=["']([^"']+)["']/i);
+      if (srcMatch) {
+        const url = resolve(srcMatch[1]);
+        if (url && !url.endsWith(".svg")) return url;
+        if (url) return url;
+      }
+    }
+  }
+
+  // 3. <link rel="icon"> or <link rel="apple-touch-icon"> (favicon as fallback)
+  const iconMatch = html.match(/<link[^>]+rel=["']apple-touch-icon["'][^>]+href=["']([^"']+)["']/i)
+    ?? html.match(/<link[^>]+rel=["']icon["'][^>]+href=["']([^"']+)["']/i);
+  if (iconMatch) {
+    const url = resolve(iconMatch[1]);
+    if (url) return url;
+  }
+
+  // 4. First <img> inside <header> or <nav>
+  const headerMatch = html.match(/<(?:header|nav)[^>]*>([\s\S]*?)<\/(?:header|nav)>/i);
+  if (headerMatch) {
+    const imgMatch = headerMatch[1].match(/<img[^>]+src=["']([^"']+)["']/i);
+    if (imgMatch) {
+      const url = resolve(imgMatch[1]);
+      if (url) return url;
+    }
+  }
+
+  return null;
 }

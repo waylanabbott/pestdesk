@@ -54,7 +54,7 @@ export async function POST(
 
     const { data: company } = await svc
       .from("companies")
-      .select("name, phone")
+      .select("name, phone, logo_url")
       .eq("id", companyId)
       .single();
 
@@ -87,6 +87,7 @@ export async function POST(
       {
         name: company?.name || "Your pest control company",
         phone: company?.phone || null,
+        logo_url: company?.logo_url || null,
       }
     );
 

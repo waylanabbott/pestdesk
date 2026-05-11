@@ -319,7 +319,7 @@ export async function sendInvoiceEmail(
     created_at: string;
     line_items: { description: string; quantity: number; unit_price: number; total: number }[];
   },
-  company: { name: string; phone: string | null }
+  company: { name: string; phone: string | null; logo_url: string | null }
 ) {
   const e = escapeHtml;
   const info = invoice.additional_info;
@@ -416,9 +416,12 @@ export async function sendInvoiceEmail(
       <!-- Header -->
       <div style="background: #fff; border-radius: 6px; padding: 20px; margin-bottom: 16px; border: 1px solid #e4e4e7;">
         <table style="width:100%;"><tr>
-          <td><h2 style="margin:0; font-size:20px;">${e(company.name)}</h2></td>
-          <td style="text-align:right;">
-            ${company.phone ? `<span style="font-size:18px; font-weight:700;">${e(company.phone)}</span>` : ""}
+          <td>
+            ${company.logo_url ? `<img src="${e(company.logo_url)}" alt="${e(company.name)}" style="max-height:60px; max-width:200px; display:block;" />` : `<h2 style="margin:0; font-size:20px;">${e(company.name)}</h2>`}
+          </td>
+          <td style="text-align:right; vertical-align:middle;">
+            <span style="font-size:14px; font-weight:600;">${e(company.name)}</span>
+            ${company.phone ? `<br/><span style="font-size:18px; font-weight:700;">${e(company.phone)}</span>` : ""}
           </td>
         </tr></table>
       </div>
@@ -437,8 +440,10 @@ export async function sendInvoiceEmail(
   `;
 
   try {
+    const fromName = `${company.name} via PestDesk`;
+    const fromAddress = FROM_ADDRESS.replace(/^[^<]*/, `${fromName} `);
     await getResend().emails.send({
-      from: FROM_ADDRESS,
+      from: fromAddress,
       to: customer.email,
       subject: `Invoice ${invoice.invoice_number} — $${invoice.total.toFixed(2)} from ${company.name}`,
       html,

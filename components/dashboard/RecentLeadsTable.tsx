@@ -184,6 +184,13 @@ export function RecentLeadsTable({
                       </span>
                     </div>
                     <p className="text-sm leading-relaxed">{lead.summary}</p>
+                    <Link href={`/leads/${lead.id}`} className="block mt-3">
+                      <Button variant="outline" size="sm" className="w-full gap-2 text-xs">
+                        <MessageSquare className="size-3.5" />
+                        View full conversation
+                        <ExternalLink className="size-3" />
+                      </Button>
+                    </Link>
                   </div>
                 ) : messages.length > 0 ? (
                   <div className="rounded-lg border bg-background p-3">
@@ -213,6 +220,13 @@ export function RecentLeadsTable({
                         </div>
                       ))}
                     </div>
+                    <Link href={`/leads/${lead.id}`} className="block mt-3">
+                      <Button variant="outline" size="sm" className="w-full gap-2 text-xs">
+                        <MessageSquare className="size-3.5" />
+                        View full conversation
+                        <ExternalLink className="size-3" />
+                      </Button>
+                    </Link>
                   </div>
                 ) : null}
 
@@ -281,18 +295,9 @@ export function RecentLeadsTable({
                 </div>
 
                 <div className="flex items-center justify-between pt-1">
-                  <div className="flex items-center gap-2">
-                    <Badge variant="outline" className="text-xs">
-                      via {lead.channel}
-                    </Badge>
-                    <Link
-                      href={`/leads/${lead.id}`}
-                      className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"
-                    >
-                      Full conversation
-                      <ExternalLink className="size-3" />
-                    </Link>
-                  </div>
+                  <Badge variant="outline" className="text-xs">
+                    via {lead.channel}
+                  </Badge>
 
                   <div className="flex items-center gap-2">
                     {lead.status !== "unqualified" && (

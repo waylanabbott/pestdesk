@@ -4,7 +4,7 @@ import { getQuote } from "./pricing";
 import { createServiceClient } from "./supabase/server";
 import { sendRepHandoff } from "./resend";
 import { syncLeadToFieldRoutes } from "./pestroutes";
-import { suggestAppointment } from "./scheduling";
+import { suggestAppointment, calculateNextServiceDate, formatDateStr } from "./scheduling";
 
 let _client: Anthropic | null = null;
 function getClient() {
@@ -383,9 +383,33 @@ async function executeTool(
         }
 
         if (customerId) {
+          let planId: string | null = null;
+
+          if (isRecurring && recurringInterval && quote?.service.id) {
+            const nextDate = calculateNextServiceDate(
+              { interval: recurringInterval, recurrence_type: null, recurrence_day: null, recurrence_week: null },
+              date
+            );
+            const { data: newPlan } = await supabase
+              .from("service_plans")
+              .insert({
+                company_id: companyId,
+                customer_id: customerId,
+                service_id: quote.service.id,
+                interval: recurringInterval,
+                price: quote.price,
+                next_service_date: formatDateStr(nextDate),
+                status: "active",
+              })
+              .select("id")
+              .single();
+            planId = newPlan?.id ?? null;
+          }
+
           await supabase.from("service_visits").insert({
             company_id: companyId,
             customer_id: customerId,
+            service_plan_id: planId,
             service_id: quote?.service.id ?? null,
             scheduled_date: date,
             scheduled_time_slot: timeSlot,

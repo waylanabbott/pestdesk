@@ -240,7 +240,9 @@ function ServiceCard({
                   ? "border-green-600 bg-green-50 text-green-800"
                   : "text-muted-foreground hover:text-foreground"
               }`}
-              onClick={() => updateField("service_category", "standard")}
+              onClick={() => {
+                if (draft) onDraftChange({ ...draft, service_category: "standard", is_recurring: true, recurring_interval: draft.recurring_interval ?? "quarterly" });
+              }}
             >
               <Shield className="size-3.5" />Standard
             </button>

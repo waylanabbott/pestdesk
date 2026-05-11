@@ -58,6 +58,29 @@ const STATE_TAX_RATES: Record<string, number> = {
   DC: 0.06,
 };
 
+const STATE_ABBRS = Object.keys(STATE_TAX_RATES);
+
+function parseStateFromText(text: string): string | null {
+  const words = text.replace(/[,]/g, " ").split(/\s+/);
+  for (const w of words) {
+    const upper = w.toUpperCase();
+    if (STATE_ABBRS.includes(upper)) return upper;
+  }
+  return null;
+}
+
+function getCustomerState(c: {
+  address_state: string | null;
+  address_line1: string | null;
+  address_city: string | null;
+  address_zip: string | null;
+}): string | null {
+  if (c.address_state && c.address_state.trim().length >= 2) return c.address_state.trim().toUpperCase();
+  const fullAddr = [c.address_line1, c.address_city, c.address_zip].filter(Boolean).join(" ");
+  if (fullAddr) return parseStateFromText(fullAddr);
+  return null;
+}
+
 function getTaxRateForState(state: string | null | undefined): number {
   if (!state) return 0;
   const abbr = state.trim().toUpperCase();
@@ -115,9 +138,12 @@ export function NewInvoiceForm({
   const [taxRate, setTaxRate] = useState(() => {
     if (preselectedCustomerId) {
       const cust = customers.find((c) => c.id === preselectedCustomerId);
-      if (cust?.address_state) {
-        const rate = getTaxRateForState(cust.address_state);
-        if (rate > 0) return String(rate);
+      if (cust) {
+        const state = getCustomerState(cust);
+        if (state) {
+          const rate = getTaxRateForState(state);
+          if (rate > 0) return String(rate);
+        }
       }
     }
     if (defaultTaxRate > 0) return String(defaultTaxRate);
@@ -127,7 +153,7 @@ export function NewInvoiceForm({
   const [taxSource, setTaxSource] = useState<string | null>(() => {
     if (preselectedCustomerId) {
       const cust = customers.find((c) => c.id === preselectedCustomerId);
-      if (cust?.address_state) return cust.address_state;
+      if (cust) return getCustomerState(cust);
     }
     return companyState;
   });
@@ -155,10 +181,11 @@ export function NewInvoiceForm({
       const cust = customers.find((c) => c.id === id);
       if (!cust) return;
 
-      if (cust.address_state) {
-        const rate = getTaxRateForState(cust.address_state);
+      const state = getCustomerState(cust);
+      if (state) {
+        const rate = getTaxRateForState(state);
         setTaxRate(String(rate));
-        setTaxSource(cust.address_state);
+        setTaxSource(state);
       }
 
       if (cust.plans.length > 0) {

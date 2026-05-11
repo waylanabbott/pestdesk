@@ -177,6 +177,10 @@ export function NewInvoiceForm({
         }));
       }
     }
+    if (services.length > 0) {
+      const svc = services[0];
+      return [{ description: svc.name, quantity: 1, unit_price: svc.base_price ?? 0, service_id: svc.id }];
+    }
     return [{ description: "", quantity: 1, unit_price: 0, service_id: "" }];
   });
 
@@ -203,9 +207,12 @@ export function NewInvoiceForm({
             service_id: p.service_id,
           }))
         );
+      } else if (services.length > 0) {
+        const svc = services[0];
+        setLineItems([{ description: svc.name, quantity: 1, unit_price: svc.base_price ?? 0, service_id: svc.id }]);
       }
     },
-    [customers]
+    [customers, services]
   );
 
   function addLine() {

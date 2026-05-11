@@ -349,12 +349,9 @@ export function ScheduleClient({
       setFormError("Please select a customer");
       return;
     }
-    if (!scheduledDate) {
-      setFormError("Please select a date");
-      return;
-    }
 
     setSubmitting(true);
+    const finalDate = scheduledDate || new Date().toISOString().split("T")[0];
     const timeSlot =
       timeStart && timeEnd
         ? `${timeStart} - ${timeEnd}`
@@ -366,7 +363,7 @@ export function ScheduleClient({
       body: JSON.stringify({
         customer_id: customerId,
         service_id: serviceId || null,
-        scheduled_date: scheduledDate,
+        scheduled_date: finalDate,
         scheduled_time_slot: timeSlot || null,
         assigned_tech: assignedTech || null,
       }),
@@ -477,6 +474,8 @@ export function ScheduleClient({
               type="date"
               value={scheduledDate}
               onChange={(e) => setScheduledDate(e.target.value)}
+              className={cn(!scheduledDate && "text-muted-foreground")}
+              placeholder="Select a date..."
             />
           </div>
 

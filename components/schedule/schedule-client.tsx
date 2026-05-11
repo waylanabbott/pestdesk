@@ -408,7 +408,7 @@ export function ScheduleClient({
             <Select
               value={newVisit.customer_id || undefined}
               onValueChange={(v) =>
-                v && setNewVisit({ ...newVisit, customer_id: v })
+                v && setNewVisit((prev) => ({ ...prev, customer_id: v }))
               }
             >
               <SelectTrigger className="w-full">
@@ -439,7 +439,7 @@ export function ScheduleClient({
             <Select
               value={newVisit.service_id || undefined}
               onValueChange={(v) =>
-                v && setNewVisit({ ...newVisit, service_id: v })
+                v && setNewVisit((prev) => ({ ...prev, service_id: v }))
               }
             >
               <SelectTrigger className="w-full">
@@ -469,7 +469,7 @@ export function ScheduleClient({
               type="date"
               value={newVisit.scheduled_date}
               onChange={(e) =>
-                setNewVisit({ ...newVisit, scheduled_date: e.target.value })
+                setNewVisit((prev) => ({ ...prev, scheduled_date: e.target.value }))
               }
             />
           </div>
@@ -481,7 +481,7 @@ export function ScheduleClient({
               <Select
                 value={newVisit.time_start || undefined}
                 onValueChange={(v) =>
-                  v && setNewVisit({ ...newVisit, time_start: v })
+                  v && setNewVisit((prev) => ({ ...prev, time_start: v }))
                 }
               >
                 <SelectTrigger className="w-full">
@@ -508,7 +508,7 @@ export function ScheduleClient({
               <Select
                 value={newVisit.time_end || undefined}
                 onValueChange={(v) =>
-                  v && setNewVisit({ ...newVisit, time_end: v })
+                  v && setNewVisit((prev) => ({ ...prev, time_end: v }))
                 }
               >
                 <SelectTrigger className="w-full">
@@ -539,7 +539,7 @@ export function ScheduleClient({
               placeholder="Technician name"
               value={newVisit.assigned_tech}
               onChange={(e) =>
-                setNewVisit({ ...newVisit, assigned_tech: e.target.value })
+                setNewVisit((prev) => ({ ...prev, assigned_tech: e.target.value }))
               }
             />
           </div>

@@ -292,14 +292,14 @@ export function ScheduleClient({
   });
   const [techFilter, setTechFilter] = useState("");
   const [addOpen, setAddOpen] = useState(false);
-  const [newVisit, setNewVisit] = useState({
-    customer_id: "",
-    service_id: "",
-    scheduled_date: "",
-    time_start: "",
-    time_end: "",
-    assigned_tech: "",
-  });
+  const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState("");
+  const [customerId, setCustomerId] = useState("");
+  const [serviceId, setServiceId] = useState("");
+  const [scheduledDate, setScheduledDate] = useState("");
+  const [timeStart, setTimeStart] = useState("");
+  const [timeEnd, setTimeEnd] = useState("");
+  const [assignedTech, setAssignedTech] = useState("");
 
   const techs = useMemo(() => {
     const set = new Set<string>();
@@ -340,39 +340,49 @@ export function ScheduleClient({
     router.refresh();
   }
 
-  const selectedCustomer = customers.find((c) => c.id === newVisit.customer_id) ?? null;
-  const selectedService = services.find((s) => s.id === newVisit.service_id) ?? null;
+  const selectedCustomer = customers.find((c) => c.id === customerId) ?? null;
+  const selectedService = services.find((s) => s.id === serviceId) ?? null;
 
   async function addVisitHandler() {
-    if (!selectedCustomer || !newVisit.scheduled_date) return;
+    setFormError("");
+    if (!customerId) {
+      setFormError("Please select a customer");
+      return;
+    }
+    if (!scheduledDate) {
+      setFormError("Please select a date");
+      return;
+    }
 
+    setSubmitting(true);
     const timeSlot =
-      newVisit.time_start && newVisit.time_end
-        ? `${newVisit.time_start} - ${newVisit.time_end}`
-        : newVisit.time_start || "";
+      timeStart && timeEnd
+        ? `${timeStart} - ${timeEnd}`
+        : timeStart || "";
 
-    const res = await fetch(`/api/customers/${selectedCustomer.id}/visits`, {
+    const res = await fetch(`/api/customers/${customerId}/visits`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        customer_id: newVisit.customer_id,
-        service_id: newVisit.service_id,
-        scheduled_date: newVisit.scheduled_date,
+        customer_id: customerId,
+        service_id: serviceId || null,
+        scheduled_date: scheduledDate,
         scheduled_time_slot: timeSlot || null,
-        assigned_tech: newVisit.assigned_tech,
+        assigned_tech: assignedTech || null,
       }),
     });
+    setSubmitting(false);
     if (res.ok) {
       setAddOpen(false);
-      setNewVisit({
-        customer_id: "",
-        service_id: "",
-        scheduled_date: "",
-        time_start: "",
-        time_end: "",
-        assigned_tech: "",
-      });
+      setCustomerId("");
+      setServiceId("");
+      setScheduledDate("");
+      setTimeStart("");
+      setTimeEnd("");
+      setAssignedTech("");
       router.refresh();
+    } else {
+      setFormError("Failed to schedule visit");
     }
   }
 
@@ -389,8 +399,6 @@ export function ScheduleClient({
 
   /* ── Add Visit Dialog (shared between empty state and toolbar) ─── */
 
-  const canSubmit = !!newVisit.customer_id && !!newVisit.scheduled_date;
-
   const addVisitDialog = (
     <Dialog open={addOpen} onOpenChange={setAddOpen}>
       <DialogTrigger className="inline-flex items-center justify-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-primary/90">
@@ -402,14 +410,16 @@ export function ScheduleClient({
           <DialogTitle>Schedule a Visit</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 pt-2">
+          {formError && (
+            <p className="text-sm text-red-600">{formError}</p>
+          )}
+
           {/* Customer */}
           <div>
             <Label>Customer *</Label>
             <Select
-              value={newVisit.customer_id || undefined}
-              onValueChange={(v) =>
-                v && setNewVisit((prev) => ({ ...prev, customer_id: v }))
-              }
+              value={customerId || undefined}
+              onValueChange={(v) => v && setCustomerId(v)}
             >
               <SelectTrigger className="w-full">
                 <span
@@ -437,10 +447,8 @@ export function ScheduleClient({
           <div>
             <Label>Service</Label>
             <Select
-              value={newVisit.service_id || undefined}
-              onValueChange={(v) =>
-                v && setNewVisit((prev) => ({ ...prev, service_id: v }))
-              }
+              value={serviceId || undefined}
+              onValueChange={(v) => v && setServiceId(v)}
             >
               <SelectTrigger className="w-full">
                 <span
@@ -467,10 +475,8 @@ export function ScheduleClient({
             <Label>Date *</Label>
             <Input
               type="date"
-              value={newVisit.scheduled_date}
-              onChange={(e) =>
-                setNewVisit((prev) => ({ ...prev, scheduled_date: e.target.value }))
-              }
+              value={scheduledDate}
+              onChange={(e) => setScheduledDate(e.target.value)}
             />
           </div>
 
@@ -479,19 +485,17 @@ export function ScheduleClient({
             <div>
               <Label>Start Time</Label>
               <Select
-                value={newVisit.time_start || undefined}
-                onValueChange={(v) =>
-                  v && setNewVisit((prev) => ({ ...prev, time_start: v }))
-                }
+                value={timeStart || undefined}
+                onValueChange={(v) => v && setTimeStart(v)}
               >
                 <SelectTrigger className="w-full">
                   <span
                     className={cn(
                       "flex flex-1 truncate text-left",
-                      !newVisit.time_start && "text-muted-foreground"
+                      !timeStart && "text-muted-foreground"
                     )}
                   >
-                    {newVisit.time_start || "Start time..."}
+                    {timeStart || "Start time..."}
                   </span>
                 </SelectTrigger>
                 <SelectContent>
@@ -506,19 +510,17 @@ export function ScheduleClient({
             <div>
               <Label>End Time</Label>
               <Select
-                value={newVisit.time_end || undefined}
-                onValueChange={(v) =>
-                  v && setNewVisit((prev) => ({ ...prev, time_end: v }))
-                }
+                value={timeEnd || undefined}
+                onValueChange={(v) => v && setTimeEnd(v)}
               >
                 <SelectTrigger className="w-full">
                   <span
                     className={cn(
                       "flex flex-1 truncate text-left",
-                      !newVisit.time_end && "text-muted-foreground"
+                      !timeEnd && "text-muted-foreground"
                     )}
                   >
-                    {newVisit.time_end || "End time..."}
+                    {timeEnd || "End time..."}
                   </span>
                 </SelectTrigger>
                 <SelectContent>
@@ -537,19 +539,17 @@ export function ScheduleClient({
             <Label>Assigned Tech</Label>
             <Input
               placeholder="Technician name"
-              value={newVisit.assigned_tech}
-              onChange={(e) =>
-                setNewVisit((prev) => ({ ...prev, assigned_tech: e.target.value }))
-              }
+              value={assignedTech}
+              onChange={(e) => setAssignedTech(e.target.value)}
             />
           </div>
 
           <Button
             className="w-full"
             onClick={addVisitHandler}
-            disabled={!canSubmit}
+            disabled={submitting}
           >
-            Schedule Visit
+            {submitting ? "Scheduling..." : "Schedule Visit"}
           </Button>
         </div>
       </DialogContent>

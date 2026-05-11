@@ -94,6 +94,24 @@ const RECURRING_INTERVALS = [
   { value: "annual", label: "Annual" },
 ];
 
+const INTERVAL_SHORT: Record<string, string> = {
+  monthly: "Monthly",
+  bi_monthly: "Bi-monthly",
+  quarterly: "Quarterly",
+  semi_annual: "Semi-annual",
+  annual: "Annual",
+};
+
+function intervalLabel(val: string | null): string {
+  if (!val) return "Recurring";
+  return RECURRING_INTERVALS.find((i) => i.value === val)?.label ?? val;
+}
+
+function intervalShort(val: string | null): string {
+  if (!val) return "Recurring";
+  return INTERVAL_SHORT[val] ?? val;
+}
+
 const defaultModifiers = {
   severity_low: 1.0,
   severity_medium: 1.2,
@@ -177,7 +195,7 @@ function ServiceCard({
                 {service.is_recurring && (
                   <Badge variant="secondary" className="gap-1 text-xs">
                     <Repeat className="size-3" />
-                    {service.recurring_interval?.replace("_", "-") ?? "recurring"}
+                    {intervalShort(service.recurring_interval)}
                   </Badge>
                 )}
               </div>
@@ -355,7 +373,7 @@ function ServiceCard({
               onValueChange={(val) => updateField("duration_minutes", parseInt(val ?? "60", 10))}
             >
               <SelectTrigger className="w-full">
-                <SelectValue />
+                <span className="truncate">{DURATION_OPTIONS.find((o) => o.value === String(draft.duration_minutes))?.label ?? `${draft.duration_minutes} min`}</span>
               </SelectTrigger>
               <SelectContent>
                 {DURATION_OPTIONS.map((opt) => (
@@ -390,7 +408,7 @@ function ServiceCard({
                 onValueChange={(val) => updateField("recurring_interval", val)}
               >
                 <SelectTrigger className="w-full">
-                  <SelectValue />
+                  <span className="truncate">{intervalLabel(draft.recurring_interval ?? "quarterly")}</span>
                 </SelectTrigger>
                 <SelectContent>
                   {RECURRING_INTERVALS.map((opt) => (

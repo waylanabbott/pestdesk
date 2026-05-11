@@ -86,17 +86,26 @@ export default async function SchedulePage() {
     .eq("status", "active")
     .order("last_name");
 
-  const { data: services } = await supabase
-    .from("services")
-    .select("id, name")
-    .eq("company_id", company.id)
-    .eq("active", true);
+  const [{ data: services }, { data: technicians }] = await Promise.all([
+    supabase
+      .from("services")
+      .select("id, name")
+      .eq("company_id", company.id)
+      .eq("active", true),
+    supabase
+      .from("technicians")
+      .select("id, name, color")
+      .eq("company_id", company.id)
+      .eq("active", true)
+      .order("name"),
+  ]);
 
   return (
     <ScheduleClient
       visits={visits ?? []}
       customers={customers ?? []}
       services={services ?? []}
+      technicians={technicians ?? []}
       companyId={company.id}
     />
   );

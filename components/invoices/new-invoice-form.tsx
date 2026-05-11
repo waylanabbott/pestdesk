@@ -45,20 +45,40 @@ interface LineItem {
 }
 
 const STATE_TAX_RATES: Record<string, number> = {
-  NV: 0.08375,
-  AZ: 0.056,
-  CA: 0.0725,
-  TX: 0.0625,
-  FL: 0.06,
-  UT: 0.0485,
-  CO: 0.029,
-  GA: 0.04,
+  AL: 0.04, AK: 0, AZ: 0.056, AR: 0.065, CA: 0.0725,
+  CO: 0.029, CT: 0.0635, DE: 0, FL: 0.06, GA: 0.04,
+  HI: 0.04, ID: 0.06, IL: 0.0625, IN: 0.07, IA: 0.06,
+  KS: 0.065, KY: 0.06, LA: 0.0445, ME: 0.055, MD: 0.06,
+  MA: 0.0625, MI: 0.06, MN: 0.06875, MS: 0.07, MO: 0.04225,
+  MT: 0, NE: 0.055, NV: 0.0685, NH: 0, NJ: 0.06625,
+  NM: 0.05125, NY: 0.04, NC: 0.0475, ND: 0.05, OH: 0.0575,
+  OK: 0.045, OR: 0, PA: 0.06, RI: 0.07, SC: 0.06,
+  SD: 0.042, TN: 0.07, TX: 0.0625, UT: 0.0485, VT: 0.06,
+  VA: 0.043, WA: 0.065, WV: 0.06, WI: 0.05, WY: 0.04,
+  DC: 0.06,
 };
 
 function getTaxRateForState(state: string | null | undefined): number {
   if (!state) return 0;
   const abbr = state.trim().toUpperCase();
   return STATE_TAX_RATES[abbr] ?? 0;
+}
+
+function getStateName(abbr: string): string {
+  const names: Record<string, string> = {
+    AL: "Alabama", AK: "Alaska", AZ: "Arizona", AR: "Arkansas", CA: "California",
+    CO: "Colorado", CT: "Connecticut", DE: "Delaware", FL: "Florida", GA: "Georgia",
+    HI: "Hawaii", ID: "Idaho", IL: "Illinois", IN: "Indiana", IA: "Iowa",
+    KS: "Kansas", KY: "Kentucky", LA: "Louisiana", ME: "Maine", MD: "Maryland",
+    MA: "Massachusetts", MI: "Michigan", MN: "Minnesota", MS: "Mississippi", MO: "Missouri",
+    MT: "Montana", NE: "Nebraska", NV: "Nevada", NH: "New Hampshire", NJ: "New Jersey",
+    NM: "New Mexico", NY: "New York", NC: "North Carolina", ND: "North Dakota", OH: "Ohio",
+    OK: "Oklahoma", OR: "Oregon", PA: "Pennsylvania", RI: "Rhode Island", SC: "South Carolina",
+    SD: "South Dakota", TN: "Tennessee", TX: "Texas", UT: "Utah", VT: "Vermont",
+    VA: "Virginia", WA: "Washington", WV: "West Virginia", WI: "Wisconsin", WY: "Wyoming",
+    DC: "Washington DC",
+  };
+  return names[abbr] ?? abbr;
 }
 
 function formatInterval(interval: string): string {
@@ -93,9 +113,23 @@ export function NewInvoiceForm({
     return d.toISOString().split("T")[0];
   });
   const [taxRate, setTaxRate] = useState(() => {
+    if (preselectedCustomerId) {
+      const cust = customers.find((c) => c.id === preselectedCustomerId);
+      if (cust?.address_state) {
+        const rate = getTaxRateForState(cust.address_state);
+        if (rate > 0) return String(rate);
+      }
+    }
     if (defaultTaxRate > 0) return String(defaultTaxRate);
     const rate = getTaxRateForState(companyState);
     return rate > 0 ? String(rate) : "0";
+  });
+  const [taxSource, setTaxSource] = useState<string | null>(() => {
+    if (preselectedCustomerId) {
+      const cust = customers.find((c) => c.id === preselectedCustomerId);
+      if (cust?.address_state) return cust.address_state;
+    }
+    return companyState;
   });
   const [notes, setNotes] = useState("");
   const [lineItems, setLineItems] = useState<LineItem[]>(() => {
@@ -120,6 +154,12 @@ export function NewInvoiceForm({
       setCustomerId(id);
       const cust = customers.find((c) => c.id === id);
       if (!cust) return;
+
+      if (cust.address_state) {
+        const rate = getTaxRateForState(cust.address_state);
+        setTaxRate(String(rate));
+        setTaxSource(cust.address_state);
+      }
 
       if (cust.plans.length > 0) {
         setLineItems(
@@ -307,8 +347,9 @@ export function NewInvoiceForm({
                   placeholder="0.08375"
                 />
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Decimal format — 0.08375 = 8.375%
-                  {companyState && ` (${companyState} default)`}
+                  {taxSource
+                    ? `${getStateName(taxSource)} state rate (${(getTaxRateForState(taxSource) * 100).toFixed(2)}%)`
+                    : "Select a customer to auto-fill based on service state"}
                 </p>
               </div>
             </div>

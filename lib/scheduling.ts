@@ -75,11 +75,64 @@ function relativeDayLabel(date: Date): string {
   return dayName(date);
 }
 
+export async function checkServiceArea(
+  companyId: string,
+  zipCode: string
+): Promise<{ inArea: boolean; reason: string }> {
+  const supabase = createServiceClient();
+
+  const { data: zones } = await supabase
+    .from("route_zones")
+    .select("zip_codes")
+    .eq("company_id", companyId);
+
+  const allZoneZips = (zones ?? []).flatMap((z: { zip_codes: string[] }) => z.zip_codes);
+
+  if (allZoneZips.length > 0) {
+    if (allZoneZips.includes(zipCode)) {
+      return { inArea: true, reason: "" };
+    }
+    return {
+      inArea: false,
+      reason: `Zip code ${zipCode} is outside the service area. We don't service that area.`,
+    };
+  }
+
+  const { data: company } = await supabase
+    .from("companies")
+    .select("service_area")
+    .eq("id", companyId)
+    .single();
+
+  const serviceAreaText = company?.service_area ?? "";
+  const zipsInText = serviceAreaText.match(/\b\d{5}\b/g) ?? [];
+
+  if (zipsInText.length > 0 && !zipsInText.includes(zipCode)) {
+    return {
+      inArea: false,
+      reason: `Zip code ${zipCode} is outside the service area. We don't service that area.`,
+    };
+  }
+
+  return { inArea: true, reason: "" };
+}
+
 export async function suggestAppointment(
   companyId: string,
   zipCode: string
 ): Promise<ScheduleSuggestion> {
   const supabase = createServiceClient();
+
+  // Hard-block zip codes outside the service area
+  const areaCheck = await checkServiceArea(companyId, zipCode);
+  if (!areaCheck.inArea) {
+    return {
+      zip_code: zipCode,
+      zone: null,
+      windows: [],
+      message: areaCheck.reason,
+    };
+  }
 
   // Load company service hours
   const { data: company } = await supabase

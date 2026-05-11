@@ -4,7 +4,7 @@ import { getQuote } from "./pricing";
 import { createServiceClient } from "./supabase/server";
 import { sendRepHandoff } from "./resend";
 import { syncLeadToFieldRoutes } from "./pestroutes";
-import { suggestAppointment, calculateNextServiceDate, formatDateStr } from "./scheduling";
+import { suggestAppointment, checkServiceArea, calculateNextServiceDate, formatDateStr } from "./scheduling";
 
 let _client: Anthropic | null = null;
 function getClient() {
@@ -223,7 +223,7 @@ const tools: Anthropic.Tool[] = [
   {
     name: "suggest_appointment",
     description:
-      "Find smart appointment windows based on the customer's zip code. Checks route zones and existing nearby appointments to suggest times when a technician will already be in the area. ALWAYS use this instead of check_availability when you have a zip code.",
+      "Find smart appointment windows based on the customer's zip code. Checks route zones and existing nearby appointments to suggest times when a technician will already be in the area. ALWAYS use this instead of check_availability when you have a zip code. This tool also validates the zip code is within the service area — if it returns an out-of-area message, you MUST decline to book and let the customer know politely.",
     input_schema: {
       type: "object" as const,
       properties: {
@@ -277,6 +277,15 @@ async function executeTool(
       const name = input.homeowner_name as string;
       const phone = (input.homeowner_phone as string) || undefined;
       const address = input.address as string;
+
+      // Hard-block bookings outside service area
+      const zipMatch = address.match(/\b(\d{5})\b/);
+      if (zipMatch) {
+        const areaCheck = await checkServiceArea(companyId, zipMatch[1]);
+        if (!areaCheck.inArea) {
+          return { success: false, message: areaCheck.reason };
+        }
+      }
 
       // Build ISO start/end from date + time_slot
       const startDt = new Date(`${date}T${timeSlot}:00`);
@@ -656,4 +665,130 @@ export async function chat(
     textBlock?.text ?? "I'm sorry, I wasn't able to generate a response.";
 
   return { response: finalText, toolCalls: toolCallsLog };
+}
+
+// ---------------------------------------------------------------------------
+// Streaming voice chat — sentences stream to TTS as Claude generates them
+// ---------------------------------------------------------------------------
+
+export async function chatStreamVoice(
+  company: Company,
+  services: Service[],
+  messages: Message[],
+  companyId: string,
+  leadId: string,
+  onSentence: (text: string) => Promise<void>
+): Promise<{
+  response: string;
+  toolCalls: Array<{
+    name: string;
+    input: Record<string, unknown>;
+    result: unknown;
+  }>;
+}> {
+  const model = "claude-haiku-4-5-20251001";
+  const systemPrompt = buildSystemPrompt(company, services, "voice");
+  const apiMessages: Anthropic.MessageParam[] = messages.map((m) => ({
+    role: m.role,
+    content: m.content,
+  }));
+  const toolCallsLog: Array<{
+    name: string;
+    input: Record<string, unknown>;
+    result: unknown;
+  }> = [];
+
+  let allSpokenText = "";
+
+  // eslint-disable-next-line no-constant-condition
+  while (true) {
+    const stream = getClient().messages.stream({
+      model,
+      max_tokens: 1024,
+      system: systemPrompt,
+      messages: apiMessages,
+      tools,
+    });
+
+    let sentenceBuffer = "";
+    let iterationText = "";
+    let sentenceChain: Promise<void> = Promise.resolve();
+
+    stream.on("text", (delta) => {
+      iterationText += delta;
+      sentenceBuffer += delta;
+
+      const regex = /[.!?]\s+/g;
+      let lastEnd = 0;
+      let match;
+      while ((match = regex.exec(sentenceBuffer)) !== null) {
+        const sentence = sentenceBuffer.slice(lastEnd, match.index + 1).trim();
+        lastEnd = match.index + match[0].length;
+        if (sentence) {
+          sentenceChain = sentenceChain.then(() => onSentence(sentence));
+        }
+      }
+      if (lastEnd > 0) {
+        sentenceBuffer = sentenceBuffer.slice(lastEnd);
+      }
+    });
+
+    const finalMessage = await stream.finalMessage();
+
+    if (sentenceBuffer.trim()) {
+      sentenceChain = sentenceChain.then(() =>
+        onSentence(sentenceBuffer.trim())
+      );
+    }
+
+    await sentenceChain;
+
+    if (iterationText) {
+      allSpokenText += (allSpokenText ? " " : "") + iterationText;
+    }
+
+    if (finalMessage.stop_reason !== "tool_use") {
+      return {
+        response: allSpokenText,
+        toolCalls: toolCallsLog,
+      };
+    }
+
+    // Handle tool use — execute tools then loop for the follow-up response
+    const toolUseBlocks = finalMessage.content.filter(
+      (block): block is Anthropic.ToolUseBlock => block.type === "tool_use"
+    );
+
+    apiMessages.push({ role: "assistant", content: finalMessage.content });
+
+    const toolResults: Anthropic.ToolResultBlockParam[] = [];
+    for (const toolUse of toolUseBlocks) {
+      const result = await executeTool(
+        toolUse.name,
+        toolUse.input as Record<string, unknown>,
+        companyId,
+        leadId,
+        company
+      );
+      toolCallsLog.push({
+        name: toolUse.name,
+        input: toolUse.input as Record<string, unknown>,
+        result,
+      });
+      toolResults.push({
+        type: "tool_result",
+        tool_use_id: toolUse.id,
+        content: JSON.stringify(result),
+      });
+    }
+
+    apiMessages.push({ role: "user", content: toolResults });
+
+    // If the model didn't say anything before calling tools, fill the silence
+    if (!iterationText.trim()) {
+      const filler = "One moment while I look that up.";
+      await onSentence(filler);
+      allSpokenText += (allSpokenText ? " " : "") + filler;
+    }
+  }
 }

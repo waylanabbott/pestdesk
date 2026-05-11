@@ -35,7 +35,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { describeRecurrence } from "@/lib/scheduling";
+import { describeRecurrence } from "@/lib/recurrence";
 
 interface Service {
   id: string;

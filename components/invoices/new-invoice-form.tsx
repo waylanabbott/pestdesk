@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -8,14 +8,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { ArrowLeft, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, Plus, Trash2, MapPin, Mail, Phone } from "lucide-react";
+
+interface ServicePlan {
+  id: string;
+  service_id: string;
+  price: number;
+  interval: string;
+  service_name: string;
+}
 
 interface Customer {
   id: string;
@@ -23,6 +24,11 @@ interface Customer {
   last_name: string;
   email: string | null;
   phone: string | null;
+  address_line1: string | null;
+  address_city: string | null;
+  address_state: string | null;
+  address_zip: string | null;
+  plans: ServicePlan[];
 }
 
 interface Service {
@@ -38,14 +44,45 @@ interface LineItem {
   service_id: string;
 }
 
+const STATE_TAX_RATES: Record<string, number> = {
+  NV: 0.08375,
+  AZ: 0.056,
+  CA: 0.0725,
+  TX: 0.0625,
+  FL: 0.06,
+  UT: 0.0485,
+  CO: 0.029,
+  GA: 0.04,
+};
+
+function getTaxRateForState(state: string | null | undefined): number {
+  if (!state) return 0;
+  const abbr = state.trim().toUpperCase();
+  return STATE_TAX_RATES[abbr] ?? 0;
+}
+
+function formatInterval(interval: string): string {
+  const labels: Record<string, string> = {
+    monthly: "Monthly",
+    quarterly: "Quarterly",
+    semi_annual: "Semi-Annual",
+    annual: "Annual",
+  };
+  return labels[interval] ?? interval;
+}
+
 export function NewInvoiceForm({
   customers,
   services,
   preselectedCustomerId,
+  defaultTaxRate,
+  companyState,
 }: {
   customers: Customer[];
   services: Service[];
   preselectedCustomerId?: string;
+  defaultTaxRate: number;
+  companyState: string | null;
 }) {
   const router = useRouter();
   const [saving, setSaving] = useState(false);
@@ -55,11 +92,48 @@ export function NewInvoiceForm({
     d.setDate(d.getDate() + 30);
     return d.toISOString().split("T")[0];
   });
-  const [taxRate, setTaxRate] = useState("0");
+  const [taxRate, setTaxRate] = useState(() => {
+    if (defaultTaxRate > 0) return String(defaultTaxRate);
+    const rate = getTaxRateForState(companyState);
+    return rate > 0 ? String(rate) : "0";
+  });
   const [notes, setNotes] = useState("");
-  const [lineItems, setLineItems] = useState<LineItem[]>([
-    { description: "", quantity: 1, unit_price: 0, service_id: "" },
-  ]);
+  const [lineItems, setLineItems] = useState<LineItem[]>(() => {
+    if (preselectedCustomerId) {
+      const cust = customers.find((c) => c.id === preselectedCustomerId);
+      if (cust?.plans.length) {
+        return cust.plans.map((p) => ({
+          description: `${p.service_name} (${formatInterval(p.interval)})`,
+          quantity: 1,
+          unit_price: p.price,
+          service_id: p.service_id,
+        }));
+      }
+    }
+    return [{ description: "", quantity: 1, unit_price: 0, service_id: "" }];
+  });
+
+  const selectedCustomer = customers.find((c) => c.id === customerId) ?? null;
+
+  const handleCustomerChange = useCallback(
+    (id: string) => {
+      setCustomerId(id);
+      const cust = customers.find((c) => c.id === id);
+      if (!cust) return;
+
+      if (cust.plans.length > 0) {
+        setLineItems(
+          cust.plans.map((p) => ({
+            description: `${p.service_name} (${formatInterval(p.interval)})`,
+            quantity: 1,
+            unit_price: p.price,
+            service_id: p.service_id,
+          }))
+        );
+      }
+    },
+    [customers]
+  );
 
   function addLine() {
     setLineItems([...lineItems, { description: "", quantity: 1, unit_price: 0, service_id: "" }]);
@@ -90,7 +164,8 @@ export function NewInvoiceForm({
   }
 
   const subtotal = lineItems.reduce((s, li) => s + li.quantity * li.unit_price, 0);
-  const tax = subtotal * (parseFloat(taxRate) || 0);
+  const taxDecimal = parseFloat(taxRate) || 0;
+  const tax = subtotal * taxDecimal;
   const total = subtotal + tax;
 
   async function handleSubmit(e: React.FormEvent) {
@@ -107,7 +182,7 @@ export function NewInvoiceForm({
           customer_id: customerId,
           line_items: lineItems,
           due_date: dueDate,
-          tax_rate: parseFloat(taxRate) || 0,
+          tax_rate: taxDecimal,
           notes: notes || null,
         }),
       });
@@ -123,6 +198,9 @@ export function NewInvoiceForm({
       setSaving(false);
     }
   }
+
+  const selectClass =
+    "flex h-9 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50";
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -142,19 +220,19 @@ export function NewInvoiceForm({
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <Label>Customer *</Label>
-                <Select value={customerId || undefined} onValueChange={(v) => v && setCustomerId(v as string)}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select customer..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {customers.map((c) => (
-                      <SelectItem key={c.id} value={c.id}>
-                        {c.first_name} {c.last_name}
-                        {c.phone ? ` — ${c.phone}` : ""}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <select
+                  value={customerId}
+                  onChange={(e) => handleCustomerChange(e.target.value)}
+                  className={selectClass}
+                >
+                  <option value="">Select customer...</option>
+                  {customers.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.first_name} {c.last_name}
+                      {c.phone ? ` — ${c.phone}` : ""}
+                    </option>
+                  ))}
+                </select>
               </div>
               <div>
                 <Label>Due Date</Label>
@@ -165,20 +243,72 @@ export function NewInvoiceForm({
                 />
               </div>
             </div>
+
+            {selectedCustomer && (
+              <div className="rounded-lg border bg-muted/30 p-3 space-y-1.5">
+                <p className="text-sm font-medium">
+                  {selectedCustomer.first_name} {selectedCustomer.last_name}
+                </p>
+                {selectedCustomer.address_line1 && (
+                  <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <MapPin className="size-3" />
+                    {selectedCustomer.address_line1}
+                    {selectedCustomer.address_city && `, ${selectedCustomer.address_city}`}
+                    {selectedCustomer.address_state && ` ${selectedCustomer.address_state}`}
+                    {selectedCustomer.address_zip && ` ${selectedCustomer.address_zip}`}
+                  </p>
+                )}
+                <div className="flex flex-wrap gap-x-4 gap-y-1">
+                  {selectedCustomer.email && (
+                    <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <Mail className="size-3" />
+                      {selectedCustomer.email}
+                    </p>
+                  )}
+                  {selectedCustomer.phone && (
+                    <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <Phone className="size-3" />
+                      {selectedCustomer.phone}
+                    </p>
+                  )}
+                </div>
+                {selectedCustomer.plans.length > 0 && (
+                  <div className="mt-1 flex flex-wrap gap-1.5">
+                    {selectedCustomer.plans.map((p) => (
+                      <span
+                        key={p.id}
+                        className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary"
+                      >
+                        {p.service_name} · ${p.price.toFixed(2)}/{p.interval}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <Label>Tax Rate (%)</Label>
+                <Label>
+                  Tax Rate
+                  {taxDecimal > 0 && (
+                    <span className="ml-1 font-normal text-muted-foreground">
+                      ({(taxDecimal * 100).toFixed(2)}%)
+                    </span>
+                  )}
+                </Label>
                 <Input
                   type="number"
-                  step="0.01"
+                  step="0.0001"
                   min="0"
                   max="1"
                   value={taxRate}
                   onChange={(e) => setTaxRate(e.target.value)}
-                  placeholder="0.0825 for 8.25%"
+                  placeholder="0.08375"
                 />
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Enter as decimal (e.g. 0.0825 = 8.25%)
+                  Decimal format — 0.08375 = 8.375%
+                  {companyState && ` (${companyState} default)`}
                 </p>
               </div>
             </div>
@@ -198,21 +328,20 @@ export function NewInvoiceForm({
               <div key={i} className="grid gap-3 rounded-lg border p-3 sm:grid-cols-12">
                 <div className="sm:col-span-3">
                   <Label className="text-xs">Service</Label>
-                  <Select
-                    value={li.service_id || undefined}
-                    onValueChange={(v) => v && handleServiceSelect(i, v as string)}
+                  <select
+                    value={li.service_id}
+                    onChange={(e) => {
+                      if (e.target.value) handleServiceSelect(i, e.target.value);
+                    }}
+                    className={`${selectClass} h-9`}
                   >
-                    <SelectTrigger className="h-9">
-                      <SelectValue placeholder="Optional..." />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {services.map((s) => (
-                        <SelectItem key={s.id} value={s.id}>
-                          {s.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                    <option value="">Pick service...</option>
+                    {services.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}{s.base_price ? ` ($${s.base_price})` : ""}
+                      </option>
+                    ))}
+                  </select>
                 </div>
                 <div className="sm:col-span-4">
                   <Label className="text-xs">Description *</Label>
@@ -270,7 +399,9 @@ export function NewInvoiceForm({
               </div>
               {tax > 0 && (
                 <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">Tax</span>
+                  <span className="text-muted-foreground">
+                    Tax ({(taxDecimal * 100).toFixed(2)}%)
+                  </span>
                   <span>${tax.toFixed(2)}</span>
                 </div>
               )}

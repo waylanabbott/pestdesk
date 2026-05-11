@@ -414,14 +414,14 @@ export async function sendInvoiceEmail(
   const html = `
     <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 600px; margin: 0 auto; background: #f4f4f5; padding: 24px;">
       <!-- Header -->
-      <div style="background: #fff; border-radius: 6px; padding: 20px; margin-bottom: 16px; border: 1px solid #e4e4e7;">
+      <div style="background: #1a1a1a; border-radius: 6px; padding: 20px; margin-bottom: 16px;">
         <table style="width:100%;"><tr>
           <td>
-            ${company.logo_url ? `<img src="${e(company.logo_url)}" alt="${e(company.name)}" style="max-height:60px; max-width:200px; display:block;" />` : `<h2 style="margin:0; font-size:20px;">${e(company.name)}</h2>`}
+            ${company.logo_url ? `<img src="${e(company.logo_url)}" alt="${e(company.name)}" style="max-height:60px; max-width:200px; display:block;" />` : `<h2 style="margin:0; font-size:20px; color:#fff;">${e(company.name)}</h2>`}
           </td>
           <td style="text-align:right; vertical-align:middle;">
-            <span style="font-size:14px; font-weight:600;">${e(company.name)}</span>
-            ${company.phone ? `<br/><span style="font-size:18px; font-weight:700;">${e(company.phone)}</span>` : ""}
+            <span style="font-size:14px; font-weight:600; color:#fff;">${e(company.name)}</span>
+            ${company.phone ? `<br/><span style="font-size:18px; font-weight:700; color:#fff;">${e(company.phone)}</span>` : ""}
           </td>
         </tr></table>
       </div>

@@ -223,7 +223,7 @@ Return ONLY valid JSON in this exact format, no other text:
 
     const conflicts = changes.filter((c) => c.conflict);
 
-    return NextResponse.json({ ...extracted, conflicts });
+    return NextResponse.json({ ...extracted, conflicts, logo_url: logoUrl ?? null });
   } catch (err) {
     console.error("Scrape error:", err);
     return NextResponse.json(
@@ -250,15 +250,20 @@ function extractLogoUrl(html: string, baseUrl: string): string | null {
     if (url) return url;
   }
 
-  // 2. <img> with "logo" in src, alt, class, or id
+  // 2. <img> with "logo" in src, alt, class, or id — prefer src matches first
   const logoImgRegex = /<img[^>]*(?:src|alt|class|id)=["'][^"']*logo[^"']*["'][^>]*>/gi;
   const logoImgs = html.match(logoImgRegex);
   if (logoImgs) {
-    for (const tag of logoImgs) {
+    const srcLogoFirst = [...logoImgs].sort((a, b) => {
+      const aInSrc = /src=["'][^"']*logo/i.test(a) ? 0 : 1;
+      const bInSrc = /src=["'][^"']*logo/i.test(b) ? 0 : 1;
+      return aInSrc - bInSrc;
+    });
+    for (const tag of srcLogoFirst) {
+      if (/wikipedia\.org|google\.com|facebook\.com|yelp\.com/i.test(tag)) continue;
       const srcMatch = tag.match(/src=["']([^"']+)["']/i);
       if (srcMatch) {
         const url = resolve(srcMatch[1]);
-        if (url && !url.endsWith(".svg")) return url;
         if (url) return url;
       }
     }

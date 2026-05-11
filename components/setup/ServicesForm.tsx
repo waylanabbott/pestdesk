@@ -56,6 +56,7 @@ export interface Service {
     severity_high: number;
   };
   chemicals?: Chemical[];
+  pests_covered?: string[];
 }
 
 interface ScrapedService {
@@ -122,6 +123,7 @@ function emptyService(companyId: string): Service {
     service_category: "specialty",
     price_modifiers: { ...defaultModifiers },
     chemicals: [],
+    pests_covered: [],
   };
 }
 
@@ -151,6 +153,7 @@ function ServiceCard({
   deleting: boolean;
 }) {
   const [showChemicals, setShowChemicals] = useState(false);
+  const [pestInput, setPestInput] = useState("");
 
   function updateField<K extends keyof Service>(field: K, value: Service[K]) {
     if (draft) onDraftChange({ ...draft, [field]: value });
@@ -187,6 +190,15 @@ function ServiceCard({
               </div>
               {service.description && (
                 <p className="mt-1 text-xs text-muted-foreground line-clamp-1">{service.description}</p>
+              )}
+              {(service.pests_covered ?? []).length > 0 && (
+                <div className="mt-1.5 flex flex-wrap gap-1">
+                  {service.pests_covered!.map((pest, i) => (
+                    <span key={i} className="inline-flex rounded-full bg-green-100 px-2 py-0.5 text-[10px] font-medium text-green-800 dark:bg-green-900/30 dark:text-green-300">
+                      {pest}
+                    </span>
+                  ))}
+                </div>
               )}
             </div>
             <Button
@@ -259,6 +271,58 @@ function ServiceCard({
             </button>
           </div>
         </div>
+
+        {draft.service_category === "standard" && (
+          <div className="space-y-2">
+            <Label className="text-xs">Pests Covered</Label>
+            <p className="text-[11px] text-muted-foreground">What&apos;s included in this service? The AI will reference this when talking to customers.</p>
+            <div className="flex flex-wrap gap-1.5">
+              {(draft.pests_covered ?? []).map((pest, i) => (
+                <span key={i} className="inline-flex items-center gap-1 rounded-full bg-green-100 px-2.5 py-1 text-xs font-medium text-green-800 dark:bg-green-900/30 dark:text-green-300">
+                  {pest}
+                  <button
+                    type="button"
+                    className="rounded-full hover:bg-red-200 hover:text-red-700"
+                    onClick={() => updateField("pests_covered", (draft.pests_covered ?? []).filter((_, idx) => idx !== i))}
+                  >
+                    <X className="size-3" />
+                  </button>
+                </span>
+              ))}
+            </div>
+            <div className="flex gap-1.5">
+              <Input
+                placeholder="e.g. scorpions, rodents, ants..."
+                className="h-8 text-xs"
+                value={pestInput}
+                onChange={(e) => setPestInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && pestInput.trim()) {
+                    e.preventDefault();
+                    const items = pestInput.split(",").map((s) => s.trim()).filter(Boolean);
+                    updateField("pests_covered", [...(draft.pests_covered ?? []), ...items]);
+                    setPestInput("");
+                  }
+                }}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-8 text-xs shrink-0"
+                onClick={() => {
+                  if (pestInput.trim()) {
+                    const items = pestInput.split(",").map((s) => s.trim()).filter(Boolean);
+                    updateField("pests_covered", [...(draft.pests_covered ?? []), ...items]);
+                    setPestInput("");
+                  }
+                }}
+              >
+                Add
+              </Button>
+            </div>
+          </div>
+        )}
 
         <Separator />
 
@@ -563,6 +627,7 @@ export function ServicesForm({
         service_category: draft.service_category,
         price_modifier_json: draft.price_modifiers,
         chemicals_json: (draft.chemicals ?? []).filter((c) => c.name.trim()),
+        pests_covered: draft.pests_covered ?? [],
       };
 
       if (isNew) {

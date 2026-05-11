@@ -45,17 +45,17 @@ interface LineItem {
 }
 
 const STATE_TAX_RATES: Record<string, number> = {
-  AL: 0.04, AK: 0, AZ: 0.056, AR: 0.065, CA: 0.0725,
-  CO: 0.029, CT: 0.0635, DE: 0, FL: 0.06, GA: 0.04,
-  HI: 0.04, ID: 0.06, IL: 0.0625, IN: 0.07, IA: 0.06,
-  KS: 0.065, KY: 0.06, LA: 0.0445, ME: 0.055, MD: 0.06,
-  MA: 0.0625, MI: 0.06, MN: 0.06875, MS: 0.07, MO: 0.04225,
-  MT: 0, NE: 0.055, NV: 0.0685, NH: 0, NJ: 0.06625,
-  NM: 0.05125, NY: 0.04, NC: 0.0475, ND: 0.05, OH: 0.0575,
-  OK: 0.045, OR: 0, PA: 0.06, RI: 0.07, SC: 0.06,
-  SD: 0.042, TN: 0.07, TX: 0.0625, UT: 0.0485, VT: 0.06,
-  VA: 0.043, WA: 0.065, WV: 0.06, WI: 0.05, WY: 0.04,
-  DC: 0.06,
+  AL: 4, AK: 0, AZ: 5.6, AR: 6.5, CA: 7.25,
+  CO: 2.9, CT: 6.35, DE: 0, FL: 6, GA: 4,
+  HI: 4, ID: 6, IL: 6.25, IN: 7, IA: 6,
+  KS: 6.5, KY: 6, LA: 4.45, ME: 5.5, MD: 6,
+  MA: 6.25, MI: 6, MN: 6.875, MS: 7, MO: 4.225,
+  MT: 0, NE: 5.5, NV: 6.85, NH: 0, NJ: 6.625,
+  NM: 5.125, NY: 4, NC: 4.75, ND: 5, OH: 5.75,
+  OK: 4.5, OR: 0, PA: 6, RI: 7, SC: 6,
+  SD: 4.2, TN: 7, TX: 6.25, UT: 4.85, VT: 6,
+  VA: 4.3, WA: 6.5, WV: 6, WI: 5, WY: 4,
+  DC: 6,
 };
 
 const STATE_ABBRS = Object.keys(STATE_TAX_RATES);
@@ -114,6 +114,30 @@ function formatInterval(interval: string): string {
   return labels[interval] ?? interval;
 }
 
+function resolveInitialTaxRate(
+  customers: Customer[],
+  preselectedCustomerId: string | undefined,
+  defaultTaxRate: number,
+  companyState: string | null
+): { rate: number; source: string | null } {
+  if (preselectedCustomerId) {
+    const cust = customers.find((c) => c.id === preselectedCustomerId);
+    if (cust) {
+      const state = getCustomerState(cust);
+      if (state) {
+        const rate = getTaxRateForState(state);
+        if (rate > 0) return { rate, source: state };
+      }
+    }
+  }
+  if (defaultTaxRate > 0) return { rate: defaultTaxRate * 100, source: companyState };
+  if (companyState) {
+    const rate = getTaxRateForState(companyState);
+    if (rate > 0) return { rate, source: companyState };
+  }
+  return { rate: 0, source: null };
+}
+
 export function NewInvoiceForm({
   customers,
   services,
@@ -135,28 +159,11 @@ export function NewInvoiceForm({
     d.setDate(d.getDate() + 30);
     return d.toISOString().split("T")[0];
   });
-  const [taxRate, setTaxRate] = useState(() => {
-    if (preselectedCustomerId) {
-      const cust = customers.find((c) => c.id === preselectedCustomerId);
-      if (cust) {
-        const state = getCustomerState(cust);
-        if (state) {
-          const rate = getTaxRateForState(state);
-          if (rate > 0) return String(rate);
-        }
-      }
-    }
-    if (defaultTaxRate > 0) return String(defaultTaxRate);
-    const rate = getTaxRateForState(companyState);
-    return rate > 0 ? String(rate) : "0";
-  });
-  const [taxSource, setTaxSource] = useState<string | null>(() => {
-    if (preselectedCustomerId) {
-      const cust = customers.find((c) => c.id === preselectedCustomerId);
-      if (cust) return getCustomerState(cust);
-    }
-    return companyState;
-  });
+
+  const initial = resolveInitialTaxRate(customers, preselectedCustomerId, defaultTaxRate, companyState);
+  const [taxPercent, setTaxPercent] = useState(String(initial.rate));
+  const [taxSource, setTaxSource] = useState<string | null>(initial.source);
+
   const [notes, setNotes] = useState("");
   const [lineItems, setLineItems] = useState<LineItem[]>(() => {
     if (preselectedCustomerId) {
@@ -183,8 +190,7 @@ export function NewInvoiceForm({
 
       const state = getCustomerState(cust);
       if (state) {
-        const rate = getTaxRateForState(state);
-        setTaxRate(String(rate));
+        setTaxPercent(String(getTaxRateForState(state)));
         setTaxSource(state);
       }
 
@@ -231,7 +237,8 @@ export function NewInvoiceForm({
   }
 
   const subtotal = lineItems.reduce((s, li) => s + li.quantity * li.unit_price, 0);
-  const taxDecimal = parseFloat(taxRate) || 0;
+  const taxPct = parseFloat(taxPercent) || 0;
+  const taxDecimal = taxPct / 100;
   const tax = subtotal * taxDecimal;
   const total = subtotal + tax;
 
@@ -353,33 +360,6 @@ export function NewInvoiceForm({
                 )}
               </div>
             )}
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <Label>
-                  Tax Rate
-                  {taxDecimal > 0 && (
-                    <span className="ml-1 font-normal text-muted-foreground">
-                      ({(taxDecimal * 100).toFixed(2)}%)
-                    </span>
-                  )}
-                </Label>
-                <Input
-                  type="number"
-                  step="0.0001"
-                  min="0"
-                  max="1"
-                  value={taxRate}
-                  onChange={(e) => setTaxRate(e.target.value)}
-                  placeholder="0.08375"
-                />
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {taxSource
-                    ? `${getStateName(taxSource)} state rate (${(getTaxRateForState(taxSource) * 100).toFixed(2)}%)`
-                    : "Select a customer to auto-fill based on service state"}
-                </p>
-              </div>
-            </div>
           </CardContent>
         </Card>
 
@@ -460,20 +440,33 @@ export function NewInvoiceForm({
             ))}
 
             {/* Totals */}
-            <div className="ml-auto w-64 space-y-1 border-t pt-3">
+            <div className="ml-auto w-72 space-y-1.5 border-t pt-3">
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">Subtotal</span>
                 <span>${subtotal.toFixed(2)}</span>
               </div>
-              {tax > 0 && (
-                <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">
-                    Tax ({(taxDecimal * 100).toFixed(2)}%)
-                  </span>
-                  <span>${tax.toFixed(2)}</span>
+              <div className="flex items-center justify-between gap-2 text-sm">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-muted-foreground">Tax</span>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    max="100"
+                    value={taxPercent}
+                    onChange={(e) => setTaxPercent(e.target.value)}
+                    className="h-6 w-16 px-1.5 text-xs text-center"
+                  />
+                  <span className="text-muted-foreground">%</span>
                 </div>
+                <span>${tax.toFixed(2)}</span>
+              </div>
+              {taxSource && (
+                <p className="text-[10px] text-muted-foreground">
+                  {getStateName(taxSource)} state rate
+                </p>
               )}
-              <div className="flex justify-between border-t pt-1 font-semibold">
+              <div className="flex justify-between border-t pt-1.5 font-semibold">
                 <span>Total</span>
                 <span>${total.toFixed(2)}</span>
               </div>

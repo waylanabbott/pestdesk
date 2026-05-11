@@ -29,6 +29,7 @@ interface VoiceAgentConfigProps {
   companyName: string;
   initialPhone: string;
   initialTwilioNumber: string;
+  isAdmin?: boolean;
 }
 
 export function VoiceAgentConfig({
@@ -36,6 +37,7 @@ export function VoiceAgentConfig({
   companyName,
   initialPhone,
   initialTwilioNumber,
+  isAdmin,
 }: VoiceAgentConfigProps) {
   const router = useRouter();
   const [businessPhone, setBusinessPhone] = useState(initialPhone);
@@ -396,8 +398,8 @@ export function VoiceAgentConfig({
         </CardContent>
       </Card>
 
-      {/* Embed on Website */}
-      {isConnected && (
+      {/* Embed on Website — admin only */}
+      {isConnected && isAdmin && (
         <Card>
           <CardHeader>
             <CardTitle>Display on Your Website</CardTitle>

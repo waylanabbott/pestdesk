@@ -2,7 +2,7 @@ import { VoiceAgentConfig } from "./voice-agent-config";
 import { getCompanyForDashboard } from "@/lib/admin";
 
 export default async function VoiceAgentPage() {
-  const { company } = await getCompanyForDashboard();
+  const { company, admin } = await getCompanyForDashboard();
 
   return (
     <div className="space-y-6">
@@ -18,6 +18,7 @@ export default async function VoiceAgentPage() {
         companyName={company.name}
         initialPhone={company.phone ?? ""}
         initialTwilioNumber={company.twilio_phone_number ?? ""}
+        isAdmin={admin}
       />
     </div>
   );

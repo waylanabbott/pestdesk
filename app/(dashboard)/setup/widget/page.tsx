@@ -4,7 +4,7 @@ import { SetupBackButton, SetupBottomNav } from "@/components/setup/SetupNav";
 import { getCompanyForDashboard } from "@/lib/admin";
 
 export default async function SetupWidgetPage() {
-  const { company } = await getCompanyForDashboard();
+  const { company, admin } = await getCompanyForDashboard();
   const editing = !!company.onboarding_complete;
 
   return (
@@ -18,15 +18,21 @@ export default async function SetupWidgetPage() {
             {editing ? "Widget Code" : "Get Your Widget Code"}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Paste this snippet into your website just before the closing{" "}
-            <code className="rounded bg-muted px-1 py-0.5 text-xs">
-              &lt;/body&gt;
-            </code>{" "}
-            tag. The AI chat widget will appear in the bottom-right corner.
+            {admin
+              ? <>Paste this snippet into the client&apos;s website just before the closing{" "}
+                  <code className="rounded bg-muted px-1 py-0.5 text-xs">&lt;/body&gt;</code>{" "}
+                  tag. The AI chat widget will appear in the bottom-right corner.</>
+              : "Your PestDesk team will install the chat widget on your website for you. No action needed here."}
           </p>
         </div>
 
-        <WidgetCodeBlock companyId={company.id} />
+        {admin ? (
+          <WidgetCodeBlock companyId={company.id} />
+        ) : (
+          <div className="rounded-lg border border-green-200 bg-green-50 p-4 text-sm text-green-800 dark:border-green-900 dark:bg-green-950/30 dark:text-green-200">
+            Your chat widget will be set up by the PestDesk team. You&apos;ll be notified once it&apos;s live on your site.
+          </div>
+        )}
 
         <SetupBottomNav
           editing={editing}

@@ -20,7 +20,7 @@ export async function POST(request: NextRequest) {
   const supabase = createServiceClient();
   const { data: company } = await supabase
     .from("companies")
-    .select("id, name")
+    .select("id, name, phone")
     .eq("twilio_phone_number", to)
     .single();
 
@@ -53,7 +53,8 @@ export async function POST(request: NextRequest) {
     streamUrl,
     company.id,
     dtmfActionUrl,
-    callerPhone
+    callerPhone,
+    company.phone
   );
 
   return new NextResponse(twiml, {

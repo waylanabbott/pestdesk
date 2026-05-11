@@ -26,18 +26,22 @@ export function generateInboundTwiml(
   streamUrl: string,
   companyId: string,
   dtmfActionUrl: string,
-  callerPhone?: string | null
+  callerPhone?: string | null,
+  companyPhone?: string | null
 ): string {
   const callerParam = callerPhone
     ? `\n      <Parameter name="caller_phone" value="${escapeXml(callerPhone)}" />`
     : "";
+  const fallback = companyPhone
+    ? `\n  <Say voice="Polly.Joanna">Please hold while I connect you with a team member.</Say>\n  <Dial>${escapeXml(companyPhone)}</Dial>\n  <Say voice="Polly.Joanna">We were unable to connect your call. Please try again later. Goodbye.</Say>`
+    : `\n  <Say voice="Polly.Joanna">We're sorry, we seem to be having trouble. Please call back shortly. Goodbye.</Say>`;
   return `<?xml version="1.0" encoding="UTF-8"?>
 <Response>
   <Connect>
     <Stream url="${escapeXml(streamUrl)}">
       <Parameter name="company_id" value="${escapeXml(companyId)}" />${callerParam}
     </Stream>
-  </Connect>
+  </Connect>${fallback}
 </Response>`;
 }
 

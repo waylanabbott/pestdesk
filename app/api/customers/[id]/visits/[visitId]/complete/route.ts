@@ -2,13 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { chargeCustomer, isConnectConfigured } from "@/lib/stripe-connect";
 import { sendReminderSms } from "@/lib/twilio";
-
-const INTERVAL_DAYS: Record<string, number> = {
-  monthly: 30,
-  quarterly: 90,
-  semi_annual: 180,
-  annual: 365,
-};
+import { calculateNextServiceDate, formatDateStr } from "@/lib/scheduling";
 
 export async function PATCH(
   request: Request,
@@ -95,10 +89,8 @@ export async function PATCH(
           }
         }
 
-        const days = INTERVAL_DAYS[plan.interval] ?? 30;
-        const nextDate = new Date(visit.scheduled_date);
-        nextDate.setDate(nextDate.getDate() + days);
-        const nextDateStr = nextDate.toISOString().split("T")[0];
+        const nextDate = calculateNextServiceDate(plan, visit.scheduled_date);
+        const nextDateStr = formatDateStr(nextDate);
 
         await supabase
           .from("service_plans")
@@ -114,8 +106,9 @@ export async function PATCH(
           customer_id: customerId,
           service_plan_id: plan.id,
           service_id: visit.service_id,
-          assigned_tech: visit.assigned_tech,
+          assigned_tech: plan.preferred_tech ?? visit.assigned_tech,
           scheduled_date: nextDateStr,
+          scheduled_time_slot: plan.preferred_time_slot ?? visit.scheduled_time_slot,
           amount_charged: plan.price,
         });
       }

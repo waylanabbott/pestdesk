@@ -1,8 +1,66 @@
 import { getCompanyForDashboard } from "@/lib/admin";
 import { ScheduleClient } from "@/components/schedule/schedule-client";
+import { calculateNextServiceDate, formatDateStr } from "@/lib/scheduling";
+
+async function autoGenerateVisits(
+  supabase: Awaited<ReturnType<typeof getCompanyForDashboard>>["supabase"],
+  companyId: string
+) {
+  const cutoff = new Date();
+  cutoff.setDate(cutoff.getDate() + 56);
+  const cutoffStr = formatDateStr(cutoff);
+  const todayStr = formatDateStr(new Date());
+
+  const { data: plans } = await supabase
+    .from("service_plans")
+    .select("*")
+    .eq("company_id", companyId)
+    .eq("status", "active");
+
+  if (!plans || plans.length === 0) return;
+
+  const { data: existing } = await supabase
+    .from("service_visits")
+    .select("service_plan_id, scheduled_date")
+    .eq("company_id", companyId)
+    .in("status", ["scheduled", "en_route", "in_progress"])
+    .gte("scheduled_date", todayStr);
+
+  const existingSet = new Set(
+    (existing ?? []).map((v) => `${v.service_plan_id}__${v.scheduled_date}`)
+  );
+
+  for (const plan of plans) {
+    if (!plan.next_service_date) continue;
+    let nextDate = new Date(plan.next_service_date + "T12:00:00");
+    let iterations = 0;
+
+    while (formatDateStr(nextDate) <= cutoffStr && iterations < 20) {
+      const dateStr = formatDateStr(nextDate);
+      const key = `${plan.id}__${dateStr}`;
+      if (dateStr >= todayStr && !existingSet.has(key)) {
+        await supabase.from("service_visits").insert({
+          company_id: companyId,
+          customer_id: plan.customer_id,
+          service_plan_id: plan.id,
+          service_id: plan.service_id,
+          assigned_tech: plan.preferred_tech ?? null,
+          scheduled_date: dateStr,
+          scheduled_time_slot: plan.preferred_time_slot ?? null,
+          amount_charged: plan.price,
+        });
+        existingSet.add(key);
+      }
+      nextDate = calculateNextServiceDate(plan, nextDate);
+      iterations++;
+    }
+  }
+}
 
 export default async function SchedulePage() {
   const { supabase, company } = await getCompanyForDashboard();
+
+  await autoGenerateVisits(supabase, company.id);
 
   const today = new Date();
   const startOfWeek = new Date(today);

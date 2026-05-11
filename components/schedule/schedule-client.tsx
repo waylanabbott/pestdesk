@@ -726,19 +726,26 @@ export function ScheduleClient({
 
                           {/* Tech + Status row */}
                           <div className="mt-2 flex items-center justify-between gap-1">
-                            {v.assigned_tech ? (
-                              <span className="flex items-center gap-1 truncate text-[10px] text-muted-foreground">
-                                <User className="h-2.5 w-2.5 flex-shrink-0" />
-                                {v.assigned_tech}
-                              </span>
-                            ) : (
-                              <span />
-                            )}
-                            <Badge
-                              className={`h-5 shrink-0 px-1.5 text-[10px] font-medium leading-none ${status.className}`}
-                            >
-                              {status.text}
-                            </Badge>
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              {v.assigned_tech && (
+                                <span className="flex items-center gap-1 truncate text-[10px] text-muted-foreground">
+                                  <User className="h-2.5 w-2.5 flex-shrink-0" />
+                                  {v.assigned_tech}
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-1">
+                              {(v as Visit & { service_plan_id?: string }).service_plan_id && (
+                                <Badge className="h-5 shrink-0 px-1.5 text-[10px] font-medium leading-none bg-purple-100 text-purple-700 hover:bg-purple-100">
+                                  Recurring
+                                </Badge>
+                              )}
+                              <Badge
+                                className={`h-5 shrink-0 px-1.5 text-[10px] font-medium leading-none ${status.className}`}
+                              >
+                                {status.text}
+                              </Badge>
+                            </div>
                           </div>
 
                           {/* Complete button */}

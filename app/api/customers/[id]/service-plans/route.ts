@@ -69,6 +69,11 @@ export async function POST(
         price: body.price,
         next_service_date: body.next_service_date,
         auto_charge: body.auto_charge ?? false,
+        recurrence_type: body.recurrence_type ?? "day_of_month",
+        recurrence_day: body.recurrence_day ?? null,
+        recurrence_week: body.recurrence_week ?? null,
+        preferred_time_slot: body.preferred_time_slot ?? null,
+        preferred_tech: body.preferred_tech ?? null,
       })
       .select("*, service:services(name)")
       .single();

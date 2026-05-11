@@ -34,6 +34,8 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { cn } from "@/lib/utils";
+import { describeRecurrence } from "@/lib/scheduling";
 
 interface Service {
   id: string;
@@ -56,6 +58,11 @@ interface ServicePlan {
   last_service_date: string | null;
   status: string;
   auto_charge: boolean;
+  recurrence_type: string | null;
+  recurrence_day: number | null;
+  recurrence_week: number | null;
+  preferred_time_slot: string | null;
+  preferred_tech: string | null;
   service: ServiceRef | ServiceRef[] | null;
 }
 
@@ -156,6 +163,11 @@ export function CustomerDetail({
     price: "",
     next_service_date: "",
     auto_charge: false,
+    recurrence_type: "day_of_month" as "day_of_month" | "day_of_week",
+    recurrence_day: "",
+    recurrence_week: "",
+    preferred_time_slot: "",
+    preferred_tech: "",
   });
 
   async function saveCustomer() {
@@ -189,8 +201,18 @@ export function CustomerDetail({
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        ...newPlan,
+        service_id: newPlan.service_id,
+        interval: newPlan.interval,
         price: parseFloat(newPlan.price) || 0,
+        next_service_date: newPlan.next_service_date,
+        auto_charge: newPlan.auto_charge,
+        recurrence_type: newPlan.recurrence_type,
+        recurrence_day: newPlan.recurrence_day ? parseInt(newPlan.recurrence_day) : null,
+        recurrence_week: newPlan.recurrence_type === "day_of_week" && newPlan.recurrence_week
+          ? parseInt(newPlan.recurrence_week)
+          : null,
+        preferred_time_slot: newPlan.preferred_time_slot || null,
+        preferred_tech: newPlan.preferred_tech || null,
       }),
     });
     if (res.ok) {
@@ -203,6 +225,11 @@ export function CustomerDetail({
         price: "",
         next_service_date: "",
         auto_charge: false,
+        recurrence_type: "day_of_month",
+        recurrence_day: "",
+        recurrence_week: "",
+        preferred_time_slot: "",
+        preferred_tech: "",
       });
     }
   }
@@ -272,6 +299,60 @@ export function CustomerDetail({
 
         {/* Overview Tab */}
         <TabsContent value="overview">
+          {/* Service History Summary */}
+          <Card className="mb-4">
+            <CardContent className="pt-6">
+              <div className="grid gap-4 sm:grid-cols-4">
+                <div>
+                  <p className="text-xs font-medium text-muted-foreground">Total Visits</p>
+                  <p className="text-lg font-semibold">{visits.length}</p>
+                </div>
+                <div>
+                  <p className="text-xs font-medium text-muted-foreground">Last Serviced</p>
+                  <p className="text-lg font-semibold">
+                    {visits.find((v) => v.status === "completed")?.scheduled_date ?? "Never"}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs font-medium text-muted-foreground">Next Visit</p>
+                  <p className="text-lg font-semibold">
+                    {visits.find((v) => v.status === "scheduled")?.scheduled_date ?? "None"}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs font-medium text-muted-foreground">Service Type</p>
+                  <p className="text-lg font-semibold">
+                    {plans.some((p) => p.status === "active") ? (
+                      <span className="flex items-center gap-1.5">
+                        <span className="size-2 rounded-full bg-green-500" />
+                        Recurring
+                      </span>
+                    ) : visits.length > 0 ? (
+                      "One-time"
+                    ) : (
+                      "No service"
+                    )}
+                  </p>
+                </div>
+              </div>
+              {plans.filter((p) => p.status === "active").map((p) => (
+                <div key={p.id} className="mt-3 flex items-center gap-2 rounded-lg bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
+                  <span className="font-medium text-foreground">{svcName(p.service)}</span>
+                  <span>·</span>
+                  <span className="capitalize">{describeRecurrence(p)}</span>
+                  <span>·</span>
+                  <span>${p.price}/visit</span>
+                  {p.preferred_tech && (
+                    <>
+                      <span>·</span>
+                      <span>Tech: {p.preferred_tech}</span>
+                    </>
+                  )}
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle className="text-sm">Customer Info</CardTitle>
@@ -452,24 +533,27 @@ export function CustomerDetail({
                     <DialogTitle>Add Service Plan</DialogTitle>
                   </DialogHeader>
                   <div className="space-y-4 pt-2">
+                    {/* Service */}
                     <div>
                       <Label>Service</Label>
                       <Select
-                        value={newPlan.service_id}
+                        value={newPlan.service_id || undefined}
                         onValueChange={(v) => {
                           if (!v) return;
                           const svc = services.find((s) => s.id === v);
-                          setNewPlan({
-                            ...newPlan,
+                          setNewPlan((prev) => ({
+                            ...prev,
                             service_id: v,
-                            price: String(
-                              svc?.recurring_price ?? svc?.base_price ?? ""
-                            ),
-                          });
+                            price: String(svc?.recurring_price ?? svc?.base_price ?? ""),
+                          }));
                         }}
                       >
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select service..." />
+                        <SelectTrigger className="w-full">
+                          <span className={cn("flex flex-1 truncate text-left", !newPlan.service_id && "text-muted-foreground")}>
+                            {newPlan.service_id
+                              ? (services.find((s) => s.id === newPlan.service_id)?.name ?? "Service")
+                              : "Select service..."}
+                          </span>
                         </SelectTrigger>
                         <SelectContent>
                           {services.map((s) => (
@@ -480,24 +564,25 @@ export function CustomerDetail({
                         </SelectContent>
                       </Select>
                     </div>
+
+                    {/* Interval + Price */}
                     <div className="grid gap-4 sm:grid-cols-2">
                       <div>
                         <Label>Interval</Label>
                         <Select
                           value={newPlan.interval}
-                          onValueChange={(v) =>
-                            v && setNewPlan({ ...newPlan, interval: v })
-                          }
+                          onValueChange={(v) => v && setNewPlan((prev) => ({ ...prev, interval: v }))}
                         >
-                          <SelectTrigger>
-                            <SelectValue />
+                          <SelectTrigger className="w-full">
+                            <span className="flex flex-1 truncate text-left capitalize">
+                              {newPlan.interval.replace("_", "-")}
+                            </span>
                           </SelectTrigger>
                           <SelectContent>
                             <SelectItem value="monthly">Monthly</SelectItem>
+                            <SelectItem value="bi_monthly">Every Other Month</SelectItem>
                             <SelectItem value="quarterly">Quarterly</SelectItem>
-                            <SelectItem value="semi_annual">
-                              Semi-Annual
-                            </SelectItem>
+                            <SelectItem value="semi_annual">Semi-Annual</SelectItem>
                             <SelectItem value="annual">Annual</SelectItem>
                           </SelectContent>
                         </Select>
@@ -508,38 +593,158 @@ export function CustomerDetail({
                           type="number"
                           step="0.01"
                           value={newPlan.price}
-                          onChange={(e) =>
-                            setNewPlan({ ...newPlan, price: e.target.value })
-                          }
+                          onChange={(e) => setNewPlan((prev) => ({ ...prev, price: e.target.value }))}
                         />
                       </div>
                     </div>
+
+                    {/* Recurrence Pattern */}
+                    <div className="rounded-lg border p-3 space-y-3">
+                      <p className="text-sm font-medium">Schedule Pattern</p>
+                      <div className="flex gap-3">
+                        <label className="flex items-center gap-1.5 text-sm">
+                          <input
+                            type="radio"
+                            name="recurrence_type"
+                            checked={newPlan.recurrence_type === "day_of_month"}
+                            onChange={() => setNewPlan((prev) => ({ ...prev, recurrence_type: "day_of_month", recurrence_week: "" }))}
+                          />
+                          Day of month
+                        </label>
+                        <label className="flex items-center gap-1.5 text-sm">
+                          <input
+                            type="radio"
+                            name="recurrence_type"
+                            checked={newPlan.recurrence_type === "day_of_week"}
+                            onChange={() => setNewPlan((prev) => ({ ...prev, recurrence_type: "day_of_week" }))}
+                          />
+                          Day of week
+                        </label>
+                      </div>
+
+                      {newPlan.recurrence_type === "day_of_month" ? (
+                        <div>
+                          <Label className="text-xs">Day of the month (1–31)</Label>
+                          <Input
+                            type="number"
+                            min="1"
+                            max="31"
+                            placeholder="e.g. 5 for the 5th"
+                            value={newPlan.recurrence_day}
+                            onChange={(e) => setNewPlan((prev) => ({ ...prev, recurrence_day: e.target.value }))}
+                          />
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            {newPlan.recurrence_day
+                              ? describeRecurrence({
+                                  interval: newPlan.interval,
+                                  recurrence_type: "day_of_month",
+                                  recurrence_day: parseInt(newPlan.recurrence_day),
+                                  recurrence_week: null,
+                                })
+                              : "e.g. \"the 5th, every month\""}
+                          </p>
+                        </div>
+                      ) : (
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <div>
+                            <Label className="text-xs">Which week</Label>
+                            <Select
+                              value={newPlan.recurrence_week || undefined}
+                              onValueChange={(v) => v && setNewPlan((prev) => ({ ...prev, recurrence_week: v }))}
+                            >
+                              <SelectTrigger className="w-full">
+                                <span className={cn("flex flex-1 truncate text-left", !newPlan.recurrence_week && "text-muted-foreground")}>
+                                  {newPlan.recurrence_week
+                                    ? ["", "First", "Second", "Third", "Fourth", "Last"][parseInt(newPlan.recurrence_week)] ?? "Select..."
+                                    : "Select week..."}
+                                </span>
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="1">First</SelectItem>
+                                <SelectItem value="2">Second</SelectItem>
+                                <SelectItem value="3">Third</SelectItem>
+                                <SelectItem value="4">Fourth</SelectItem>
+                                <SelectItem value="5">Last</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div>
+                            <Label className="text-xs">Which day</Label>
+                            <Select
+                              value={newPlan.recurrence_day || undefined}
+                              onValueChange={(v) => v && setNewPlan((prev) => ({ ...prev, recurrence_day: v }))}
+                            >
+                              <SelectTrigger className="w-full">
+                                <span className={cn("flex flex-1 truncate text-left", !newPlan.recurrence_day && "text-muted-foreground")}>
+                                  {newPlan.recurrence_day
+                                    ? ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][parseInt(newPlan.recurrence_day)] ?? "Select..."
+                                    : "Select day..."}
+                                </span>
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="1">Monday</SelectItem>
+                                <SelectItem value="2">Tuesday</SelectItem>
+                                <SelectItem value="3">Wednesday</SelectItem>
+                                <SelectItem value="4">Thursday</SelectItem>
+                                <SelectItem value="5">Friday</SelectItem>
+                                <SelectItem value="6">Saturday</SelectItem>
+                                <SelectItem value="0">Sunday</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <p className="sm:col-span-2 text-xs text-muted-foreground">
+                            {newPlan.recurrence_day && newPlan.recurrence_week
+                              ? describeRecurrence({
+                                  interval: newPlan.interval,
+                                  recurrence_type: "day_of_week",
+                                  recurrence_day: parseInt(newPlan.recurrence_day),
+                                  recurrence_week: parseInt(newPlan.recurrence_week),
+                                })
+                              : "e.g. \"first Thursday, every other month\""}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* First Service Date */}
                     <div>
-                      <Label>Next Service Date</Label>
+                      <Label>First Service Date</Label>
                       <Input
                         type="date"
                         value={newPlan.next_service_date}
-                        onChange={(e) =>
-                          setNewPlan({
-                            ...newPlan,
-                            next_service_date: e.target.value,
-                          })
-                        }
+                        onChange={(e) => setNewPlan((prev) => ({ ...prev, next_service_date: e.target.value }))}
                       />
                     </div>
+
+                    {/* Preferred Time + Tech */}
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <div>
+                        <Label>Preferred Time</Label>
+                        <Input
+                          placeholder="e.g. 8:00 AM - 10:00 AM"
+                          value={newPlan.preferred_time_slot}
+                          onChange={(e) => setNewPlan((prev) => ({ ...prev, preferred_time_slot: e.target.value }))}
+                        />
+                      </div>
+                      <div>
+                        <Label>Preferred Tech</Label>
+                        <Input
+                          placeholder="Technician name"
+                          value={newPlan.preferred_tech}
+                          onChange={(e) => setNewPlan((prev) => ({ ...prev, preferred_tech: e.target.value }))}
+                        />
+                      </div>
+                    </div>
+
                     <label className="flex items-center gap-2 text-sm">
                       <input
                         type="checkbox"
                         checked={newPlan.auto_charge}
-                        onChange={(e) =>
-                          setNewPlan({
-                            ...newPlan,
-                            auto_charge: e.target.checked,
-                          })
-                        }
+                        onChange={(e) => setNewPlan((prev) => ({ ...prev, auto_charge: e.target.checked }))}
                       />
                       Auto-charge on completion
                     </label>
+
                     <Button
                       className="w-full"
                       onClick={addPlan}
@@ -576,13 +781,15 @@ export function CustomerDetail({
                           </Badge>
                         )}
                       </div>
-                      <div className="flex gap-3 text-xs text-muted-foreground">
-                        <span className="capitalize">{plan.interval.replace("_", "-")}</span>
-                        <span>${plan.price}</span>
+                      <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                        <span className="capitalize">{describeRecurrence(plan)}</span>
+                        <span>${plan.price}/visit</span>
                         <span>Next: {plan.next_service_date}</span>
                         {plan.last_service_date && (
                           <span>Last: {plan.last_service_date}</span>
                         )}
+                        {plan.preferred_tech && <span>Tech: {plan.preferred_tech}</span>}
+                        {plan.preferred_time_slot && <span>{plan.preferred_time_slot}</span>}
                       </div>
                     </div>
                     <div className="flex gap-1">

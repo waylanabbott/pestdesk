@@ -23,6 +23,12 @@ import {
   CheckCircle2,
   DollarSign,
   Banknote,
+  Mail,
+  ShieldAlert,
+  MapPin,
+  Bug,
+  FlaskConical,
+  User,
 } from "lucide-react";
 
 interface CustomerRef {
@@ -46,6 +52,19 @@ interface LineItem {
   total: number;
 }
 
+interface Chemical {
+  name: string;
+  active_ingredient: string;
+  epa_number: string;
+}
+
+interface AdditionalInfo {
+  technician?: string;
+  chemicals?: Chemical[];
+  issues_targeted?: string;
+  locations_treated?: string;
+}
+
 interface Invoice {
   id: string;
   invoice_number: string;
@@ -61,6 +80,7 @@ interface Invoice {
   sent_at: string | null;
   paid_at: string | null;
   notes: string | null;
+  additional_info: AdditionalInfo | null;
   created_at: string;
   customer: CustomerRef | CustomerRef[];
 }
@@ -82,14 +102,26 @@ const paymentMethods = [
   { value: "other", label: "Other" },
 ];
 
+function SectionHeader({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="rounded-t-lg bg-foreground px-4 py-2.5">
+      <h3 className="text-sm font-semibold text-background">{children}</h3>
+    </div>
+  );
+}
+
 export function InvoiceDetailClient({
   invoice,
   lineItems,
   stripeEnabled,
+  companyName,
+  companyPhone,
 }: {
   invoice: Invoice;
   lineItems: LineItem[];
   stripeEnabled: boolean;
+  companyName: string;
+  companyPhone: string | null;
 }) {
   const router = useRouter();
   const [acting, setActing] = useState<string | null>(null);
@@ -101,6 +133,8 @@ export function InvoiceDetailClient({
   const cust = Array.isArray(invoice.customer) ? invoice.customer[0] : invoice.customer;
   const cfg = statusConfig[invoice.status] ?? statusConfig.draft;
   const isUnpaid = invoice.status !== "paid" && invoice.status !== "void";
+  const info = invoice.additional_info;
+  const hasInfo = info && (info.technician || info.chemicals?.length || info.issues_targeted || info.locations_treated);
 
   async function doAction(action: string, body?: Record<string, unknown>) {
     setActing(action);
@@ -137,6 +171,12 @@ export function InvoiceDetailClient({
     }
   }
 
+  const serviceDate = new Date(invoice.created_at).toLocaleDateString("en-US", {
+    weekday: "long",
+    month: "numeric",
+    day: "numeric",
+  });
+
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       {/* Header */}
@@ -161,7 +201,6 @@ export function InvoiceDetailClient({
         </div>
 
         <div className="flex items-center gap-2">
-          {/* Primary action: Mark as Paid */}
           {isUnpaid && (
             <Button
               size="sm"
@@ -172,35 +211,6 @@ export function InvoiceDetailClient({
               Mark Paid
             </Button>
           )}
-
-          {/* Email invoice to customer */}
-          {cust?.email && isUnpaid && (
-            <Button
-              variant="outline"
-              size="sm"
-              className="gap-1.5"
-              onClick={() => doAction("send")}
-              disabled={acting !== null}
-            >
-              <Send className="size-3.5" />
-              {acting === "send" ? "Sending..." : invoice.status === "sent" || invoice.status === "overdue" ? "Resend Email" : "Email Invoice"}
-            </Button>
-          )}
-
-          {/* Stripe: Charge card on file (optional) */}
-          {stripeEnabled && cust?.card_on_file && isUnpaid && (
-            <Button
-              variant="outline"
-              size="sm"
-              className="gap-1.5"
-              onClick={() => doAction("charge")}
-              disabled={acting !== null}
-            >
-              <CreditCard className="size-3.5" />
-              {acting === "charge" ? "Charging..." : "Charge Card"}
-            </Button>
-          )}
-
           {isUnpaid && (
             <Button
               variant="ghost"
@@ -281,78 +291,160 @@ export function InvoiceDetailClient({
       )}
 
       <div className="grid gap-6 lg:grid-cols-3">
-        {/* Main invoice */}
-        <div className="space-y-6 lg:col-span-2">
-          <Card>
-            <CardContent className="p-6">
+        {/* Main invoice content */}
+        <div className="space-y-4 lg:col-span-2">
+
+          {/* Completed Service section */}
+          {info?.technician && (
+            <Card className="overflow-hidden">
+              <SectionHeader>Completed Service</SectionHeader>
+              <CardContent className="p-5">
+                <div className="flex items-start gap-3">
+                  <div className="flex size-10 items-center justify-center rounded-full bg-muted">
+                    <User className="size-5 text-muted-foreground" />
+                  </div>
+                  <div>
+                    <p className="text-sm">
+                      My name is <strong>{info.technician}</strong>, I recently performed a pest control treatment on your home on <strong>{serviceDate}</strong>.
+                    </p>
+                    <p className="mt-2 text-sm text-muted-foreground">
+                      We strive to provide our customers the best possible service. Thank you for choosing us to be your pest professionals!
+                    </p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Products Used */}
+          {info?.chemicals && info.chemicals.length > 0 && (
+            <Card className="overflow-hidden">
+              <SectionHeader>Products Used</SectionHeader>
+              <CardContent className="divide-y p-0">
+                {info.chemicals.map((chem, i) => (
+                  <div key={i} className="px-5 py-3">
+                    <div className="flex items-center gap-2">
+                      <FlaskConical className="size-3.5 text-muted-foreground" />
+                      <span className="text-sm font-semibold">{chem.name}</span>
+                      {chem.active_ingredient && (
+                        <span className="text-sm text-blue-600">({chem.active_ingredient})</span>
+                      )}
+                    </div>
+                    {chem.epa_number && (
+                      <p className="mt-0.5 pl-5.5 text-xs text-muted-foreground">EPA # {chem.epa_number}</p>
+                    )}
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Issues Targeted */}
+          {info?.issues_targeted && (
+            <Card className="overflow-hidden">
+              <SectionHeader>Issues Targeted</SectionHeader>
+              <CardContent className="p-5">
+                <div className="flex items-center gap-2">
+                  <Bug className="size-3.5 text-muted-foreground" />
+                  <p className="text-sm">{info.issues_targeted}</p>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Locations Treated */}
+          {info?.locations_treated && (
+            <Card className="overflow-hidden">
+              <SectionHeader>Locations Treated</SectionHeader>
+              <CardContent className="p-5">
+                <div className="flex items-center gap-2">
+                  <MapPin className="size-3.5 text-muted-foreground" />
+                  <p className="text-sm">{info.locations_treated}</p>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Caution notice — show when chemicals are present */}
+          {info?.chemicals && info.chemicals.length > 0 && (
+            <Card className="overflow-hidden">
+              <SectionHeader>Caution</SectionHeader>
+              <CardContent className="p-5">
+                <div className="flex items-start gap-2">
+                  <ShieldAlert className="mt-0.5 size-4 shrink-0 text-amber-500" />
+                  <p className="text-xs text-muted-foreground">
+                    {companyName} is committed to the safety of our customers and our environment. All materials used by {companyName} have been registered by the Environmental Protection Agency. Please avoid unnecessary contact with materials and comply with all instructions and recommendations from our technicians. Thanks for your patronage! National Emergency Poison Control: (800) 222-1222
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Invoice Items */}
+          <Card className="overflow-hidden">
+            <div className="flex items-center justify-between rounded-t-lg bg-foreground px-4 py-2.5">
+              <h3 className="text-sm font-semibold text-background">Invoice Items</h3>
+              <div className="text-right">
+                <p className="text-lg font-bold text-background">${(invoice.total - invoice.amount_paid).toFixed(2)}</p>
+                <p className="text-[10px] text-background/70">Amount Due</p>
+              </div>
+            </div>
+            <CardContent className="p-5">
               {/* Bill to */}
-              <div className="mb-6">
-                <p className="mb-1 text-xs font-medium uppercase text-muted-foreground">Bill To</p>
+              <div className="mb-4 text-sm">
                 <p className="font-medium">
                   {cust ? `${cust.first_name} ${cust.last_name}` : "—"}
                 </p>
                 {cust?.address_line1 && (
-                  <p className="text-sm text-muted-foreground">
+                  <p className="text-muted-foreground">
                     {cust.address_line1}
                     {cust.address_city && `, ${cust.address_city}`}
                     {cust.address_state && ` ${cust.address_state}`}
                     {cust.address_zip && ` ${cust.address_zip}`}
                   </p>
                 )}
-                {cust?.email && (
-                  <p className="text-sm text-muted-foreground">{cust.email}</p>
-                )}
                 {cust?.phone && (
-                  <p className="text-sm text-muted-foreground">{cust.phone}</p>
+                  <p className="text-muted-foreground">{cust.phone}</p>
+                )}
+                {cust?.email && (
+                  <p className="text-muted-foreground">{cust.email}</p>
                 )}
               </div>
 
-              {/* Line items table */}
-              <table className="w-full">
-                <thead>
-                  <tr className="border-b text-left text-xs font-medium text-muted-foreground">
-                    <th className="pb-2">Description</th>
-                    <th className="pb-2 text-center">Qty</th>
-                    <th className="pb-2 text-right">Price</th>
-                    <th className="pb-2 text-right">Total</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
-                  {lineItems.map((li) => (
-                    <tr key={li.id}>
-                      <td className="py-3 text-sm">{li.description}</td>
-                      <td className="py-3 text-center text-sm">{li.quantity}</td>
-                      <td className="py-3 text-right text-sm">${li.unit_price.toFixed(2)}</td>
-                      <td className="py-3 text-right text-sm font-medium">${li.total.toFixed(2)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              {/* Line items */}
+              <div className="divide-y">
+                {lineItems.map((li) => (
+                  <div key={li.id} className="flex items-center justify-between py-3">
+                    <span className="text-sm">{li.description}</span>
+                    <span className="text-sm font-medium">${li.total.toFixed(2)}</span>
+                  </div>
+                ))}
+              </div>
 
               {/* Totals */}
-              <div className="mt-4 space-y-1 border-t pt-4">
+              <div className="mt-3 space-y-2 border-t pt-3">
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">Subtotal</span>
                   <span>${invoice.subtotal.toFixed(2)}</span>
                 </div>
-                {invoice.tax_amount > 0 && (
-                  <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">
-                      Tax ({(invoice.tax_rate * 100).toFixed(2)}%)
-                    </span>
-                    <span>${invoice.tax_amount.toFixed(2)}</span>
-                  </div>
-                )}
-                <div className="flex justify-between border-t pt-2 text-base font-semibold">
-                  <span>Total</span>
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Tax ({(invoice.tax_rate * 100).toFixed(2)}%)</span>
+                  <span>${invoice.tax_amount.toFixed(2)}</span>
+                </div>
+                <div className="flex justify-between border-t pt-2 font-semibold">
+                  <span>Service Total</span>
                   <span>${invoice.total.toFixed(2)}</span>
                 </div>
-                {invoice.amount_paid > 0 && invoice.amount_paid < invoice.total && (
-                  <div className="flex justify-between text-sm text-green-600">
-                    <span>Paid</span>
+                {invoice.amount_paid > 0 && (
+                  <div className="flex justify-between text-sm text-muted-foreground">
+                    <span>Previous Payments</span>
                     <span>-${invoice.amount_paid.toFixed(2)}</span>
                   </div>
                 )}
+                <div className="flex justify-between border-t pt-2 text-base font-bold">
+                  <span>Amount Due</span>
+                  <span>${(invoice.total - invoice.amount_paid).toFixed(2)}</span>
+                </div>
               </div>
 
               {invoice.notes && (
@@ -367,6 +459,53 @@ export function InvoiceDetailClient({
 
         {/* Sidebar */}
         <div className="space-y-4">
+          {/* Email Invoice — prominent CTA */}
+          {cust?.email && isUnpaid && (
+            <Card className="border-blue-200 bg-blue-50/30">
+              <CardContent className="p-4">
+                <Button
+                  className="w-full gap-2"
+                  onClick={() => doAction("send")}
+                  disabled={acting !== null}
+                >
+                  <Mail className="size-4" />
+                  {acting === "send"
+                    ? "Sending..."
+                    : invoice.status === "sent" || invoice.status === "overdue"
+                    ? "Resend Invoice"
+                    : "Email Invoice"}
+                </Button>
+                <p className="mt-2 text-center text-xs text-muted-foreground">
+                  to {cust.first_name} at <strong>{cust.email}</strong>
+                </p>
+              </CardContent>
+            </Card>
+          )}
+
+          {!cust?.email && isUnpaid && (
+            <Card className="border-amber-200 bg-amber-50/30">
+              <CardContent className="p-4">
+                <p className="text-xs text-amber-700">
+                  <strong>No email on file.</strong> Add an email to this customer&apos;s profile to send invoices.
+                </p>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Stripe charge card */}
+          {stripeEnabled && cust?.card_on_file && isUnpaid && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="w-full gap-1.5"
+              onClick={() => doAction("charge")}
+              disabled={acting !== null}
+            >
+              <CreditCard className="size-3.5" />
+              {acting === "charge" ? "Charging..." : "Charge Card on File"}
+            </Button>
+          )}
+
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-sm">Details</CardTitle>
@@ -434,7 +573,7 @@ export function InvoiceDetailClient({
             <Card className="border-blue-100 bg-blue-50/30">
               <CardContent className="p-4">
                 <p className="text-xs text-blue-700">
-                  <strong>Tip:</strong> Connect Stripe in Settings to add a "Pay Now" link to invoice emails and charge cards on file.
+                  <strong>Tip:</strong> Connect Stripe in Settings to add a &ldquo;Pay Now&rdquo; link to invoice emails and charge cards on file.
                 </p>
               </CardContent>
             </Card>

@@ -32,6 +32,8 @@ export default async function InvoiceDetailPage({
       invoice={invoice}
       lineItems={lineItems ?? []}
       stripeEnabled={isConnectConfigured()}
+      companyName={company.name}
+      companyPhone={company.phone ?? null}
     />
   );
 }

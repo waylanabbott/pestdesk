@@ -288,6 +288,19 @@ export async function sendRecurringScheduledEmail(
   }
 }
 
+interface InvoiceEmailChemical {
+  name: string;
+  active_ingredient: string;
+  epa_number: string;
+}
+
+interface InvoiceEmailAdditionalInfo {
+  technician?: string;
+  chemicals?: InvoiceEmailChemical[];
+  issues_targeted?: string;
+  locations_treated?: string;
+}
+
 export async function sendInvoiceEmail(
   customer: {
     name: string;
@@ -296,69 +309,130 @@ export async function sendInvoiceEmail(
   invoice: {
     invoice_number: string;
     total: number;
+    subtotal: number;
+    tax_rate: number;
+    tax_amount: number;
+    amount_paid: number;
     due_date: string | null;
     notes: string | null;
+    additional_info: InvoiceEmailAdditionalInfo | null;
+    created_at: string;
     line_items: { description: string; quantity: number; unit_price: number; total: number }[];
   },
   company: { name: string; phone: string | null }
 ) {
-  const dueDateStr = invoice.due_date
-    ? new Date(invoice.due_date + "T00:00:00").toLocaleDateString("en-US", {
-        month: "long",
-        day: "numeric",
-        year: "numeric",
-      })
-    : "Upon receipt";
+  const e = escapeHtml;
+  const info = invoice.additional_info;
+  const amountDue = invoice.total - invoice.amount_paid;
 
-  const lineItemRows = invoice.line_items
-    .map(
-      (li) => `
-      <tr>
-        <td style="padding: 8px 0; border-bottom: 1px solid #e4e4e7;">${escapeHtml(li.description)}</td>
-        <td style="padding: 8px 0; border-bottom: 1px solid #e4e4e7; text-align: center;">${li.quantity}</td>
-        <td style="padding: 8px 0; border-bottom: 1px solid #e4e4e7; text-align: right;">$${li.unit_price.toFixed(2)}</td>
-        <td style="padding: 8px 0; border-bottom: 1px solid #e4e4e7; text-align: right; font-weight: 600;">$${li.total.toFixed(2)}</td>
-      </tr>`
-    )
-    .join("");
+  const serviceDate = new Date(invoice.created_at).toLocaleDateString("en-US", {
+    weekday: "long",
+    month: "numeric",
+    day: "numeric",
+  });
+
+  const sectionHeader = (title: string, rightHtml = "") => `
+    <div style="background: #1a1a1a; color: #fff; padding: 10px 16px; border-radius: 6px 6px 0 0; display: flex; justify-content: space-between; align-items: center;">
+      <span style="font-size: 16px; font-weight: 700;">${title}</span>
+      ${rightHtml}
+    </div>`;
+
+  const sectionWrap = (header: string, body: string) => `
+    <div style="background: #fff; border-radius: 6px; margin-bottom: 16px; overflow: hidden; border: 1px solid #e4e4e7;">
+      ${header}
+      <div style="padding: 16px;">${body}</div>
+    </div>`;
+
+  let completedServiceHtml = "";
+  if (info?.technician) {
+    completedServiceHtml = sectionWrap(
+      sectionHeader("Completed Service"),
+      `<p style="margin:0; font-size:14px;">My name is <strong>${e(info.technician)}</strong>, I recently performed a pest control treatment on your home on <strong>${serviceDate}</strong>.</p>
+       <p style="margin:10px 0 0; font-size:14px; color:#52525b;">We strive to provide our customers the best possible service. Thank you for choosing us to be your pest professionals!</p>`
+    );
+  }
+
+  let productsHtml = "";
+  if (info?.chemicals?.length) {
+    const chemRows = info.chemicals.map((c) =>
+      `<div style="padding: 8px 0; border-bottom: 1px solid #f0f0f0;">
+        <strong>${e(c.name)}</strong>${c.active_ingredient ? ` <span style="color:#2563eb;">(${e(c.active_ingredient)})</span>` : ""}
+        ${c.epa_number ? `<br/><span style="font-size:12px; color:#71717a;">EPA # ${e(c.epa_number)}</span>` : ""}
+      </div>`
+    ).join("");
+    productsHtml = sectionWrap(sectionHeader("Products Used"), chemRows);
+  }
+
+  let issuesHtml = "";
+  if (info?.issues_targeted) {
+    issuesHtml = sectionWrap(
+      sectionHeader("Issues Targeted"),
+      `<p style="margin:0; font-size:14px;">${e(info.issues_targeted)}</p>`
+    );
+  }
+
+  let locationsHtml = "";
+  if (info?.locations_treated) {
+    locationsHtml = sectionWrap(
+      sectionHeader("Locations Treated"),
+      `<p style="margin:0; font-size:14px;">${e(info.locations_treated)}</p>`
+    );
+  }
+
+  let cautionHtml = "";
+  if (info?.chemicals?.length) {
+    cautionHtml = sectionWrap(
+      sectionHeader("Caution"),
+      `<p style="margin:0; font-size:13px; color:#52525b;">${e(company.name)} is committed to the safety of our customers and our environment. All materials used by ${e(company.name)} have been registered by the Environmental Protection Agency. Please avoid unnecessary contact with materials and comply with all instructions and recommendations from our technicians. Thanks for your patronage! National Emergency Poison Control: (800) 222-1222</p>`
+    );
+  }
+
+  const lineItemRows = invoice.line_items.map((li) => `
+    <tr>
+      <td style="padding: 10px 0; border-bottom: 1px solid #f0f0f0; font-size:14px;">${e(li.description)}</td>
+      <td style="padding: 10px 0; border-bottom: 1px solid #f0f0f0; text-align:right; font-size:14px;">$${li.total.toFixed(2)}</td>
+    </tr>`
+  ).join("");
+
+  const invoiceItemsHtml = sectionWrap(
+    sectionHeader("Invoice Items", `<div style="text-align:right;"><span style="font-size:18px; font-weight:700;">$${amountDue.toFixed(2)}</span><br/><span style="font-size:11px; opacity:0.7;">Amount Due</span></div>`),
+    `<table style="width:100%; border-collapse:collapse;">
+      <tbody>${lineItemRows}</tbody>
+    </table>
+    <div style="margin-top:12px; padding-top:12px; border-top:1px solid #e4e4e7;">
+      <table style="width:100%; font-size:14px;">
+        <tr><td style="padding:4px 0; color:#71717a;">Subtotal</td><td style="text-align:right;">$${invoice.subtotal.toFixed(2)}</td></tr>
+        <tr><td style="padding:4px 0; color:#71717a;">Tax (${(invoice.tax_rate * 100).toFixed(2)}%)</td><td style="text-align:right;">$${invoice.tax_amount.toFixed(2)}</td></tr>
+        <tr style="border-top:1px solid #e4e4e7;"><td style="padding:8px 0; font-weight:700;">Service Total</td><td style="text-align:right; font-weight:700;">$${invoice.total.toFixed(2)}</td></tr>
+        ${invoice.amount_paid > 0 ? `<tr><td style="padding:4px 0; color:#71717a;">Previous Payments</td><td style="text-align:right;">-$${invoice.amount_paid.toFixed(2)}</td></tr>` : ""}
+        <tr style="border-top:2px solid #1a1a1a;"><td style="padding:10px 0; font-weight:700; font-size:16px;">Amount Due</td><td style="text-align:right; font-weight:700; font-size:16px;">$${amountDue.toFixed(2)}</td></tr>
+      </table>
+    </div>
+    ${invoice.notes ? `<div style="margin-top:12px; padding:12px; background:#fafafa; border-radius:6px; font-size:13px; color:#52525b; font-style:italic;">${e(invoice.notes)}</div>` : ""}`
+  );
 
   const html = `
-    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 560px; margin: 0 auto; color: #1a1a1a;">
-      <div style="border-bottom: 2px solid #2563eb; padding-bottom: 12px; margin-bottom: 24px;">
-        <h2 style="margin: 0; color: #1a1a1a;">${escapeHtml(company.name)}</h2>
-        <p style="margin: 4px 0 0; color: #71717a; font-size: 13px;">Invoice ${escapeHtml(invoice.invoice_number)}</p>
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 600px; margin: 0 auto; background: #f4f4f5; padding: 24px;">
+      <!-- Header -->
+      <div style="background: #fff; border-radius: 6px; padding: 20px; margin-bottom: 16px; border: 1px solid #e4e4e7;">
+        <table style="width:100%;"><tr>
+          <td><h2 style="margin:0; font-size:20px;">${e(company.name)}</h2></td>
+          <td style="text-align:right;">
+            ${company.phone ? `<span style="font-size:18px; font-weight:700;">${e(company.phone)}</span>` : ""}
+          </td>
+        </tr></table>
       </div>
 
-      <p>Hi ${escapeHtml(customer.name)},</p>
-      <p>Here's your invoice from <strong>${escapeHtml(company.name)}</strong>.</p>
+      ${completedServiceHtml}
+      ${productsHtml}
+      ${issuesHtml}
+      ${locationsHtml}
+      ${cautionHtml}
+      ${invoiceItemsHtml}
 
-      <div style="background: #fafafa; border-radius: 8px; padding: 20px; margin: 20px 0;">
-        <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
-          <thead>
-            <tr style="color: #71717a; font-size: 12px; text-transform: uppercase;">
-              <th style="text-align: left; padding-bottom: 8px; border-bottom: 1px solid #e4e4e7;">Description</th>
-              <th style="text-align: center; padding-bottom: 8px; border-bottom: 1px solid #e4e4e7;">Qty</th>
-              <th style="text-align: right; padding-bottom: 8px; border-bottom: 1px solid #e4e4e7;">Price</th>
-              <th style="text-align: right; padding-bottom: 8px; border-bottom: 1px solid #e4e4e7;">Total</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${lineItemRows}
-          </tbody>
-        </table>
-        <div style="margin-top: 12px; padding-top: 12px; border-top: 2px solid #e4e4e7; text-align: right;">
-          <span style="font-size: 18px; font-weight: 700;">Total: $${invoice.total.toFixed(2)}</span>
-        </div>
-      </div>
-
-      <div style="background: #f0f9ff; border-radius: 8px; padding: 16px; margin: 20px 0; border-left: 3px solid #2563eb;">
-        <p style="margin: 0; font-size: 14px;"><strong>Due:</strong> ${dueDateStr}</p>
-        ${company.phone ? `<p style="margin: 4px 0 0; font-size: 14px;">Questions? Call <a href="tel:${escapeHtml(company.phone)}">${escapeHtml(company.phone)}</a></p>` : ""}
-      </div>
-
-      ${invoice.notes ? `<p style="color: #52525b; font-size: 13px; font-style: italic;">${escapeHtml(invoice.notes)}</p>` : ""}
-
-      <p style="color: #71717a; font-size: 12px; margin-top: 32px;">Sent by ${escapeHtml(company.name)} via PestDesk</p>
+      <p style="text-align:center; color:#71717a; font-size:12px; margin-top:24px;">
+        Sent by ${e(company.name)} via PestDesk
+      </p>
     </div>
   `;
 

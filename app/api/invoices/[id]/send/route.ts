@@ -69,8 +69,14 @@ export async function POST(
       {
         invoice_number: invoice.invoice_number,
         total: invoice.total,
+        subtotal: invoice.subtotal,
+        tax_rate: invoice.tax_rate,
+        tax_amount: invoice.tax_amount,
+        amount_paid: invoice.amount_paid ?? 0,
         due_date: invoice.due_date,
         notes: invoice.notes,
+        additional_info: invoice.additional_info ?? null,
+        created_at: invoice.created_at,
         line_items: (lineItems ?? []).map((li) => ({
           description: li.description,
           quantity: li.quantity,

@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { ArrowLeft, Plus, Trash2, MapPin, Mail, Phone, ChevronDown, ChevronRight, X } from "lucide-react";
+import { COMMON_CHEMICALS, type Chemical as ChemicalType } from "@/lib/types";
 
 interface ServicePlan {
   id: string;
@@ -31,11 +32,7 @@ interface Customer {
   plans: ServicePlan[];
 }
 
-interface Chemical {
-  name: string;
-  active_ingredient: string;
-  epa_number: string;
-}
+type Chemical = ChemicalType;
 
 interface Service {
   id: string;
@@ -580,68 +577,96 @@ export function NewInvoiceForm({
                     No products added. These auto-populate from service settings.
                   </p>
                 )}
-                {additionalInfo.chemicals.map((chem, ci) => (
-                  <div key={ci} className="flex items-center gap-2">
-                    <div className="grid flex-1 grid-cols-3 gap-2">
-                      <Input
-                        className="h-8 text-xs"
-                        placeholder="Product name"
-                        value={chem.name}
-                        onChange={(e) => {
-                          const updated = [...additionalInfo.chemicals];
-                          updated[ci] = { ...updated[ci], name: e.target.value };
+                {additionalInfo.chemicals.map((chem, ci) => {
+                  const isPreset = COMMON_CHEMICALS.some((cc) => cc.name === chem.name);
+                  return (
+                    <div key={ci} className="flex items-start gap-2 rounded-lg border p-2">
+                      <div className="flex-1 space-y-1.5">
+                        {isPreset ? (
+                          <span className="text-xs font-medium">{chem.name}</span>
+                        ) : (
+                          <Input
+                            className="h-7 text-xs font-medium"
+                            placeholder="Product name"
+                            value={chem.name}
+                            onChange={(e) => {
+                              const updated = [...additionalInfo.chemicals];
+                              updated[ci] = { ...updated[ci], name: e.target.value };
+                              setAdditionalInfo((prev) => ({ ...prev, chemicals: updated }));
+                            }}
+                          />
+                        )}
+                        <div className="grid grid-cols-2 gap-2">
+                          <Input
+                            className="h-7 text-xs"
+                            placeholder="Active ingredient"
+                            value={chem.active_ingredient}
+                            onChange={(e) => {
+                              const updated = [...additionalInfo.chemicals];
+                              updated[ci] = { ...updated[ci], active_ingredient: e.target.value };
+                              setAdditionalInfo((prev) => ({ ...prev, chemicals: updated }));
+                            }}
+                          />
+                          <Input
+                            className="h-7 text-xs"
+                            placeholder="EPA #"
+                            value={chem.epa_number}
+                            onChange={(e) => {
+                              const updated = [...additionalInfo.chemicals];
+                              updated[ci] = { ...updated[ci], epa_number: e.target.value };
+                              setAdditionalInfo((prev) => ({ ...prev, chemicals: updated }));
+                            }}
+                          />
+                        </div>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="size-7 shrink-0"
+                        onClick={() => {
+                          const updated = additionalInfo.chemicals.filter((_, i) => i !== ci);
                           setAdditionalInfo((prev) => ({ ...prev, chemicals: updated }));
                         }}
-                      />
-                      <Input
-                        className="h-8 text-xs"
-                        placeholder="Active ingredient"
-                        value={chem.active_ingredient}
-                        onChange={(e) => {
-                          const updated = [...additionalInfo.chemicals];
-                          updated[ci] = { ...updated[ci], active_ingredient: e.target.value };
-                          setAdditionalInfo((prev) => ({ ...prev, chemicals: updated }));
-                        }}
-                      />
-                      <Input
-                        className="h-8 text-xs"
-                        placeholder="EPA #"
-                        value={chem.epa_number}
-                        onChange={(e) => {
-                          const updated = [...additionalInfo.chemicals];
-                          updated[ci] = { ...updated[ci], epa_number: e.target.value };
-                          setAdditionalInfo((prev) => ({ ...prev, chemicals: updated }));
-                        }}
-                      />
+                      >
+                        <X className="size-3" />
+                      </Button>
                     </div>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="size-7 shrink-0"
-                      onClick={() => {
-                        const updated = additionalInfo.chemicals.filter((_, i) => i !== ci);
-                        setAdditionalInfo((prev) => ({ ...prev, chemicals: updated }));
-                      }}
-                    >
-                      <X className="size-3" />
-                    </Button>
-                  </div>
-                ))}
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    setAdditionalInfo((prev) => ({
-                      ...prev,
-                      chemicals: [...prev.chemicals, { name: "", active_ingredient: "", epa_number: "" }],
-                    }));
-                  }}
-                >
-                  <Plus className="mr-1 size-3.5" />
-                  Add Product
-                </Button>
+                  );
+                })}
+                <div className="flex gap-2">
+                  <select
+                    className={`${selectClass} h-8 flex-1 text-xs`}
+                    value=""
+                    onChange={(e) => {
+                      const preset = COMMON_CHEMICALS.find((c) => c.name === e.target.value);
+                      if (!preset) return;
+                      if (additionalInfo.chemicals.some((c) => c.name === preset.name)) return;
+                      setAdditionalInfo((prev) => ({ ...prev, chemicals: [...prev.chemicals, { ...preset }] }));
+                    }}
+                  >
+                    <option value="">Select a product...</option>
+                    {COMMON_CHEMICALS
+                      .filter((cc) => !additionalInfo.chemicals.some((c) => c.name === cc.name))
+                      .map((cc) => (
+                        <option key={cc.name} value={cc.name}>{cc.name}</option>
+                      ))}
+                  </select>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="shrink-0 text-xs"
+                    onClick={() => {
+                      setAdditionalInfo((prev) => ({
+                        ...prev,
+                        chemicals: [...prev.chemicals, { name: "", active_ingredient: "", epa_number: "" }],
+                      }));
+                    }}
+                  >
+                    Other
+                  </Button>
+                </div>
               </div>
             </CardContent>
           )}

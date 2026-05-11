@@ -38,12 +38,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-
-export interface Chemical {
-  name: string;
-  active_ingredient: string;
-  epa_number: string;
-}
+import { COMMON_CHEMICALS, type Chemical } from "@/lib/types";
 
 export interface Service {
   id?: string;
@@ -1016,65 +1011,101 @@ export function ServicesForm({
               {showChemicals && (
                 <div className="space-y-3 pl-1">
                   <p className="text-xs text-muted-foreground">
-                    Add chemicals or products used for this service. These will appear on invoices.
+                    Select common products or add your own. These will appear on invoices.
                   </p>
-                  {(editingService.chemicals ?? []).map((chem, ci) => (
-                    <div key={ci} className="flex items-start gap-2">
-                      <div className="grid flex-1 grid-cols-3 gap-2">
-                        <Input
-                          placeholder="Product name"
-                          value={chem.name}
-                          onChange={(e) => {
-                            const updated = [...(editingService.chemicals ?? [])];
-                            updated[ci] = { ...updated[ci], name: e.target.value };
+
+                  {(editingService.chemicals ?? []).map((chem, ci) => {
+                    const isPreset = COMMON_CHEMICALS.some((cc) => cc.name === chem.name);
+                    return (
+                      <div key={ci} className="flex items-start gap-2 rounded-lg border p-2.5">
+                        <div className="flex-1 space-y-2">
+                          <div className="flex items-center gap-2">
+                            {isPreset ? (
+                              <span className="text-sm font-medium">{chem.name}</span>
+                            ) : (
+                              <Input
+                                className="h-7 text-sm font-medium"
+                                placeholder="Product name"
+                                value={chem.name}
+                                onChange={(e) => {
+                                  const updated = [...(editingService.chemicals ?? [])];
+                                  updated[ci] = { ...updated[ci], name: e.target.value };
+                                  updateField("chemicals", updated);
+                                }}
+                              />
+                            )}
+                          </div>
+                          <div className="grid grid-cols-2 gap-2">
+                            <Input
+                              className="h-7 text-xs"
+                              placeholder="Active ingredient"
+                              value={chem.active_ingredient}
+                              onChange={(e) => {
+                                const updated = [...(editingService.chemicals ?? [])];
+                                updated[ci] = { ...updated[ci], active_ingredient: e.target.value };
+                                updateField("chemicals", updated);
+                              }}
+                            />
+                            <Input
+                              className="h-7 text-xs"
+                              placeholder="EPA # (optional)"
+                              value={chem.epa_number}
+                              onChange={(e) => {
+                                const updated = [...(editingService.chemicals ?? [])];
+                                updated[ci] = { ...updated[ci], epa_number: e.target.value };
+                                updateField("chemicals", updated);
+                              }}
+                            />
+                          </div>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="mt-0.5 size-7 shrink-0"
+                          onClick={() => {
+                            const updated = (editingService.chemicals ?? []).filter((_, i) => i !== ci);
                             updateField("chemicals", updated);
                           }}
-                        />
-                        <Input
-                          placeholder="Active ingredient"
-                          value={chem.active_ingredient}
-                          onChange={(e) => {
-                            const updated = [...(editingService.chemicals ?? [])];
-                            updated[ci] = { ...updated[ci], active_ingredient: e.target.value };
-                            updateField("chemicals", updated);
-                          }}
-                        />
-                        <Input
-                          placeholder="EPA # (optional)"
-                          value={chem.epa_number}
-                          onChange={(e) => {
-                            const updated = [...(editingService.chemicals ?? [])];
-                            updated[ci] = { ...updated[ci], epa_number: e.target.value };
-                            updateField("chemicals", updated);
-                          }}
-                        />
+                        >
+                          <X className="size-3.5" />
+                        </Button>
                       </div>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="mt-0.5 size-8 shrink-0"
-                        onClick={() => {
-                          const updated = (editingService.chemicals ?? []).filter((_, i) => i !== ci);
-                          updateField("chemicals", updated);
-                        }}
-                      >
-                        <X className="size-3.5" />
-                      </Button>
-                    </div>
-                  ))}
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      const updated = [...(editingService.chemicals ?? []), { name: "", active_ingredient: "", epa_number: "" }];
-                      updateField("chemicals", updated);
-                    }}
-                  >
-                    <Plus className="mr-1 size-3.5" />
-                    Add Product
-                  </Button>
+                    );
+                  })}
+
+                  <div className="flex gap-2">
+                    <select
+                      className="flex h-9 flex-1 rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring"
+                      value=""
+                      onChange={(e) => {
+                        const preset = COMMON_CHEMICALS.find((c) => c.name === e.target.value);
+                        if (!preset) return;
+                        const existing = editingService.chemicals ?? [];
+                        if (existing.some((c) => c.name === preset.name)) return;
+                        updateField("chemicals", [...existing, { ...preset }]);
+                      }}
+                    >
+                      <option value="">Select a product...</option>
+                      {COMMON_CHEMICALS
+                        .filter((cc) => !(editingService.chemicals ?? []).some((c) => c.name === cc.name))
+                        .map((cc) => (
+                          <option key={cc.name} value={cc.name}>{cc.name}</option>
+                        ))}
+                    </select>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="shrink-0"
+                      onClick={() => {
+                        const updated = [...(editingService.chemicals ?? []), { name: "", active_ingredient: "", epa_number: "" }];
+                        updateField("chemicals", updated);
+                      }}
+                    >
+                      Other
+                    </Button>
+                  </div>
                 </div>
               )}
             </div>

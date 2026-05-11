@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import {
   ChevronLeft,
@@ -284,6 +284,7 @@ export function ScheduleClient({
 }) {
   const router = useRouter();
   const [visits, setVisits] = useState(initial);
+  useEffect(() => { setVisits(initial); }, [initial]);
   const [weekStart, setWeekStart] = useState(() => {
     const d = new Date();
     d.setDate(d.getDate() - d.getDay());

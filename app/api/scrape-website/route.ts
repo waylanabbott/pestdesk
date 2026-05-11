@@ -207,11 +207,17 @@ Return ONLY valid JSON in this exact format, no other text:
     addChange("service_start_time", "Service Start", currentCompany?.service_start_time ?? null, incomingStart, "service_start_time");
     addChange("service_end_time", "Service End", currentCompany?.service_end_time ?? null, incomingEnd, "service_end_time");
 
+    // Save logo separately so it never gets lost in a batch failure
+    if (logoUrl) {
+      const { error: logoErr } = await supabase
+        .from("companies")
+        .update({ logo_url: logoUrl })
+        .eq("id", company_id);
+      if (logoErr) console.error("Logo save failed:", logoErr);
+    }
+
     // Auto-apply only empty fields
     const autoApply: Record<string, unknown> = {};
-    if (logoUrl) {
-      autoApply["logo_url"] = logoUrl;
-    }
     for (const change of changes) {
       if (!change.conflict) {
         autoApply[change.db_field] = change.incoming;

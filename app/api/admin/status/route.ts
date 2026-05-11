@@ -15,18 +15,22 @@ export async function GET() {
   const impersonatingId = await getImpersonatedCompanyId();
   let impersonatingName: string | null = null;
 
+  let impersonatingLogo: string | null = null;
+
   if (impersonatingId) {
     const { data } = await supabase
       .from("companies")
-      .select("name")
+      .select("name, logo_url")
       .eq("id", impersonatingId)
       .single();
     impersonatingName = data?.name ?? null;
+    impersonatingLogo = data?.logo_url ?? null;
   }
 
   return NextResponse.json({
     admin: true,
     impersonatingId,
     impersonatingName,
+    impersonatingLogo,
   });
 }

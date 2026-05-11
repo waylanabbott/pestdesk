@@ -47,6 +47,7 @@ export default function DashboardLayout({
   const router = useRouter();
   const pathname = usePathname();
   const [companyName, setCompanyName] = useState<string | null>(null);
+  const [logoUrl, setLogoUrl] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
@@ -70,12 +71,13 @@ export default function DashboardLayout({
 
       const { data: company } = await supabase
         .from("companies")
-        .select("name")
+        .select("name, logo_url")
         .eq("user_id", user.id)
         .single();
 
       if (company) {
         setCompanyName(company.name);
+        setLogoUrl(company.logo_url);
       }
 
       const adminRes = await fetch("/api/admin/status");
@@ -88,6 +90,7 @@ export default function DashboardLayout({
             name: adminData.impersonatingName,
           });
           setCompanyName(adminData.impersonatingName);
+          if (adminData.impersonatingLogo) setLogoUrl(adminData.impersonatingLogo);
         }
       }
 
@@ -123,7 +126,7 @@ export default function DashboardLayout({
 
       {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r bg-background transition-transform lg:static lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r bg-background transition-transform lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
@@ -140,9 +143,31 @@ export default function DashboardLayout({
           </button>
         </div>
 
+        {companyName && (
+          <>
+            <Separator />
+            <div className="flex items-center gap-3 px-4 py-3">
+              {logoUrl ? (
+                <img
+                  src={logoUrl}
+                  alt={companyName}
+                  className="size-9 shrink-0 rounded-full bg-neutral-900 object-contain p-1"
+                />
+              ) : (
+                <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary">
+                  {companyName.charAt(0).toUpperCase()}
+                </div>
+              )}
+              <div className="min-w-0">
+                <p className="truncate text-sm font-medium">{companyName}</p>
+              </div>
+            </div>
+          </>
+        )}
+
         <Separator />
 
-        <nav className="flex flex-1 flex-col gap-1 px-3 py-4">
+        <nav className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-4">
           {navItems.map((item) => {
             const isActive = pathname.startsWith(item.href);
             return (
@@ -187,11 +212,6 @@ export default function DashboardLayout({
         </nav>
 
         <div className="mt-auto border-t px-3 py-4">
-          {companyName && (
-            <p className="mb-3 truncate px-3 text-xs font-medium text-muted-foreground">
-              {companyName}
-            </p>
-          )}
           <Button
             variant="ghost"
             size="sm"

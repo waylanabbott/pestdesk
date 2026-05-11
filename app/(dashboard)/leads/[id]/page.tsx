@@ -1,9 +1,8 @@
-import { createClient } from "@/lib/supabase/server";
-import { redirect } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LeadDetail } from "@/components/leads/LeadDetail";
+import { getCompanyForDashboard } from "@/lib/admin";
 
 export default async function LeadDetailPage({
   params,
@@ -12,48 +11,20 @@ export default async function LeadDetailPage({
 }) {
   const { id } = await params;
 
-  const supabase = await createClient();
+  const { supabase, company } = await getCompanyForDashboard();
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    redirect("/login");
-  }
-
-  // Load lead
+  // Load lead (scoped to company)
   const { data: lead, error: leadError } = await supabase
     .from("leads")
     .select("*")
     .eq("id", id)
+    .eq("company_id", company.id)
     .single();
 
   if (leadError || !lead) {
     return (
       <div className="flex flex-col items-center justify-center gap-4 py-20">
         <p className="text-muted-foreground">Lead not found.</p>
-        <Link href="/leads">
-          <Button variant="outline" size="sm">
-            <ArrowLeft className="size-4" />
-            Back to Leads
-          </Button>
-        </Link>
-      </div>
-    );
-  }
-
-  // Verify ownership
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("company_id")
-    .eq("id", user.id)
-    .single();
-
-  if (profile?.company_id !== lead.company_id) {
-    return (
-      <div className="flex flex-col items-center justify-center gap-4 py-20">
-        <p className="text-muted-foreground">Access denied.</p>
         <Link href="/leads">
           <Button variant="outline" size="sm">
             <ArrowLeft className="size-4" />

@@ -19,7 +19,7 @@ export default async function AdminPage() {
 
   const { data: companies } = await admin
     .from("companies")
-    .select("id, name, email, plan, onboarding_complete, created_at")
+    .select("id, name, email, plan, onboarding_complete, created_at, logo_url")
     .order("created_at", { ascending: false });
 
   const impersonatingId = await getImpersonatedCompanyId();

@@ -21,6 +21,7 @@ interface Company {
   onboarding_complete: boolean;
   created_at: string;
   leadCount: number;
+  logo_url: string | null;
 }
 
 export function AdminCompanyList({
@@ -72,7 +73,22 @@ export function AdminCompanyList({
           const isActive = currentImpersonation === company.id;
           return (
             <TableRow key={company.id}>
-              <TableCell className="font-medium">{company.name}</TableCell>
+              <TableCell>
+                <div className="flex items-center gap-3">
+                  {company.logo_url ? (
+                    <img
+                      src={company.logo_url}
+                      alt={company.name}
+                      className="size-8 shrink-0 rounded-full bg-neutral-900 object-contain p-0.5"
+                    />
+                  ) : (
+                    <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-bold">
+                      {company.name.charAt(0).toUpperCase()}
+                    </div>
+                  )}
+                  <span className="font-medium">{company.name}</span>
+                </div>
+              </TableCell>
               <TableCell>{company.email}</TableCell>
               <TableCell>
                 <Badge variant="secondary">

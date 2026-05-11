@@ -513,6 +513,7 @@ export function ServicesForm({
   const [websiteUrl, setWebsiteUrl] = useState(initialWebsiteUrl ?? "");
   const [scraping, setScraping] = useState(false);
   const [scrapedServices, setScrapedServices] = useState<ScrapedService[] | null>(null);
+  const [logoUrl, setLogoUrl] = useState<string | null>(null);
   const [expandedCards, setExpandedCards] = useState<Set<number>>(new Set());
   const [newPestInput, setNewPestInput] = useState("");
 
@@ -640,7 +641,12 @@ export function ServicesForm({
       );
 
       setScrapedServices(enriched);
-      toast.success(`Found ${enriched.length} services`);
+      if (data.logo_url) {
+        setLogoUrl(data.logo_url);
+        toast.success(`Found ${enriched.length} services + company logo`);
+      } else {
+        toast.success(`Found ${enriched.length} services`);
+      }
     } catch {
       toast.error("Failed to connect to website");
     } finally {
@@ -719,6 +725,18 @@ export function ServicesForm({
               {scraping ? (<><Loader2 className="mr-1.5 size-4 animate-spin" />Scanning...</>) : "Scan"}
             </Button>
           </div>
+
+          {logoUrl && (
+            <div className="flex items-center gap-3 rounded-md border bg-muted/30 p-3">
+              <div className="flex size-12 items-center justify-center rounded-lg bg-black p-1.5">
+                <img src={logoUrl} alt="Company logo" className="max-h-full max-w-full object-contain" />
+              </div>
+              <div>
+                <p className="text-sm font-medium">Logo found</p>
+                <p className="text-xs text-muted-foreground">Saved to your company profile. Will appear on invoices and emails.</p>
+              </div>
+            </div>
+          )}
 
           {scrapedServices && scrapedServices.length > 0 && (
             <div className="space-y-3 rounded-md border p-4">

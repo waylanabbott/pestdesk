@@ -209,7 +209,7 @@ Return ONLY valid JSON in this exact format, no other text:
 
     // Auto-apply only empty fields
     const autoApply: Record<string, unknown> = {};
-    if (logoUrl && !currentCompany?.logo_url) {
+    if (logoUrl) {
       autoApply["logo_url"] = logoUrl;
     }
     for (const change of changes) {

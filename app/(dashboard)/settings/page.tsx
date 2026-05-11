@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { BillingSection } from "./billing-section";
+import { CompanyProfileSection } from "./company-profile-section";
 import { CompanyContextSection } from "./company-context-section";
 import { ServicePitchSection } from "./service-pitch-section";
 import { ServiceAreaSection } from "./service-area-section";
@@ -14,29 +14,21 @@ export default async function SettingsPage() {
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold">Settings</h1>
-      <Card>
-        <CardHeader>
-          <CardTitle>Company Information</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div>
-            <p className="text-sm text-muted-foreground">Company Name</p>
-            <p className="font-medium">{company.name}</p>
-          </div>
-          <div>
-            <p className="text-sm text-muted-foreground">Email</p>
-            <p className="font-medium">{company.email}</p>
-          </div>
-          <div>
-            <p className="text-sm text-muted-foreground">Plan</p>
-            <p className="font-medium capitalize">{company.plan?.replace("_", " ") ?? "Widget"}</p>
-          </div>
-          <div>
-            <p className="text-sm text-muted-foreground">Company ID</p>
-            <p className="font-mono text-sm">{company.id}</p>
-          </div>
-        </CardContent>
-      </Card>
+      <CompanyProfileSection
+        companyId={company.id}
+        initialValues={{
+          name: company.name ?? "",
+          email: company.email ?? "",
+          phone: company.phone ?? "",
+          address_line1: company.address_line1 ?? "",
+          address_city: company.address_city ?? "",
+          address_state: company.address_state ?? "",
+          address_zip: company.address_zip ?? "",
+          timezone: company.timezone ?? "America/Los_Angeles",
+          default_tax_rate: company.default_tax_rate ? String(company.default_tax_rate) : "",
+          plan: company.plan?.replace("_", " ") ?? "starter",
+        }}
+      />
 
       <ServiceAreaSection
         companyId={company.id}

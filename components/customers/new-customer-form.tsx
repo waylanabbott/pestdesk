@@ -26,9 +26,11 @@ interface AvailableLead {
 export function NewCustomerForm({
   companyId,
   availableLeads,
+  companyDefaults,
 }: {
   companyId: string;
   availableLeads: AvailableLead[];
+  companyDefaults?: { city: string; state: string };
 }) {
   const router = useRouter();
   const [saving, setSaving] = useState(false);
@@ -38,8 +40,8 @@ export function NewCustomerForm({
     email: "",
     phone: "",
     address_line1: "",
-    address_city: "",
-    address_state: "",
+    address_city: companyDefaults?.city ?? "",
+    address_state: companyDefaults?.state ?? "",
     address_zip: "",
     notes: "",
     lead_id: "",

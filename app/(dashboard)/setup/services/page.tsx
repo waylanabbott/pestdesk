@@ -16,7 +16,7 @@ export default async function SetupServicesPage() {
   return (
     <div className="mx-auto max-w-2xl py-8 px-4">
       {editing && <SetupBackButton />}
-      {!editing && <SetupWizard currentStep={3} />}
+      {!editing && <SetupWizard currentStep={4} />}
 
       <div className="space-y-6">
         <div>

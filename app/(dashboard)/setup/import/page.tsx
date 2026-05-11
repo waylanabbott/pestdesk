@@ -10,7 +10,7 @@ export default async function SetupImportPage() {
   return (
     <div className="mx-auto max-w-2xl py-8 px-4">
       {editing && <SetupBackButton />}
-      {!editing && <SetupWizard currentStep={1} />}
+      {!editing && <SetupWizard currentStep={2} />}
 
       <div className="space-y-6">
         <div>
@@ -33,6 +33,8 @@ export default async function SetupImportPage() {
 
         <SetupBottomNav
           editing={editing}
+          backHref="/setup/profile"
+          backLabel="Back"
           skipHref="/setup/persona"
           nextHref="/setup/persona"
         />

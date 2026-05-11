@@ -10,7 +10,7 @@ export default async function SetupWidgetPage() {
   return (
     <div className="mx-auto max-w-2xl py-8 px-4">
       {editing && <SetupBackButton />}
-      {!editing && <SetupWizard currentStep={5} />}
+      {!editing && <SetupWizard currentStep={6} />}
 
       <div className="space-y-6">
         <div>

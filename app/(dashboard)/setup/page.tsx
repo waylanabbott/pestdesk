@@ -12,6 +12,7 @@ import {
   Check,
   AlertCircle,
   Globe,
+  Building2,
 } from "lucide-react";
 
 export default async function SetupPage() {
@@ -27,8 +28,10 @@ export default async function SetupPage() {
   const hasCalendar = !!company.google_calendar_token;
 
   const hasImported = !!company.website_url || !!company.gbp_token;
+  const hasProfile = !!company.phone || !!company.address_city;
 
   if (!company.onboarding_complete) {
+    if (!hasProfile) redirect("/setup/profile");
     if (!hasImported) redirect("/setup/import");
     if (!hasPersona) redirect("/setup/persona");
     if (!hasServices) redirect("/setup/services");
@@ -37,6 +40,15 @@ export default async function SetupPage() {
   }
 
   const sections = [
+    {
+      href: "/setup/profile",
+      icon: Building2,
+      title: "Business Profile",
+      description: hasProfile
+        ? `${company.phone ?? "No phone"} · ${company.address_city ?? ""} ${company.address_state ?? ""}`.trim()
+        : "Phone, address, timezone, and tax rate",
+      done: hasProfile,
+    },
     {
       href: "/setup/import",
       icon: Globe,

@@ -190,7 +190,13 @@ export function ServicesForm({
   }, [supabase]);
 
   const openEditForm = useCallback((service: Service) => {
-    setEditingService({ ...service });
+    const raw = service as Service & { price_modifier_json?: Record<string, number> };
+    setEditingService({
+      ...service,
+      price_modifiers: service.price_modifiers ?? raw.price_modifier_json as Service["price_modifiers"] ?? { ...defaultModifiers },
+      service_category: service.service_category ?? "specialty",
+      recurring_price: service.recurring_price ?? null,
+    });
     setIsNew(false);
   }, []);
 

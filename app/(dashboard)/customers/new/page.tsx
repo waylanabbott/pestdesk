@@ -23,6 +23,13 @@ export default async function NewCustomerPage() {
   const availableLeads = (leads ?? []).filter((l) => !usedLeadIds.has(l.id));
 
   return (
-    <NewCustomerForm companyId={company.id} availableLeads={availableLeads} />
+    <NewCustomerForm
+      companyId={company.id}
+      availableLeads={availableLeads}
+      companyDefaults={{
+        city: company.address_city ?? "",
+        state: company.address_state ?? "",
+      }}
+    />
   );
 }

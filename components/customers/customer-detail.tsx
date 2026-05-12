@@ -98,7 +98,35 @@ interface Customer {
   card_on_file: boolean;
   card_last4: string | null;
   card_brand: string | null;
+  card_exp_month: number | null;
+  card_exp_year: number | null;
   stripe_customer_id: string | null;
+}
+
+function CardExpiryBadge({ month, year }: { month: number; year: number }) {
+  const now = new Date();
+  const cm = now.getMonth() + 1;
+  const cy = now.getFullYear();
+  const isExpired = year < cy || (year === cy && month < cm);
+  const isExpiringSoon =
+    !isExpired &&
+    (year < cy || (year === cy && month <= cm + 2));
+
+  if (isExpired) {
+    return (
+      <Badge variant="secondary" className="text-[10px] bg-red-100 text-red-800">
+        Expired
+      </Badge>
+    );
+  }
+  if (isExpiringSoon) {
+    return (
+      <Badge variant="secondary" className="text-[10px] bg-amber-100 text-amber-800">
+        Expiring soon
+      </Badge>
+    );
+  }
+  return null;
 }
 
 function svcName(s: ServiceRef | ServiceRef[] | null): string {
@@ -505,7 +533,7 @@ export function CustomerDetail({
                     label="Card on File"
                     value={
                       customer.card_on_file
-                        ? `${customer.card_brand ?? "Card"} ****${customer.card_last4 ?? "????"}`
+                        ? `${customer.card_brand ?? "Card"} ****${customer.card_last4 ?? "????"} ${customer.card_exp_month && customer.card_exp_year ? `(exp ${String(customer.card_exp_month).padStart(2, "0")}/${customer.card_exp_year})` : ""}`
                         : "No"
                     }
                   />
@@ -892,12 +920,27 @@ export function CustomerDetail({
               </CardHeader>
               <CardContent>
                 {customer.card_on_file ? (
-                  <div className="flex items-center gap-3">
-                    <CreditCard className="size-5 text-green-600" />
-                    <span className="text-sm">
-                      {customer.card_brand ?? "Card"} ending in{" "}
-                      {customer.card_last4 ?? "????"}
-                    </span>
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <CreditCard className="size-5 text-green-600" />
+                        <span className="text-sm">
+                          {customer.card_brand ?? "Card"} ending in{" "}
+                          {customer.card_last4 ?? "????"}
+                        </span>
+                      </div>
+                      {customer.card_exp_month && customer.card_exp_year && (
+                        <CardExpiryBadge
+                          month={customer.card_exp_month}
+                          year={customer.card_exp_year}
+                        />
+                      )}
+                    </div>
+                    {customer.card_exp_month && customer.card_exp_year && (
+                      <p className="text-xs text-muted-foreground">
+                        Expires {String(customer.card_exp_month).padStart(2, "0")}/{customer.card_exp_year}
+                      </p>
+                    )}
                   </div>
                 ) : (
                   <div className="flex items-center justify-between">

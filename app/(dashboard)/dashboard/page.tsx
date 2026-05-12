@@ -13,6 +13,7 @@ import {
   CalendarCheck,
   TrendingUp,
   AlertTriangle,
+  CreditCard,
   UserCheck,
   Clock,
   ArrowUpRight,
@@ -177,6 +178,32 @@ export default async function DashboardPage() {
     { name: "Scheduled", value: scheduledResult.count ?? 0, color: "#3b82f6" },
     { name: "Needs Scheduling", value: needsSchedulingCount, color: "#f59e0b" },
   ];
+
+  // Expiring cards (within 60 days)
+  const now = new Date();
+  const currentMonth = now.getMonth() + 1;
+  const currentYear = now.getFullYear();
+  const twoMonthsLater = new Date(now);
+  twoMonthsLater.setMonth(twoMonthsLater.getMonth() + 2);
+  const expMonth = twoMonthsLater.getMonth() + 1;
+  const expYear = twoMonthsLater.getFullYear();
+
+  const { data: expiringCardsRaw } = await supabase
+    .from("customers")
+    .select("id, first_name, last_name, card_brand, card_last4, card_exp_month, card_exp_year")
+    .eq("company_id", company.id)
+    .eq("card_on_file", true)
+    .not("card_exp_year", "is", null);
+
+  const expiringCards = (expiringCardsRaw ?? []).filter((c) => {
+    const ey = c.card_exp_year as number;
+    const em = c.card_exp_month as number;
+    if (ey < currentYear) return true;
+    if (ey === currentYear && em < currentMonth) return true;
+    if (ey < expYear) return true;
+    if (ey === expYear && em <= expMonth) return true;
+    return false;
+  });
 
   // Past due customers
   const today = new Date().toISOString().split("T")[0];
@@ -460,6 +487,73 @@ export default async function DashboardPage() {
                     <span className="text-sm font-semibold text-red-600">
                       ${c.totalOwed.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </span>
+                  </Link>
+                );
+              })}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Expiring cards */}
+      {expiringCards.length > 0 && (
+        <Card>
+          <CardHeader className="pb-3">
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-base">
+                Expiring Cards
+                <Badge variant="secondary" className="ml-2 text-[10px] bg-amber-100 text-amber-800">
+                  {expiringCards.length}
+                </Badge>
+              </CardTitle>
+              <Link
+                href="/customers"
+                className="text-xs font-medium text-primary hover:underline"
+              >
+                View customers
+              </Link>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-2">
+              {expiringCards.slice(0, 5).map((c) => {
+                const isExpired =
+                  (c.card_exp_year as number) < currentYear ||
+                  ((c.card_exp_year as number) === currentYear &&
+                    (c.card_exp_month as number) < currentMonth);
+                return (
+                  <Link
+                    key={c.id}
+                    href={`/customers/${c.id}`}
+                    className={`flex items-center justify-between rounded-lg border p-3 transition-colors hover:bg-muted/50 ${
+                      isExpired
+                        ? "border-red-100 bg-red-50/50"
+                        : "border-amber-100 bg-amber-50/50"
+                    }`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <CreditCard
+                        className={`size-4 ${isExpired ? "text-red-500" : "text-amber-500"}`}
+                      />
+                      <div>
+                        <p className="text-sm font-medium">
+                          {c.first_name} {c.last_name}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {c.card_brand ?? "Card"} ****{c.card_last4 ?? "????"}
+                        </p>
+                      </div>
+                    </div>
+                    <Badge
+                      variant="secondary"
+                      className={`text-[10px] ${
+                        isExpired
+                          ? "bg-red-100 text-red-800"
+                          : "bg-amber-100 text-amber-800"
+                      }`}
+                    >
+                      {isExpired ? "Expired" : `Exp ${c.card_exp_month}/${c.card_exp_year}`}
+                    </Badge>
                   </Link>
                 );
               })}

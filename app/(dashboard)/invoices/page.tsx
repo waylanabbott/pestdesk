@@ -1,7 +1,13 @@
 import { getCompanyForDashboard } from "@/lib/admin";
 import { InvoiceListClient } from "@/components/invoices/invoice-list-client";
+import { BillingPageClient } from "@/components/invoices/billing-page-client";
 
-export default async function InvoicesPage() {
+export default async function InvoicesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string }>;
+}) {
+  const { tab } = await searchParams;
   const { supabase, company } = await getCompanyForDashboard();
 
   // Mark overdue invoices
@@ -20,5 +26,9 @@ export default async function InvoicesPage() {
     .order("created_at", { ascending: false })
     .limit(200);
 
-  return <InvoiceListClient invoices={invoices ?? []} />;
+  return (
+    <BillingPageClient initialTab={tab ?? "invoices"}>
+      <InvoiceListClient invoices={invoices ?? []} />
+    </BillingPageClient>
+  );
 }

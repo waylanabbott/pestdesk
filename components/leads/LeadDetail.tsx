@@ -94,6 +94,7 @@ export function LeadDetail({ lead, messages, appointments }: LeadDetailProps) {
   const [contractResult, setContractResult] = useState<{
     sent: boolean;
     method?: string;
+    template?: string;
     error?: string;
   } | null>(null);
 
@@ -129,7 +130,7 @@ export function LeadDetail({ lead, messages, appointments }: LeadDetailProps) {
       });
       const data = await res.json();
       if (res.ok) {
-        setContractResult({ sent: true, method: data.method });
+        setContractResult({ sent: true, method: data.method, template: data.template });
       } else {
         setContractResult({ sent: false, error: data.error });
       }
@@ -254,7 +255,10 @@ export function LeadDetail({ lead, messages, appointments }: LeadDetailProps) {
             <p className="text-sm text-red-600">{contractResult.error}</p>
           ) : contractResult?.sent ? (
             <p className="text-sm text-muted-foreground">
-              Contract sent for signature
+              {contractResult.template && (
+                <span className="font-medium text-foreground">{contractResult.template}</span>
+              )}{" "}
+              sent for signature
               {contractResult.method === "sms"
                 ? " via text message"
                 : contractResult.method === "email"

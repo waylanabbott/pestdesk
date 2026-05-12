@@ -466,12 +466,13 @@ async function executeTool(
         );
       }
 
-      // Auto-send contract for signing if a template exists
+      // Auto-send contract for signing — picks the best template for the service
       if (customerId) {
         autoSendContract({
           companyId,
           customerId,
           servicePlanId: planId,
+          serviceName,
           customerPhone: leadPhone,
         }).catch((err) =>
           console.error("[booking] Auto-send contract failed:", err)

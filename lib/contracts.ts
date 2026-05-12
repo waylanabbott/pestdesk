@@ -10,28 +10,74 @@ function substituteVariables(
   });
 }
 
+const SERVICE_KEYWORDS: Record<string, string[]> = {
+  termite: ["termite", "wdo", "wood destroy"],
+  mosquito: ["mosquito", "tick", "outdoor", "yard"],
+  wildlife: ["wildlife", "animal", "raccoon", "squirrel", "bat", "rodent", "rat", "mouse", "opossum", "snake", "removal", "exclusion", "trapping"],
+  commercial: ["commercial", "business", "restaurant", "warehouse", "office", "ipm"],
+  "one-time": ["one-time", "one time", "single", "cleanout", "clean out", "move-in", "move in", "initial"],
+};
+
+function matchTemplate(
+  templates: { id: string; name: string; body_template: string; is_default: boolean }[],
+  serviceName: string
+): (typeof templates)[number] {
+  if (!serviceName || templates.length === 1) return templates[0];
+
+  const svcLower = serviceName.toLowerCase();
+
+  for (const [category, keywords] of Object.entries(SERVICE_KEYWORDS)) {
+    const serviceMatches = keywords.some((kw) => svcLower.includes(kw));
+    if (!serviceMatches) continue;
+
+    const matched = templates.find((t) => {
+      const tLower = t.name.toLowerCase();
+      return keywords.some((kw) => tLower.includes(kw));
+    });
+    if (matched) return matched;
+  }
+
+  const directMatch = templates.find((t) =>
+    t.name.toLowerCase().includes(svcLower) ||
+    svcLower.includes(t.name.toLowerCase().replace(/\s*(agreement|contract|plan|program)\s*/gi, "").trim())
+  );
+  if (directMatch) return directMatch;
+
+  const defaultTemplate = templates.find((t) => t.is_default);
+  if (defaultTemplate) return defaultTemplate;
+
+  const general = templates.find((t) => {
+    const n = t.name.toLowerCase();
+    return n.includes("general") || n.includes("standard") || n.includes("pest control");
+  });
+  if (general) return general;
+
+  return templates[0];
+}
+
 export async function autoSendContract(opts: {
   companyId: string;
   customerId: string;
   servicePlanId?: string | null;
+  serviceName?: string | null;
   customerPhone?: string | null;
   customerEmail?: string | null;
-}): Promise<{ sent: boolean; method?: "sms" | "email" | "both"; error?: string }> {
+}): Promise<{ sent: boolean; method?: "sms" | "email" | "both"; templateUsed?: string; error?: string }> {
   const supabase = createServiceClient();
 
-  const { data: template } = await supabase
+  const { data: allTemplates } = await supabase
     .from("contract_templates")
     .select("*")
     .eq("company_id", opts.companyId)
     .eq("active", true)
     .order("is_default", { ascending: false })
-    .order("created_at", { ascending: true })
-    .limit(1)
-    .single();
+    .order("created_at", { ascending: true });
 
-  if (!template) {
+  if (!allTemplates || allTemplates.length === 0) {
     return { sent: false, error: "no_template" };
   }
+
+  const template = matchTemplate(allTemplates, opts.serviceName || "");
 
   const [{ data: customer }, { data: company }] = await Promise.all([
     supabase.from("customers").select("*").eq("id", opts.customerId).single(),
@@ -41,7 +87,7 @@ export async function autoSendContract(opts: {
   if (!customer) return { sent: false, error: "customer_not_found" };
 
   let servicePlan = null;
-  let serviceName = "";
+  let serviceName = opts.serviceName || "";
   if (opts.servicePlanId) {
     const { data: plan } = await supabase
       .from("service_plans")
@@ -50,9 +96,10 @@ export async function autoSendContract(opts: {
       .single();
     servicePlan = plan;
     const svc = plan?.service;
-    serviceName = Array.isArray(svc)
+    const planServiceName = Array.isArray(svc)
       ? svc[0]?.name ?? ""
       : (svc as { name: string } | null)?.name ?? "";
+    if (planServiceName) serviceName = planServiceName;
   }
 
   const today = new Date();
@@ -122,7 +169,7 @@ export async function autoSendContract(opts: {
   const phone = opts.customerPhone || customer.phone;
   if (phone) {
     const smsBody =
-      `${companyName}: Your service agreement is ready to sign. ` +
+      `${companyName}: Your ${serviceName || "service"} agreement is ready to sign. ` +
       `Please review and sign here: ${signingUrl}`;
     const sid = await sendSms(phone, smsBody);
     sentSms = !!sid;
@@ -139,12 +186,12 @@ export async function autoSendContract(opts: {
       body: JSON.stringify({
         from: process.env.EMAIL_FROM || "PestDesk <noreply@getpestdesk.com>",
         to: email,
-        subject: `Service Agreement from ${companyName}`,
+        subject: `${serviceName || "Service"} Agreement from ${companyName}`,
         html: `
           <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto;">
-            <h2>Service Agreement</h2>
+            <h2>${serviceName || "Service"} Agreement</h2>
             <p>Hi ${customer.first_name},</p>
-            <p>${companyName} has sent you a service agreement to review and sign before your upcoming appointment.</p>
+            <p>${companyName} has sent you a ${serviceName ? serviceName.toLowerCase() + " " : ""}service agreement to review and sign before your upcoming appointment.</p>
             <p style="margin: 24px 0;">
               <a href="${signingUrl}" style="background-color: #16a34a; color: white; padding: 12px 24px; border-radius: 6px; text-decoration: none; font-weight: 600;">
                 Review &amp; Sign Agreement
@@ -171,7 +218,7 @@ export async function autoSendContract(opts: {
       .eq("id", agreement.id);
 
     const method = sentSms && sentEmail ? "both" : sentSms ? "sms" : "email";
-    return { sent: true, method };
+    return { sent: true, method, templateUsed: template.name };
   }
 
   return { sent: false, error: "no_contact_info" };

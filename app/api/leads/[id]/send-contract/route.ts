@@ -76,9 +76,20 @@ export async function POST(
       );
     }
 
+    let serviceName = "";
+    if (lead.quoted_service_id) {
+      const { data: service } = await supabase
+        .from("services")
+        .select("name")
+        .eq("id", lead.quoted_service_id)
+        .single();
+      serviceName = service?.name || "";
+    }
+
     const result = await autoSendContract({
       companyId: company.id,
       customerId,
+      serviceName,
       customerPhone: lead.homeowner_phone,
       customerEmail: lead.homeowner_email,
     });
@@ -102,7 +113,7 @@ export async function POST(
       );
     }
 
-    return NextResponse.json({ sent: true, method: result.method });
+    return NextResponse.json({ sent: true, method: result.method, template: result.templateUsed });
   } catch {
     return NextResponse.json({ error: "Internal error" }, { status: 500 });
   }

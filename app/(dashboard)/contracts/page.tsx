@@ -14,7 +14,23 @@ import {
   Search,
   Sparkles,
   Wand2,
+  Bug,
+  TreePine,
+  Building2,
+  SprayCan,
+  Squirrel,
+  ClipboardCheck,
+  type LucideIcon,
 } from "lucide-react";
+
+const TEMPLATE_ICONS: Record<string, LucideIcon> = {
+  bug: Bug,
+  "tree-pine": TreePine,
+  building: Building2,
+  "spray-can": SprayCan,
+  squirrel: Squirrel,
+  "clipboard-check": ClipboardCheck,
+};
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -769,8 +785,11 @@ export default function ContractsPage() {
               >
                 <CardContent className="flex flex-1 flex-col pt-6">
                   <div className="flex items-start gap-3">
-                    <div className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-muted text-2xl">
-                      {starter.icon}
+                    <div className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-neutral-900 text-white">
+                      {(() => {
+                        const Icon = TEMPLATE_ICONS[starter.icon] || FileText;
+                        return <Icon className="size-6" />;
+                      })()}
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-start justify-between gap-2">

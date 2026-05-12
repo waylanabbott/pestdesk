@@ -14,7 +14,7 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
     category: "Residential",
     description:
       "Standard recurring service contract covering common household pests — ants, roaches, spiders, and more.",
-    icon: "🏠",
+    icon: "bug",
     body: `PEST CONTROL SERVICE AGREEMENT
 
 This Pest Control Service Agreement ("Agreement") is entered into as of {{today_date}} by and between:
@@ -84,7 +84,7 @@ Date: {{today_date}}`,
     category: "Specialty",
     description:
       "Comprehensive termite inspection, treatment, and annual renewal contract with damage warranty.",
-    icon: "🪵",
+    icon: "tree-pine",
     body: `TERMITE TREATMENT & PROTECTION AGREEMENT
 
 This Termite Treatment & Protection Agreement ("Agreement") is entered into as of {{today_date}} by and between:
@@ -166,7 +166,7 @@ Date: {{today_date}}`,
     category: "Commercial",
     description:
       "Business-grade IPM contract with compliance documentation, logbook maintenance, and audit support.",
-    icon: "🏢",
+    icon: "building",
     body: `COMMERCIAL PEST MANAGEMENT AGREEMENT
 
 This Commercial Pest Management Agreement ("Agreement") is entered into as of {{today_date}} by and between:
@@ -254,7 +254,7 @@ Date: {{today_date}}`,
     category: "Seasonal",
     description:
       "Seasonal mosquito and outdoor pest treatment program with recurring yard treatments.",
-    icon: "🦟",
+    icon: "spray-can",
     body: `MOSQUITO & OUTDOOR PEST CONTROL AGREEMENT
 
 This Mosquito & Outdoor Pest Control Agreement ("Agreement") is entered into as of {{today_date}} by and between:
@@ -333,7 +333,7 @@ Date: {{today_date}}`,
     category: "Specialty",
     description:
       "One-time or recurring wildlife trapping, removal, and exclusion work with entry-point sealing.",
-    icon: "🦝",
+    icon: "squirrel",
     body: `WILDLIFE REMOVAL & EXCLUSION AGREEMENT
 
 This Wildlife Removal & Exclusion Agreement ("Agreement") is entered into as of {{today_date}} by and between:
@@ -423,7 +423,7 @@ Date: {{today_date}}`,
     category: "Residential",
     description:
       "Simple single-visit treatment contract for one-time pest control jobs — cleanouts, move-ins, events.",
-    icon: "📋",
+    icon: "clipboard-check",
     body: `ONE-TIME PEST CONTROL SERVICE AGREEMENT
 
 This One-Time Service Agreement ("Agreement") is entered into as of {{today_date}} by and between:

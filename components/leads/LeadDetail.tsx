@@ -124,7 +124,9 @@ export function LeadDetail({ lead, messages, appointments }: LeadDetailProps) {
               disabled={updating}
             >
               <SelectTrigger className="w-[160px]">
-                <SelectValue placeholder="Change status" />
+                <SelectValue placeholder="Change status">
+                  {STATUSES.find((s) => s.value === status)?.label ?? status}
+                </SelectValue>
               </SelectTrigger>
               <SelectContent>
                 {STATUSES.map((s) => (

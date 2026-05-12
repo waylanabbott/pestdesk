@@ -37,6 +37,7 @@ import {
 import { cn } from "@/lib/utils";
 import { describeRecurrence } from "@/lib/recurrence";
 import { VisitProducts } from "@/components/visits/visit-products";
+import { CustomerContracts } from "@/components/contracts/customer-contracts";
 
 interface Service {
   id: string;
@@ -323,6 +324,7 @@ export function CustomerDetail({
               {visits.length}
             </span>
           </TabsTrigger>
+          <TabsTrigger value="contracts">Contracts</TabsTrigger>
           <TabsTrigger value="billing">Billing</TabsTrigger>
         </TabsList>
 
@@ -918,6 +920,11 @@ export function CustomerDetail({
               ))
             )}
           </div>
+        </TabsContent>
+
+        {/* Contracts Tab */}
+        <TabsContent value="contracts">
+          <CustomerContracts customerId={customer.id} />
         </TabsContent>
 
         {/* Billing Tab */}

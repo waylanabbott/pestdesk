@@ -182,7 +182,11 @@ export function CustomerContracts({ customerId }: { customerId: string }) {
                 </Select>
                 {templates.length === 0 && (
                   <p className="mt-1 text-xs text-muted-foreground">
-                    No templates yet. Create one in Settings first.
+                    No templates yet.{" "}
+                    <a href="/contracts" className="text-primary underline">
+                      Create one in Contracts
+                    </a>{" "}
+                    first.
                   </p>
                 )}
               </div>

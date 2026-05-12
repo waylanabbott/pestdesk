@@ -7,7 +7,6 @@ import { ServiceAreaSection } from "./service-area-section";
 import { RouteZonesSection } from "./route-zones-section";
 import { FieldRoutesSection } from "./fieldroutes-section";
 import { ProductsSection } from "./products-section";
-import { ContractsSection } from "./contracts-section";
 import { DeleteAccountSection } from "./delete-account-section";
 import { getCompanyForDashboard } from "@/lib/admin";
 
@@ -51,8 +50,6 @@ export default async function SettingsPage() {
       />
 
       <ProductsSection />
-
-      <ContractsSection />
 
       <FieldRoutesSection
         companyId={company.id}

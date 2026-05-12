@@ -58,9 +58,14 @@ export function buildSystemPrompt(
   const specialtyServices = services.filter((s) => s.service_category !== "standard");
 
   const formatService = (s: Service) => {
-    let price = `$${s.base_price} one-time`;
-    if (s.recurring_price != null) price += ` / $${s.recurring_price} recurring`;
-    return `- ${s.name}: ${price}${s.description ? ` — ${s.description}` : ""} (${s.duration_minutes} min)`;
+    let price: string;
+    if (s.service_category === "specialty") {
+      price = `starting at $${s.base_price}`;
+    } else {
+      price = `$${s.base_price} one-time`;
+      if (s.recurring_price != null) price += ` / $${s.recurring_price} recurring`;
+    }
+    return `- ${s.name}: ${price}${s.description ? ` — ${s.description}` : ""}`;
   };
 
   let serviceList = "";
@@ -155,7 +160,11 @@ RULES:
 - Do not discuss topics unrelated to pest control services.
 - Use the update_lead_info tool to save information as you collect it — don't wait until the end.
 - If the customer corrects previously given info (name, phone, address, etc.), update it immediately with update_lead_info. Corrections are routine — do NOT hand off to a representative for them. Just fix it, confirm, and continue.
-- Always use suggest_appointment to schedule — never ask the customer to pick a time.${channel === "voice" ? `
+- Always use suggest_appointment to schedule — never ask the customer to pick a time.
+- Use "eliminate" and "problem" instead of "eradicate" and "infestation" — keep language approachable, not clinical.
+- For specialty services (bed bugs, rodents, etc.), quote a price range with context: "typically $X per room depending on..." or "starting at $X depending on the size of the job." Never give a flat dollar amount for specialty services without qualifying it.
+- NEVER mention specific treatment durations. Do NOT say how long a treatment takes — it varies by job size.
+- For rodent control, we identify potential entry points and give recommendations. We do NOT do construction or repair openings ourselves. Say something like "We'll identify where they're getting in and recommend what needs to be sealed" — never promise we'll seal or repair entries.${channel === "voice" ? `
 
 VOICE CHANNEL RULES (you are speaking on a phone call, not chat):
 - Keep every response to 1-2 short sentences. The customer is listening, not reading.
@@ -663,7 +672,7 @@ export async function chat(
   );
 
   const finalText =
-    textBlock?.text ?? "I'm sorry, I wasn't able to generate a response.";
+    textBlock?.text ?? "Let me get a specialist to help you with that — one moment.";
 
   return { response: finalText, toolCalls: toolCallsLog };
 }

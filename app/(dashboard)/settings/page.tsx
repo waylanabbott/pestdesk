@@ -6,6 +6,8 @@ import { ServicePitchSection } from "./service-pitch-section";
 import { ServiceAreaSection } from "./service-area-section";
 import { RouteZonesSection } from "./route-zones-section";
 import { FieldRoutesSection } from "./fieldroutes-section";
+import { ProductsSection } from "./products-section";
+import { DeleteAccountSection } from "./delete-account-section";
 import { getCompanyForDashboard } from "@/lib/admin";
 
 export default async function SettingsPage() {
@@ -47,6 +49,8 @@ export default async function SettingsPage() {
         initialContext={company.company_context ?? null}
       />
 
+      <ProductsSection />
+
       <FieldRoutesSection
         companyId={company.id}
         initialSubdomain={company.pestroutes_subdomain ?? null}
@@ -60,6 +64,8 @@ export default async function SettingsPage() {
         hasSubscription={!!company.stripe_subscription_id}
         hasCustomer={!!company.stripe_customer_id}
       />
+
+      <DeleteAccountSection companyName={company.name ?? "this company"} />
 
       <div className="flex gap-4 text-xs text-muted-foreground">
         <Link href="/tos" className="hover:underline">Terms of Service</Link>

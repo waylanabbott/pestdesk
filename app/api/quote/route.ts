@@ -20,11 +20,15 @@ export async function OPTIONS() {
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { company_id, name, phone, pest_type, details } = body;
+    const { company_id, name, phone, pest_type, home_size, details } = body;
 
     if (!company_id || !phone || !pest_type) {
       return json({ error: "company_id, phone, and pest_type are required" }, 400);
     }
+
+    // Normalize phone to E.164 for Twilio
+    const digits = phone.replace(/\D/g, "");
+    const e164Phone = digits.length === 10 ? `+1${digits}` : digits.startsWith("1") && digits.length === 11 ? `+${digits}` : `+${digits}`;
 
     const supabase = createServiceClient();
 
@@ -42,14 +46,16 @@ export async function POST(request: Request) {
       .from("leads")
       .insert({
         company_id,
-        channel: "form",
+        channel: "chat",
         status: "new",
         homeowner_name: name || null,
-        homeowner_phone: phone,
+        homeowner_phone: e164Phone,
         pest_type,
-        summary: details
-          ? `Quote form: ${pest_type}. Details: ${details}`
-          : `Quote form: ${pest_type}`,
+        summary: [
+          `Quote form: ${pest_type}`,
+          home_size ? `Home: ${home_size}` : null,
+          details ? `Details: ${details}` : null,
+        ].filter(Boolean).join(". "),
       })
       .select("id")
       .single();
@@ -91,7 +97,7 @@ export async function POST(request: Request) {
         `Give us a call at 702-746-6612 or reply here and a team member will follow up shortly.`;
     }
 
-    await sendSms(phone, smsBody);
+    await sendSms(e164Phone, smsBody);
 
     return json({ success: true, lead_id: lead.id });
   } catch (err) {

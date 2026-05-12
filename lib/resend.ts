@@ -318,6 +318,7 @@ export async function sendInvoiceEmail(
     additional_info: InvoiceEmailAdditionalInfo | null;
     created_at: string;
     line_items: { description: string; quantity: number; unit_price: number; total: number }[];
+    payment_token?: string | null;
   },
   company: { name: string; phone: string | null; logo_url: string | null }
 ) {
@@ -432,6 +433,15 @@ export async function sendInvoiceEmail(
       ${locationsHtml}
       ${cautionHtml}
       ${invoiceItemsHtml}
+
+      ${invoice.payment_token && amountDue > 0 ? `
+      <div style="text-align:center; margin: 20px 0;">
+        <a href="${process.env.NEXT_PUBLIC_APP_URL ?? "https://pestdesk.vercel.app"}/pay/${invoice.payment_token}" style="display:inline-block; background:#16a34a; color:#fff; padding:14px 40px; border-radius:6px; font-size:16px; font-weight:700; text-decoration:none;">
+          Pay $${amountDue.toFixed(2)} Now
+        </a>
+        <p style="margin-top:8px; font-size:12px; color:#71717a;">Secure payment via Stripe</p>
+      </div>
+      ` : ""}
 
       <p style="text-align:center; color:#71717a; font-size:12px; margin-top:24px;">
         Sent by ${e(company.name)} via PestDesk

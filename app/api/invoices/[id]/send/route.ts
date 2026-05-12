@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { sendInvoiceEmail } from "@/lib/resend";
 import {
-  isConnectConfigured,
   createStripeInvoice,
   sendStripeInvoice,
   finalizeStripeInvoice,
@@ -54,13 +53,13 @@ export async function POST(
 
     const { data: company } = await svc
       .from("companies")
-      .select("name, phone, logo_url")
+      .select("name, phone, logo_url, stripe_connect_account_id")
       .eq("id", companyId)
       .single();
 
+    const connectedAccountId = company?.stripe_connect_account_id;
     const now = new Date().toISOString();
 
-    // Primary: send invoice via email (always works, no Stripe needed)
     const emailResult = await sendInvoiceEmail(
       {
         name: `${customer.first_name} ${customer.last_name}`,
@@ -83,6 +82,7 @@ export async function POST(
           unit_price: li.unit_price,
           total: li.total,
         })),
+        payment_token: invoice.payment_token,
       },
       {
         name: company?.name || "Your pest control company",
@@ -91,21 +91,23 @@ export async function POST(
       }
     );
 
-    // Optional: also create/send via Stripe if configured (adds "Pay Now" link)
-    if (isConnectConfigured() && customer.stripe_customer_id) {
+    if (connectedAccountId && customer.stripe_customer_id) {
       try {
         let stripeInvoice;
         if (!invoice.stripe_invoice_id) {
-          stripeInvoice = await createStripeInvoice({
-            stripeCustomerId: customer.stripe_customer_id,
-            lineItems: (lineItems ?? []).map((li) => ({
-              description: li.description,
-              amount: li.unit_price,
-              quantity: li.quantity,
-            })),
-            dueDate: invoice.due_date ? new Date(invoice.due_date) : undefined,
-            memo: invoice.notes || undefined,
-          });
+          stripeInvoice = await createStripeInvoice(
+            {
+              stripeCustomerId: customer.stripe_customer_id,
+              lineItems: (lineItems ?? []).map((li) => ({
+                description: li.description,
+                amount: li.unit_price,
+                quantity: li.quantity,
+              })),
+              dueDate: invoice.due_date ? new Date(invoice.due_date) : undefined,
+              memo: invoice.notes || undefined,
+            },
+            connectedAccountId
+          );
 
           await svc
             .from("invoices")
@@ -115,8 +117,8 @@ export async function POST(
           stripeInvoice = { id: invoice.stripe_invoice_id };
         }
 
-        await finalizeStripeInvoice(stripeInvoice.id);
-        await sendStripeInvoice(stripeInvoice.id);
+        await finalizeStripeInvoice(stripeInvoice.id, connectedAccountId);
+        await sendStripeInvoice(stripeInvoice.id, connectedAccountId);
       } catch (err) {
         console.error("[invoice-send] Stripe send failed (email still sent):", err);
       }

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
-import { isConnectConfigured, voidStripeInvoice } from "@/lib/stripe-connect";
+import { voidStripeInvoice } from "@/lib/stripe-connect";
 
 async function getCompanyId(supabase: Awaited<ReturnType<typeof createClient>>, userId: string) {
   const { data } = await supabase.from("companies").select("id").eq("user_id", userId).single();
@@ -35,11 +35,19 @@ export async function POST(
       return NextResponse.json({ error: "Cannot void " + invoice.status + " invoice" }, { status: 400 });
     }
 
-    if (isConnectConfigured() && invoice.stripe_invoice_id) {
-      try {
-        await voidStripeInvoice(invoice.stripe_invoice_id);
-      } catch (err) {
-        console.error("[invoice-void] Stripe void failed:", err);
+    if (invoice.stripe_invoice_id) {
+      const { data: company } = await svc
+        .from("companies")
+        .select("stripe_connect_account_id")
+        .eq("id", companyId)
+        .single();
+
+      if (company?.stripe_connect_account_id) {
+        try {
+          await voidStripeInvoice(invoice.stripe_invoice_id, company.stripe_connect_account_id);
+        } catch (err) {
+          console.error("[invoice-void] Stripe void failed:", err);
+        }
       }
     }
 

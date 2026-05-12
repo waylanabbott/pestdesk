@@ -52,6 +52,10 @@ export async function updateSession(request: NextRequest) {
     path.startsWith("/tos") ||
     path.startsWith("/privacy") ||
     path.startsWith("/api/cron") ||
+    path.startsWith("/pay/") ||
+    path.startsWith("/api/pay/") ||
+    path.startsWith("/sign/") ||
+    path.startsWith("/api/stripe-connect/webhook") ||
     (path === "/api/leads" && request.method === "POST");
 
   if (!user && !isPublicRoute) {

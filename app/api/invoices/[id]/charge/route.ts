@@ -1,10 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
-import {
-  isConnectConfigured,
-  chargeCustomer,
-  chargeInvoiceNow,
-} from "@/lib/stripe-connect";
+import { chargeCustomer, chargeInvoiceNow } from "@/lib/stripe-connect";
 
 async function getCompanyId(supabase: Awaited<ReturnType<typeof createClient>>, userId: string) {
   const { data } = await supabase.from("companies").select("id").eq("user_id", userId).single();
@@ -39,8 +35,15 @@ export async function POST(
       return NextResponse.json({ error: "Invoice already " + invoice.status }, { status: 400 });
     }
 
-    if (!isConnectConfigured()) {
-      return NextResponse.json({ error: "Stripe Connect not configured" }, { status: 400 });
+    const { data: company } = await svc
+      .from("companies")
+      .select("stripe_connect_account_id")
+      .eq("id", companyId)
+      .single();
+
+    const connectedAccountId = company?.stripe_connect_account_id;
+    if (!connectedAccountId) {
+      return NextResponse.json({ error: "Connect Stripe in Settings to charge cards" }, { status: 400 });
     }
 
     const customer = Array.isArray(invoice.customer) ? invoice.customer[0] : invoice.customer;
@@ -57,7 +60,11 @@ export async function POST(
 
     try {
       if (invoice.stripe_invoice_id) {
-        const result = await chargeInvoiceNow(customer.stripe_customer_id, invoice.stripe_invoice_id);
+        const result = await chargeInvoiceNow(
+          customer.stripe_customer_id,
+          invoice.stripe_invoice_id,
+          connectedAccountId
+        );
         const pi = (result as unknown as Record<string, unknown>).payment_intent;
         paymentIntentId = typeof pi === "string"
           ? pi
@@ -66,7 +73,8 @@ export async function POST(
         const result = await chargeCustomer(
           customer.stripe_customer_id,
           invoice.total,
-          `Invoice ${invoice.invoice_number}`
+          `Invoice ${invoice.invoice_number}`,
+          connectedAccountId
         );
         paymentIntentId = result.id;
       }

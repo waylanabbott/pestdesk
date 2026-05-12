@@ -1,0 +1,64 @@
+import { NextRequest, NextResponse } from "next/server";
+import { createServiceClient } from "@/lib/supabase/server";
+import { retrievePaymentIntent } from "@/lib/stripe-connect";
+
+export async function POST(request: NextRequest) {
+  try {
+    const { paymentToken } = await request.json();
+    if (!paymentToken) {
+      return NextResponse.json(
+        { error: "Missing payment token" },
+        { status: 400 }
+      );
+    }
+
+    const supabase = createServiceClient();
+
+    const { data: invoice } = await supabase
+      .from("invoices")
+      .select(
+        "id, stripe_payment_intent_id, status, companies!inner(stripe_connect_account_id)"
+      )
+      .eq("payment_token", paymentToken)
+      .single();
+
+    if (!invoice || !invoice.stripe_payment_intent_id) {
+      return NextResponse.json(
+        { error: "Invoice not found" },
+        { status: 404 }
+      );
+    }
+
+    if (invoice.status === "paid") {
+      return NextResponse.json({ status: "already_paid" });
+    }
+
+    const connectedAccountId = (invoice.companies as any)
+      ?.stripe_connect_account_id;
+
+    const pi = await retrievePaymentIntent(
+      invoice.stripe_payment_intent_id,
+      connectedAccountId
+    );
+
+    if (pi.status === "succeeded") {
+      await supabase
+        .from("invoices")
+        .update({
+          status: "paid",
+          amount_paid: (pi.amount ?? 0) / 100,
+          paid_at: new Date().toISOString(),
+        })
+        .eq("id", invoice.id);
+
+      return NextResponse.json({ status: "paid" });
+    }
+
+    return NextResponse.json({ status: pi.status });
+  } catch {
+    return NextResponse.json(
+      { error: "Internal error" },
+      { status: 500 }
+    );
+  }
+}

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { sendSms } from "@/lib/twilio";
 
 async function getCompanyId(
   supabase: Awaited<ReturnType<typeof createClient>>,
@@ -173,6 +174,62 @@ export async function POST(request: Request) {
 
     if (error)
       return NextResponse.json({ error: "Insert failed" }, { status: 500 });
+
+    if (body.send) {
+      const baseUrl =
+        process.env.NEXT_PUBLIC_APP_URL ||
+        (process.env.VERCEL_URL
+          ? `https://${process.env.VERCEL_URL}`
+          : "http://localhost:3000");
+      const signingUrl = `${baseUrl}/sign/${agreement.signing_token}`;
+      const companyName = company?.name || "Your pest control company";
+
+      let sentSms = false;
+      let sentEmail = false;
+
+      if (customer.phone) {
+        const smsBody =
+          `${companyName}: Your ${serviceName || "service"} agreement is ready to sign. ` +
+          `Please review and sign here: ${signingUrl}`;
+        const sid = await sendSms(customer.phone, smsBody);
+        sentSms = !!sid;
+      }
+
+      if (customer.email) {
+        const emailRes = await fetch("https://api.resend.com/emails", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            from:
+              process.env.EMAIL_FROM || "PestDesk <noreply@getpestdesk.com>",
+            to: customer.email,
+            subject: `${serviceName || "Service"} Agreement from ${companyName}`,
+            html: `<div style="font-family:sans-serif;max-width:600px;margin:0 auto;"><h2>${serviceName || "Service"} Agreement</h2><p>Hi ${customer.first_name},</p><p>${companyName} has sent you a service agreement to review and sign.</p><p style="margin:24px 0;"><a href="${signingUrl}" style="background-color:#16a34a;color:white;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:600;">Review &amp; Sign Agreement</a></p><p style="color:#6b7280;font-size:14px;">If the button doesn't work, copy and paste this link: ${signingUrl}</p></div>`,
+          }),
+        });
+        sentEmail = emailRes.ok;
+      }
+
+      if (sentSms || sentEmail) {
+        await supabase
+          .from("service_agreements")
+          .update({
+            status: "sent",
+            sent_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", agreement.id);
+
+        const method =
+          sentSms && sentEmail ? "both" : sentSms ? "sms" : "email";
+        return NextResponse.json({ ...agreement, status: "sent", method });
+      }
+
+      return NextResponse.json({ ...agreement, error: "no_contact_info" });
+    }
 
     return NextResponse.json(agreement);
   } catch {

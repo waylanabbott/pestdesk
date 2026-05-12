@@ -20,6 +20,8 @@ import {
   SprayCan,
   Squirrel,
   ClipboardCheck,
+  Send,
+  CheckCircle2,
   type LucideIcon,
 } from "lucide-react";
 
@@ -108,6 +110,18 @@ interface Template {
   active: boolean;
 }
 
+interface CustomerRecord {
+  id: string;
+  first_name: string;
+  last_name: string;
+  email: string | null;
+  phone: string | null;
+  address_line1: string;
+  address_city: string;
+  address_state: string;
+  address_zip: string;
+}
+
 type View = "list" | "edit" | "preview-starter";
 
 const CATEGORIES = [
@@ -135,6 +149,15 @@ export default function ContractsPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [customers, setCustomers] = useState<CustomerRecord[]>([]);
+  const [selectedCustomer, setSelectedCustomer] = useState<CustomerRecord | null>(null);
+  const [customerSearch, setCustomerSearch] = useState("");
+  const [sending, setSending] = useState(false);
+  const [sendResult, setSendResult] = useState<{
+    sent: boolean;
+    method?: string;
+    error?: string;
+  } | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
@@ -157,23 +180,18 @@ export default function ContractsPage() {
         .single();
       if (company) setCompanyInfo(company);
     });
+
+    fetch("/api/customers")
+      .then((r) => r.json())
+      .then((data) => {
+        if (Array.isArray(data)) setCustomers(data);
+      });
   }, []);
 
   const autoFillVars = useMemo(() => {
-    if (!autoFilled || !companyInfo) return null;
+    if (!autoFilled && !selectedCustomer) return null;
     const today = new Date();
     const vars: Record<string, string> = {
-      company_name: companyInfo.name || "",
-      company_phone: companyInfo.phone || "",
-      company_email: companyInfo.email || "",
-      company_address: [
-        companyInfo.address_line1,
-        companyInfo.address_city,
-        companyInfo.address_state,
-        companyInfo.address_zip,
-      ]
-        .filter(Boolean)
-        .join(", "),
       today_date: today.toLocaleDateString("en-US", {
         month: "long",
         day: "numeric",
@@ -181,8 +199,37 @@ export default function ContractsPage() {
       }),
       start_date: today.toISOString().split("T")[0],
     };
+    if (companyInfo) {
+      vars.company_name = companyInfo.name || "";
+      vars.company_phone = companyInfo.phone || "";
+      vars.company_email = companyInfo.email || "";
+      vars.company_address = [
+        companyInfo.address_line1,
+        companyInfo.address_city,
+        companyInfo.address_state,
+        companyInfo.address_zip,
+      ]
+        .filter(Boolean)
+        .join(", ");
+    }
+    if (selectedCustomer) {
+      vars.customer_name =
+        `${selectedCustomer.first_name} ${selectedCustomer.last_name}`.trim();
+      vars.customer_first_name = selectedCustomer.first_name || "";
+      vars.customer_last_name = selectedCustomer.last_name || "";
+      vars.customer_address = [
+        selectedCustomer.address_line1,
+        selectedCustomer.address_city,
+        selectedCustomer.address_state,
+        selectedCustomer.address_zip,
+      ]
+        .filter(Boolean)
+        .join(", ");
+      vars.customer_phone = selectedCustomer.phone || "";
+      vars.customer_email = selectedCustomer.email || "";
+    }
     return vars;
-  }, [autoFilled, companyInfo]);
+  }, [autoFilled, companyInfo, selectedCustomer]);
 
   function openNew() {
     setEditingId(null);
@@ -190,6 +237,9 @@ export default function ContractsPage() {
     setBodyTemplate("");
     setPreviewMode(false);
     setAutoFilled(false);
+    setSelectedCustomer(null);
+    setCustomerSearch("");
+    setSendResult(null);
     setView("edit");
   }
 
@@ -199,6 +249,9 @@ export default function ContractsPage() {
     setBodyTemplate(t.body_template);
     setPreviewMode(true);
     setAutoFilled(false);
+    setSelectedCustomer(null);
+    setCustomerSearch("");
+    setSendResult(null);
     setView("edit");
   }
 
@@ -283,10 +336,50 @@ export default function ContractsPage() {
     }
   }
 
+  async function handleSendToCustomer() {
+    if (!selectedCustomer || !editingId) return;
+    setSending(true);
+    setSendResult(null);
+    try {
+      const res = await fetch("/api/service-agreements", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          template_id: editingId,
+          customer_id: selectedCustomer.id,
+          send: true,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.method) {
+        setSendResult({ sent: true, method: data.method });
+      } else {
+        setSendResult({ sent: false, error: data.error || "Failed to send" });
+      }
+    } catch {
+      setSendResult({ sent: false, error: "Something went wrong" });
+    } finally {
+      setSending(false);
+    }
+  }
+
   const previewHtml = useMemo(
     () => renderPreview(bodyTemplate, autoFillVars),
     [bodyTemplate, autoFillVars]
   );
+
+  const filteredCustomers = useMemo(() => {
+    if (!customerSearch) return [];
+    const q = customerSearch.toLowerCase();
+    return customers
+      .filter(
+        (c) =>
+          `${c.first_name} ${c.last_name}`.toLowerCase().includes(q) ||
+          (c.email && c.email.toLowerCase().includes(q)) ||
+          (c.phone && c.phone.includes(q))
+      )
+      .slice(0, 8);
+  }, [customers, customerSearch]);
 
   const filteredStarters = STARTER_TEMPLATES.filter((s) => {
     const matchesSearch =
@@ -449,6 +542,9 @@ export default function ContractsPage() {
             size="sm"
             onClick={() => {
               setAutoFilled(false);
+              setSelectedCustomer(null);
+              setCustomerSearch("");
+              setSendResult(null);
               setView("list");
             }}
           >
@@ -580,6 +676,9 @@ export default function ContractsPage() {
                 onClick={() => {
                   setAutoFilled(false);
                   setSaveError(null);
+                  setSelectedCustomer(null);
+                  setCustomerSearch("");
+                  setSendResult(null);
                   setView("list");
                 }}
               >
@@ -644,6 +743,142 @@ export default function ContractsPage() {
                   <p>
                     Customers receive a link to review and sign electronically.
                   </p>
+                </CardContent>
+              </Card>
+            )}
+
+            {editingId && (
+              <Card>
+                <CardHeader className="pb-3">
+                  <CardTitle className="flex items-center gap-2 text-sm">
+                    <Send className="size-4" />
+                    Send to Customer
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  {sendResult?.sent ? (
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-2 text-green-600">
+                        <CheckCircle2 className="size-4" />
+                        <span className="text-sm font-medium">
+                          Agreement Sent
+                        </span>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        Sent to {selectedCustomer?.first_name}{" "}
+                        {selectedCustomer?.last_name} via{" "}
+                        {sendResult.method === "both"
+                          ? "text and email"
+                          : sendResult.method === "sms"
+                            ? "text message"
+                            : "email"}
+                      </p>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="w-full"
+                        onClick={() => {
+                          setSendResult(null);
+                          setSelectedCustomer(null);
+                          setCustomerSearch("");
+                        }}
+                      >
+                        Send to Another
+                      </Button>
+                    </div>
+                  ) : selectedCustomer ? (
+                    <div className="space-y-3">
+                      <div className="space-y-1 rounded-lg border p-3">
+                        <div className="flex items-center justify-between">
+                          <p className="text-sm font-medium">
+                            {selectedCustomer.first_name}{" "}
+                            {selectedCustomer.last_name}
+                          </p>
+                          <button
+                            className="text-xs text-muted-foreground hover:text-foreground"
+                            onClick={() => {
+                              setSelectedCustomer(null);
+                              setCustomerSearch("");
+                              setSendResult(null);
+                            }}
+                          >
+                            Change
+                          </button>
+                        </div>
+                        {selectedCustomer.phone && (
+                          <p className="text-xs text-muted-foreground">
+                            {selectedCustomer.phone}
+                          </p>
+                        )}
+                        {selectedCustomer.email && (
+                          <p className="text-xs text-muted-foreground">
+                            {selectedCustomer.email}
+                          </p>
+                        )}
+                      </div>
+                      {sendResult?.error && (
+                        <p className="text-xs text-red-600">
+                          {sendResult.error}
+                        </p>
+                      )}
+                      <Button
+                        size="sm"
+                        className="w-full"
+                        onClick={handleSendToCustomer}
+                        disabled={sending}
+                      >
+                        {sending ? (
+                          <Loader2 className="mr-1.5 size-3 animate-spin" />
+                        ) : (
+                          <Send className="mr-1.5 size-3" />
+                        )}
+                        Send to {selectedCustomer.first_name}
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      <Input
+                        value={customerSearch}
+                        onChange={(e) => setCustomerSearch(e.target.value)}
+                        placeholder="Search customers..."
+                        className="h-8 text-sm"
+                      />
+                      {customerSearch && (
+                        <div className="max-h-[200px] overflow-y-auto rounded-md border">
+                          {filteredCustomers.length > 0 ? (
+                            filteredCustomers.map((c) => (
+                              <button
+                                key={c.id}
+                                className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm transition-colors hover:bg-muted"
+                                onClick={() => {
+                                  setSelectedCustomer(c);
+                                  setCustomerSearch("");
+                                  setPreviewMode(true);
+                                  setAutoFilled(true);
+                                }}
+                              >
+                                <div className="min-w-0 flex-1">
+                                  <p className="truncate font-medium">
+                                    {c.first_name} {c.last_name}
+                                  </p>
+                                  <p className="truncate text-xs text-muted-foreground">
+                                    {c.email || c.phone || "No contact info"}
+                                  </p>
+                                </div>
+                              </button>
+                            ))
+                          ) : (
+                            <p className="px-3 py-2 text-xs text-muted-foreground">
+                              No matching customers
+                            </p>
+                          )}
+                        </div>
+                      )}
+                      <p className="text-xs text-muted-foreground">
+                        Select a customer to preview and send this agreement
+                      </p>
+                    </div>
+                  )}
                 </CardContent>
               </Card>
             )}

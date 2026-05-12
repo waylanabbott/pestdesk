@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
-import { chargeCustomer, isConnectConfigured } from "@/lib/stripe-connect";
+import { chargeCustomer } from "@/lib/stripe-connect";
 import { sendReminderSms } from "@/lib/twilio";
+import { sendInvoiceEmail } from "@/lib/resend";
 import { calculateNextServiceDate, formatDateStr } from "@/lib/scheduling";
 
 export async function PATCH(
@@ -42,9 +43,18 @@ export async function PATCH(
 
     const { data: customer } = await supabase
       .from("customers")
-      .select("*, company:companies(name, phone)")
+      .select("*, company:companies(name, phone, stripe_connect_account_id, logo_url, default_tax_rate)")
       .eq("id", customerId)
       .single();
+
+    const companyData = customer?.company as unknown as {
+      name: string;
+      phone: string | null;
+      stripe_connect_account_id: string | null;
+      logo_url: string | null;
+      default_tax_rate: number | null;
+    };
+    const connectedAccountId = companyData?.stripe_connect_account_id;
 
     let chargeResult = null;
 
@@ -60,7 +70,7 @@ export async function PATCH(
           plan.auto_charge &&
           customer?.stripe_customer_id &&
           plan.price > 0 &&
-          isConnectConfigured()
+          connectedAccountId
         ) {
           try {
             const serviceName =
@@ -69,7 +79,8 @@ export async function PATCH(
             chargeResult = await chargeCustomer(
               customer.stripe_customer_id,
               plan.price,
-              `${serviceName} - ${customer.first_name} ${customer.last_name}`
+              `${serviceName} - ${customer.first_name} ${customer.last_name}`,
+              connectedAccountId
             );
 
             await supabase
@@ -114,8 +125,7 @@ export async function PATCH(
       }
     }
 
-    // Auto-create draft invoice
-    const amount = visit.amount_charged ?? (visit.service_plan_id ? null : null);
+    const amount = visit.amount_charged ?? null;
     const serviceName = (visit.service as unknown as { name: string })?.name || "Pest Control Service";
     if (visit.company_id) {
       try {
@@ -127,6 +137,9 @@ export async function PATCH(
           : amount ?? 0;
 
         if (price > 0) {
+          const taxRate = companyData?.default_tax_rate ?? 0;
+          const taxAmount = price * taxRate;
+          const total = price + taxAmount;
           const dueDate = new Date();
           dueDate.setDate(dueDate.getDate() + 30);
 
@@ -139,8 +152,10 @@ export async function PATCH(
               invoice_number: invoiceNumber,
               status: chargeResult ? "paid" : "draft",
               subtotal: price,
-              total: price,
-              amount_paid: chargeResult ? price : 0,
+              tax_rate: taxRate,
+              tax_amount: taxAmount,
+              total,
+              amount_paid: chargeResult ? total : 0,
               payment_method: chargeResult ? "card" : null,
               paid_at: chargeResult ? now : null,
               due_date: dueDate.toISOString().split("T")[0],
@@ -162,6 +177,51 @@ export async function PATCH(
               .from("service_visits")
               .update({ invoice_sent: true })
               .eq("id", visitId);
+
+            // Auto-send invoice email if customer has email and invoice isn't already paid
+            if (!chargeResult && customer?.email) {
+              try {
+                await sendInvoiceEmail(
+                  {
+                    name: `${customer.first_name} ${customer.last_name}`,
+                    email: customer.email,
+                  },
+                  {
+                    invoice_number: invoiceNumber,
+                    total,
+                    subtotal: price,
+                    tax_rate: taxRate,
+                    tax_amount: taxAmount,
+                    amount_paid: 0,
+                    due_date: dueDate.toISOString().split("T")[0],
+                    notes: null,
+                    additional_info: null,
+                    created_at: now,
+                    line_items: [
+                      {
+                        description: `${serviceName} — ${visit.scheduled_date}`,
+                        quantity: 1,
+                        unit_price: price,
+                        total: price,
+                      },
+                    ],
+                    payment_token: invoice.payment_token,
+                  },
+                  {
+                    name: companyData?.name || "Your pest control company",
+                    phone: companyData?.phone || null,
+                    logo_url: companyData?.logo_url || null,
+                  }
+                );
+
+                await svc
+                  .from("invoices")
+                  .update({ status: "sent", sent_at: now, updated_at: now })
+                  .eq("id", invoice.id);
+              } catch (err) {
+                console.error("[visit-complete] Auto-send invoice email failed:", err);
+              }
+            }
           }
         }
       } catch (err) {
@@ -170,10 +230,6 @@ export async function PATCH(
     }
 
     if (customer?.phone) {
-      const companyData = customer.company as unknown as {
-        name: string;
-        phone: string | null;
-      };
       try {
         await sendReminderSms(customer.phone, {
           companyName: companyData?.name || "Your pest control company",

@@ -1,17 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { isConnectConfigured } from "@/lib/stripe-connect";
 import Stripe from "stripe";
-
-let _stripe: Stripe | null = null;
-function getStripe(): Stripe {
-  if (!_stripe) {
-    _stripe = new Stripe(process.env.STRIPE_CONNECT_SECRET_KEY!, {
-      apiVersion: "2026-04-22.dahlia",
-    });
-  }
-  return _stripe;
-}
 
 export async function POST(
   request: Request,
@@ -19,13 +8,6 @@ export async function POST(
 ) {
   const { id: customerId } = await params;
   try {
-    if (!isConnectConfigured()) {
-      return NextResponse.json(
-        { error: "Stripe Connect not configured" },
-        { status: 503 }
-      );
-    }
-
     const supabase = await createClient();
     const {
       data: { user },
@@ -36,21 +18,20 @@ export async function POST(
 
     const { data: customer } = await supabase
       .from("customers")
-      .select("stripe_customer_id, company_id")
+      .select("stripe_customer_id, company_id, companies!inner(stripe_connect_account_id)")
       .eq("id", customerId)
       .single();
 
     if (!customer)
       return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-    const { data: company } = await supabase
-      .from("companies")
-      .select("id")
-      .eq("user_id", user.id)
-      .single();
-
-    if (!company || company.id !== customer.company_id)
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    const connectedAccountId = (customer.companies as any)?.stripe_connect_account_id;
+    if (!connectedAccountId) {
+      return NextResponse.json(
+        { error: "Stripe not connected" },
+        { status: 400 }
+      );
+    }
 
     if (!customer.stripe_customer_id) {
       return NextResponse.json(
@@ -59,11 +40,19 @@ export async function POST(
       );
     }
 
-    const stripe = getStripe();
-    const paymentMethods = await stripe.paymentMethods.list({
-      customer: customer.stripe_customer_id,
-      type: "card",
-    });
+    const key = process.env.STRIPE_SECRET_KEY;
+    if (!key) {
+      return NextResponse.json(
+        { error: "Stripe not configured" },
+        { status: 503 }
+      );
+    }
+
+    const stripe = new Stripe(key, { apiVersion: "2026-04-22.dahlia" });
+    const paymentMethods = await stripe.paymentMethods.list(
+      { customer: customer.stripe_customer_id, type: "card" },
+      { stripeAccount: connectedAccountId }
+    );
 
     if (!paymentMethods.data.length) {
       return NextResponse.json(

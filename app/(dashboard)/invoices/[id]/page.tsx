@@ -1,7 +1,6 @@
 import { notFound } from "next/navigation";
 import { getCompanyForDashboard } from "@/lib/admin";
 import { InvoiceDetailClient } from "@/components/invoices/invoice-detail-client";
-import { isConnectConfigured } from "@/lib/stripe-connect";
 
 export default async function InvoiceDetailPage({
   params,
@@ -31,7 +30,7 @@ export default async function InvoiceDetailPage({
     <InvoiceDetailClient
       invoice={invoice}
       lineItems={lineItems ?? []}
-      stripeEnabled={isConnectConfigured()}
+      stripeEnabled={!!company.stripe_connect_account_id}
       companyName={company.name}
       companyPhone={company.phone ?? null}
     />

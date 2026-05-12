@@ -38,6 +38,7 @@ import { cn } from "@/lib/utils";
 import { describeRecurrence } from "@/lib/recurrence";
 import { VisitProducts } from "@/components/visits/visit-products";
 import { CustomerContracts } from "@/components/contracts/customer-contracts";
+import { CardOnFileForm } from "@/components/customers/card-on-file-form";
 
 interface Service {
   id: string;
@@ -935,44 +936,30 @@ export function CustomerDetail({
                 <CardTitle className="text-sm">Card on File</CardTitle>
               </CardHeader>
               <CardContent>
-                {customer.card_on_file ? (
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-3">
-                        <CreditCard className="size-5 text-green-600" />
-                        <span className="text-sm">
-                          {customer.card_brand ?? "Card"} ending in{" "}
-                          {customer.card_last4 ?? "????"}
-                        </span>
-                      </div>
-                      {customer.card_exp_month && customer.card_exp_year && (
-                        <CardExpiryBadge
-                          month={customer.card_exp_month}
-                          year={customer.card_exp_year}
-                        />
-                      )}
-                    </div>
-                    {customer.card_exp_month && customer.card_exp_year && (
-                      <p className="text-xs text-muted-foreground">
-                        Expires {String(customer.card_exp_month).padStart(2, "0")}/{customer.card_exp_year}
-                      </p>
-                    )}
+                <CardOnFileForm
+                  customerId={customer.id}
+                  hasCard={customer.card_on_file}
+                  cardBrand={customer.card_brand}
+                  cardLast4={customer.card_last4}
+                  onCardSaved={(card) => {
+                    setCustomer({
+                      ...customer,
+                      card_on_file: true,
+                      card_brand: card.brand,
+                      card_last4: card.last4,
+                    });
+                  }}
+                />
+                {customer.card_on_file && customer.card_exp_month && customer.card_exp_year && (
+                  <div className="mt-2 flex items-center gap-2">
+                    <p className="text-xs text-muted-foreground">
+                      Expires {String(customer.card_exp_month).padStart(2, "0")}/{customer.card_exp_year}
+                    </p>
+                    <CardExpiryBadge
+                      month={customer.card_exp_month}
+                      year={customer.card_exp_year}
+                    />
                   </div>
-                ) : (
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm text-muted-foreground">
-                      No card on file
-                    </span>
-                    <Button size="sm" variant="outline" disabled>
-                      <CreditCard className="mr-1.5 size-4" /> Add Card
-                    </Button>
-                  </div>
-                )}
-                {!customer.card_on_file && (
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    Card storage requires Stripe Connect configuration
-                    (STRIPE_CONNECT_SECRET_KEY).
-                  </p>
                 )}
               </CardContent>
             </Card>

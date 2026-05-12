@@ -1,20 +1,21 @@
 import { NextResponse } from "next/server";
 import { getCompanyForDashboard } from "@/lib/admin";
-import { chargeCustomer, isConnectConfigured } from "@/lib/stripe-connect";
+import { chargeCustomer } from "@/lib/stripe-connect";
 import { createServiceClient } from "@/lib/supabase/server";
 
 export async function POST() {
-  if (!isConnectConfigured()) {
+  const { company } = await getCompanyForDashboard();
+
+  const connectedAccountId = company.stripe_connect_account_id;
+  if (!connectedAccountId) {
     return NextResponse.json(
-      { error: "Stripe Connect not configured" },
+      { error: "Connect Stripe in Settings to charge cards" },
       { status: 400 }
     );
   }
 
-  const { company } = await getCompanyForDashboard();
   const supabase = createServiceClient();
 
-  // Get all sent/overdue invoices where customer has card on file
   const { data: invoices } = await supabase
     .from("invoices")
     .select(
@@ -74,7 +75,6 @@ export async function POST() {
       continue;
     }
 
-    // Check if card is expired
     if (
       customer.card_exp_year &&
       customer.card_exp_month &&
@@ -98,7 +98,8 @@ export async function POST() {
       const intent = await chargeCustomer(
         customer.stripe_customer_id,
         balance,
-        `Invoice ${inv.invoice_number}`
+        `Invoice ${inv.invoice_number}`,
+        connectedAccountId
       );
 
       await supabase

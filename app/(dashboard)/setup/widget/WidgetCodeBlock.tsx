@@ -15,9 +15,10 @@ import { toast } from "sonner";
 
 interface WidgetCodeBlockProps {
   companyId: string;
+  showCompleteButton?: boolean;
 }
 
-export function WidgetCodeBlock({ companyId }: WidgetCodeBlockProps) {
+export function WidgetCodeBlock({ companyId, showCompleteButton = true }: WidgetCodeBlockProps) {
   const router = useRouter();
   const supabase = createClient();
   const [copied, setCopied] = useState(false);
@@ -111,14 +112,16 @@ export function WidgetCodeBlock({ companyId }: WidgetCodeBlockProps) {
         </span>
       </div>
 
-      <div className="flex justify-end pt-2">
-        <Button onClick={handleComplete} disabled={completing}>
-          {completing && (
-            <Loader2 className="mr-1.5 size-4 animate-spin" />
-          )}
-          Complete Setup
-        </Button>
-      </div>
+      {showCompleteButton && (
+        <div className="flex justify-end pt-2">
+          <Button onClick={handleComplete} disabled={completing}>
+            {completing && (
+              <Loader2 className="mr-1.5 size-4 animate-spin" />
+            )}
+            Complete Setup
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

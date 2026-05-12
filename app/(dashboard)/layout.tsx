@@ -12,7 +12,6 @@ import {
   Users,
   UserCheck,
   Settings,
-  Wrench,
   LogOut,
   Menu,
   X,
@@ -33,7 +32,6 @@ const navItems = [
   { href: "/schedule", label: "Schedule", icon: Calendar },
   { href: "/routes", label: "Routes", icon: Route },
   { href: "/voice-agent", label: "Voice Agent", icon: Phone },
-  { href: "/setup", label: "Setup", icon: Wrench },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 

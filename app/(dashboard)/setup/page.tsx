@@ -39,6 +39,8 @@ export default async function SetupPage() {
     redirect("/setup/widget");
   }
 
+  redirect("/settings");
+
   const sections = [
     {
       href: "/setup/profile",

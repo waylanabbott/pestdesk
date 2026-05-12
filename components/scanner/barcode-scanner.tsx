@@ -46,7 +46,7 @@ export function BarcodeScanner({ onScan, trigger }: BarcodeScannerProps) {
           { facingMode: "environment" },
           {
             fps: 10,
-            qrbox: { width: 250, height: 150 },
+            qrbox: { width: 250, height: 250 },
           },
           (decodedText) => {
             onScan(decodedText);
@@ -88,12 +88,12 @@ export function BarcodeScanner({ onScan, trigger }: BarcodeScannerProps) {
         <DialogTrigger>{trigger}</DialogTrigger>
       ) : (
         <DialogTrigger className="inline-flex items-center justify-center gap-1.5 rounded-md border border-input bg-background px-3 py-1.5 text-sm font-medium hover:bg-accent hover:text-accent-foreground">
-          <Camera className="size-4" /> Scan Barcode
+          <Camera className="size-4" /> Scan
         </DialogTrigger>
       )}
       <DialogContent className="max-w-sm">
         <DialogHeader>
-          <DialogTitle>Scan Product Barcode</DialogTitle>
+          <DialogTitle>Scan Barcode or QR Code</DialogTitle>
         </DialogHeader>
         <div className="relative min-h-[200px]">
           {loading && !error && (

@@ -5,6 +5,7 @@ import { createServiceClient } from "./supabase/server";
 import { sendRepHandoff } from "./resend";
 import { syncLeadToFieldRoutes } from "./pestroutes";
 import { suggestAppointment, checkServiceArea, calculateNextServiceDate, formatDateStr } from "./scheduling";
+import { sendBookingConfirmationSms } from "./twilio";
 
 let _client: Anthropic | null = null;
 function getClient() {
@@ -309,10 +310,19 @@ async function executeTool(
         );
       }
 
+      // Fetch lead email for calendar invite
+      const { data: leadRecord } = await supabase
+        .from("leads")
+        .select("homeowner_email, homeowner_phone")
+        .eq("id", leadId)
+        .single();
+      const email = leadRecord?.homeowner_email || undefined;
+      const leadPhone = phone || leadRecord?.homeowner_phone || undefined;
+
       const eventId = await bookSlot(
         companyId,
         { start: startDt.toISOString(), end: endDt.toISOString() },
-        { name, phone, address, service: serviceName }
+        { name, phone: leadPhone, email, address, service: serviceName }
       );
 
       if (!eventId) {
@@ -443,6 +453,18 @@ async function executeTool(
       syncLeadToFieldRoutes(companyId, leadId).catch((err) =>
         console.error("[fieldroutes] auto-sync failed:", err)
       );
+
+      // Send SMS booking confirmation
+      if (leadPhone) {
+        sendBookingConfirmationSms(leadPhone, {
+          companyName: company.name,
+          serviceName,
+          scheduledAt: startDt.toISOString(),
+          address,
+        }).catch((err) =>
+          console.error("[booking] SMS confirmation failed:", err)
+        );
+      }
 
       return {
         success: true,

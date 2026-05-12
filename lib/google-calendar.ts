@@ -202,6 +202,7 @@ export async function bookSlot(
   leadDetails: {
     name: string;
     phone?: string;
+    email?: string;
     address: string;
     service: string;
   }
@@ -249,15 +250,24 @@ export async function bookSlot(
       .filter(Boolean)
       .join("\n");
 
+    const requestBody: calendar_v3.Schema$Event = {
+      summary: `${leadDetails.service} — ${leadDetails.name}`,
+      description,
+      start: { dateTime: slot.start, timeZone: tz },
+      end: { dateTime: slot.end, timeZone: tz },
+      location: leadDetails.address,
+    };
+
+    if (leadDetails.email) {
+      requestBody.attendees = [
+        { email: leadDetails.email, displayName: leadDetails.name },
+      ];
+    }
+
     const res = await calendar.events.insert({
       calendarId: "primary",
-      requestBody: {
-        summary: `${leadDetails.service} — ${leadDetails.name}`,
-        description,
-        start: { dateTime: slot.start, timeZone: tz },
-        end: { dateTime: slot.end, timeZone: tz },
-        location: leadDetails.address,
-      },
+      sendUpdates: leadDetails.email ? "all" : "none",
+      requestBody,
     });
 
     return res.data.id ?? null;

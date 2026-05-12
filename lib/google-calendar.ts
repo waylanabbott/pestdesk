@@ -117,8 +117,8 @@ export async function getAvailableSlots(
   let client: CalendarClientResult;
   try {
     client = await getCalendarClient(token);
-  } catch {
-    // Token is invalid or revoked — notify company and return empty
+  } catch (err) {
+    console.error("[calendar] Token refresh failed:", err);
     return [];
   }
 
@@ -133,19 +133,29 @@ export async function getAvailableSlots(
   }
 
   // Business hours: 8am–6pm in the company's timezone
-  // Use Google Calendar API's timeZone parameter so it interprets these as local times
+  // Compute UTC offset for the given date in the company timezone
+  const refDate = new Date(new Date(`${date}T12:00:00Z`).toLocaleString("en-US", { timeZone: tz }));
+  const utcRef = new Date(`${date}T12:00:00Z`);
+  const tzOffsetMs = refDate.getTime() - utcRef.getTime();
+  const tzOffsetMin = Math.round(tzOffsetMs / 60000);
+  const sign = tzOffsetMin >= 0 ? "+" : "-";
+  const absH = String(Math.floor(Math.abs(tzOffsetMin) / 60)).padStart(2, "0");
+  const absM = String(Math.abs(tzOffsetMin) % 60).padStart(2, "0");
+  const tzSuffix = `${sign}${absH}:${absM}`;
+
   let events: calendar_v3.Schema$Event[] = [];
   try {
     const res = await calendar.events.list({
       calendarId: "primary",
-      timeMin: `${date}T08:00:00`,
-      timeMax: `${date}T18:00:00`,
+      timeMin: `${date}T08:00:00${tzSuffix}`,
+      timeMax: `${date}T18:00:00${tzSuffix}`,
       timeZone: tz,
       singleEvents: true,
       orderBy: "startTime",
     });
     events = res.data.items ?? [];
-  } catch {
+  } catch (err) {
+    console.error("[calendar] Failed to list events:", err);
     return [];
   }
 

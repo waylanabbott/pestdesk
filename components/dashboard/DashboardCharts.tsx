@@ -5,6 +5,8 @@ import {
   Area,
   BarChart,
   Bar,
+  PieChart,
+  Pie,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -22,6 +24,12 @@ interface LeadsByDay {
 interface PipelineStage {
   stage: string;
   count: number;
+  color: string;
+}
+
+interface WorkStatusSlice {
+  name: string;
+  value: number;
   color: string;
 }
 
@@ -137,6 +145,70 @@ export function PipelineChart({ data }: { data: PipelineStage[] }) {
               </Bar>
             </BarChart>
           </ResponsiveContainer>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+export function WorkStatusChart({ data }: { data: WorkStatusSlice[] }) {
+  const total = data.reduce((s, d) => s + d.value, 0);
+
+  return (
+    <Card>
+      <CardHeader className="pb-2">
+        <CardTitle className="text-sm font-medium">Work Status</CardTitle>
+      </CardHeader>
+      <CardContent>
+        {total === 0 ? (
+          <div className="flex h-[200px] items-center justify-center text-sm text-muted-foreground">
+            No service plans yet
+          </div>
+        ) : (
+          <div className="flex flex-col items-center">
+            <ResponsiveContainer width="100%" height={170}>
+              <PieChart>
+                <Pie
+                  data={data}
+                  dataKey="value"
+                  nameKey="name"
+                  cx="50%"
+                  cy="50%"
+                  outerRadius={75}
+                  innerRadius={40}
+                  paddingAngle={2}
+                >
+                  {data.map((entry) => (
+                    <Cell key={entry.name} fill={entry.color} />
+                  ))}
+                </Pie>
+                <Tooltip
+                  formatter={(value) => [String(value), undefined]}
+                  contentStyle={{
+                    fontSize: 12,
+                    borderRadius: 8,
+                    border: "1px solid #e5e7eb",
+                  }}
+                />
+              </PieChart>
+            </ResponsiveContainer>
+            <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs">
+              {data.map((entry) => (
+                <div key={entry.name} className="flex items-center gap-1.5">
+                  <span
+                    className="inline-block size-2.5 rounded-full"
+                    style={{ backgroundColor: entry.color }}
+                  />
+                  <span className="text-muted-foreground">
+                    {entry.name}{" "}
+                    <span className="font-medium text-foreground">
+                      {entry.value}
+                    </span>
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
         )}
       </CardContent>
     </Card>

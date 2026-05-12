@@ -46,6 +46,7 @@ export interface Customer {
 const STATUS_TABS = [
   { value: "all", label: "All" },
   { value: "active", label: "Active" },
+  { value: "past_due", label: "Past Due" },
   { value: "inactive", label: "Inactive" },
   { value: "cancelled", label: "Cancelled" },
 ];
@@ -65,19 +66,28 @@ function getServiceName(plan: ServicePlan): string {
 export function CustomerListClient({
   customers: initial,
   companyId,
+  pastDueCustomerIds = [],
+  initialFilter,
 }: {
   customers: Customer[];
   companyId: string;
+  pastDueCustomerIds?: string[];
+  initialFilter?: string;
 }) {
   const router = useRouter();
   const [customers] = useState<Customer[]>(initial);
   const [search, setSearch] = useState("");
-  const [activeTab, setActiveTab] = useState("all");
+  const pastDueSet = useMemo(() => new Set(pastDueCustomerIds), [pastDueCustomerIds]);
+  const [activeTab, setActiveTab] = useState(initialFilter === "past_due" ? "past_due" : "all");
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase();
     return customers.filter((c) => {
-      if (activeTab !== "all" && c.status !== activeTab) return false;
+      if (activeTab === "past_due") {
+        if (!pastDueSet.has(c.id)) return false;
+      } else if (activeTab !== "all" && c.status !== activeTab) {
+        return false;
+      }
       if (q) {
         const name = `${c.first_name} ${c.last_name}`.toLowerCase();
         const addr = `${c.address_line1} ${c.address_city}`.toLowerCase();
@@ -86,7 +96,7 @@ export function CustomerListClient({
       }
       return true;
     });
-  }, [customers, search, activeTab]);
+  }, [customers, search, activeTab, pastDueSet]);
 
   const activePlan = (c: Customer) =>
     c.service_plans?.find((p) => p.status === "active");
@@ -120,7 +130,9 @@ export function CustomerListClient({
               {tab.label}
               {tab.value !== "all" && (
                 <span className="ml-1 text-xs text-muted-foreground">
-                  {customers.filter((c) => c.status === tab.value).length}
+                  {tab.value === "past_due"
+                    ? pastDueSet.size
+                    : customers.filter((c) => c.status === tab.value).length}
                 </span>
               )}
             </TabsTrigger>

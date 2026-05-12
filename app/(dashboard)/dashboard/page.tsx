@@ -12,7 +12,7 @@ import {
   Users,
   CalendarCheck,
   TrendingUp,
-  Eye,
+  AlertTriangle,
   UserCheck,
   Clock,
   ArrowUpRight,
@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { getCompanyForDashboard } from "@/lib/admin";
 import { RecentLeadsTable } from "@/components/dashboard/RecentLeadsTable";
-import { LeadsChart, PipelineChart } from "@/components/dashboard/DashboardCharts";
+import { LeadsChart, PipelineChart, WorkStatusChart } from "@/components/dashboard/DashboardCharts";
 import { UpgradeToast } from "@/components/dashboard/UpgradeToast";
 
 export default async function DashboardPage() {
@@ -136,6 +136,89 @@ export default async function DashboardPage() {
     });
   }
 
+  // Work status counts
+  const thirtyDaysAgoStr = new Date(Date.now() - 30 * 86400000).toISOString().split("T")[0];
+
+  const [completedResult, scheduledResult, activePlansResult] = await Promise.all([
+    supabase
+      .from("service_visits")
+      .select("*", { count: "exact", head: true })
+      .eq("company_id", company.id)
+      .eq("status", "completed")
+      .gte("completed_at", thirtyDaysAgoStr),
+    supabase
+      .from("service_visits")
+      .select("*", { count: "exact", head: true })
+      .eq("company_id", company.id)
+      .eq("status", "scheduled")
+      .gte("scheduled_date", todayStr),
+    supabase
+      .from("service_plans")
+      .select("id, next_service_date")
+      .eq("company_id", company.id)
+      .eq("status", "active")
+      .lte("next_service_date", todayStr),
+  ]);
+
+  const overduePlanIds = (activePlansResult.data ?? []).map((p) => p.id);
+  let needsSchedulingCount = overduePlanIds.length;
+  if (overduePlanIds.length > 0) {
+    const { count: hasVisitCount } = await supabase
+      .from("service_visits")
+      .select("service_plan_id", { count: "exact", head: true })
+      .in("service_plan_id", overduePlanIds)
+      .eq("status", "scheduled")
+      .gte("scheduled_date", todayStr);
+    needsSchedulingCount = overduePlanIds.length - (hasVisitCount ?? 0);
+  }
+
+  const workStatusData = [
+    { name: "Completed", value: completedResult.count ?? 0, color: "#22c55e" },
+    { name: "Scheduled", value: scheduledResult.count ?? 0, color: "#3b82f6" },
+    { name: "Needs Scheduling", value: needsSchedulingCount, color: "#f59e0b" },
+  ];
+
+  // Past due customers
+  const today = new Date().toISOString().split("T")[0];
+  await supabase
+    .from("invoices")
+    .update({ status: "overdue", updated_at: new Date().toISOString() })
+    .eq("company_id", company.id)
+    .eq("status", "sent")
+    .lt("due_date", today);
+
+  const { data: pastDueRaw } = await supabase
+    .from("invoices")
+    .select("customer_id, total, amount_paid, due_date, customers(id, first_name, last_name)")
+    .eq("company_id", company.id)
+    .eq("status", "overdue");
+
+  const pastDueMap = new Map<string, { id: string; name: string; totalOwed: number; oldestDue: string; count: number }>();
+  for (const inv of pastDueRaw ?? []) {
+    const cust = (Array.isArray(inv.customers) ? inv.customers[0] : inv.customers) as { id: string; first_name: string; last_name: string } | null;
+    if (!cust) continue;
+    const existing = pastDueMap.get(cust.id);
+    const owed = (inv.total ?? 0) - (inv.amount_paid ?? 0);
+    if (existing) {
+      existing.totalOwed += owed;
+      existing.count++;
+      if (inv.due_date < existing.oldestDue) existing.oldestDue = inv.due_date;
+    } else {
+      pastDueMap.set(cust.id, {
+        id: cust.id,
+        name: `${cust.first_name} ${cust.last_name}`,
+        totalOwed: owed,
+        oldestDue: inv.due_date,
+        count: 1,
+      });
+    }
+  }
+  const pastDueCustomers = [...pastDueMap.values()]
+    .sort((a, b) => b.totalOwed - a.totalOwed)
+    .slice(0, 5);
+  const totalPastDue = pastDueCustomers.reduce((s, c) => s + c.totalOwed, 0);
+  const pastDueCount = pastDueMap.size;
+
   const { data: recentLeads } = await supabase
     .from("leads")
     .select("*")
@@ -247,23 +330,23 @@ export default async function DashboardPage() {
         </Card>
 
         <Card className="relative overflow-hidden">
-          <div className="absolute inset-y-0 left-0 w-1 bg-sky-500" />
+          <div className="absolute inset-y-0 left-0 w-1 bg-red-500" />
           <CardHeader className="flex flex-row items-center justify-between pb-1">
             <CardTitle className="text-sm font-medium text-muted-foreground">
-              Widget Opens
+              Past Due
             </CardTitle>
-            <div className="rounded-lg bg-sky-500/10 p-2">
-              <Eye className="size-4 text-sky-500" />
+            <div className="rounded-lg bg-red-500/10 p-2">
+              <AlertTriangle className="size-4 text-red-500" />
             </div>
           </CardHeader>
           <CardContent>
             <div className="flex items-baseline gap-2">
-              <span className="text-3xl font-bold">{impressions}</span>
-              <span className="text-sm text-muted-foreground">last 7 days</span>
+              <span className="text-3xl font-bold">{pastDueCount}</span>
+              <span className="text-sm text-muted-foreground">customers</span>
             </div>
-            {impressions > 0 && total > 0 && (
-              <div className="mt-1 text-xs text-muted-foreground">
-                {Math.round((total / impressions) * 100)}% engagement rate
+            {totalPastDue > 0 && (
+              <div className="mt-1 text-xs font-medium text-red-600">
+                ${totalPastDue.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} outstanding
               </div>
             )}
           </CardContent>
@@ -332,11 +415,58 @@ export default async function DashboardPage() {
         </Card>
       </div>
 
-      {/* Charts row */}
-      <div className="grid gap-4 lg:grid-cols-3">
-        <LeadsChart data={leadsByDay} />
+      {/* Charts */}
+      <LeadsChart data={leadsByDay} />
+      <div className="grid gap-4 lg:grid-cols-2">
         <PipelineChart data={pipelineCounts} />
+        <WorkStatusChart data={workStatusData} />
       </div>
+
+      {/* Past due customers */}
+      {pastDueCustomers.length > 0 && (
+        <Card>
+          <CardHeader className="pb-3">
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-base">Past Due Customers</CardTitle>
+              <Link
+                href="/customers?filter=past_due"
+                className="text-xs font-medium text-primary hover:underline"
+              >
+                View all
+              </Link>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-2">
+              {pastDueCustomers.map((c) => {
+                const daysOverdue = Math.floor(
+                  (Date.now() - new Date(c.oldestDue).getTime()) / 86400000
+                );
+                return (
+                  <Link
+                    key={c.id}
+                    href={`/customers/${c.id}`}
+                    className="flex items-center justify-between rounded-lg border border-red-100 bg-red-50/50 p-3 transition-colors hover:bg-red-50"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="size-2 rounded-full bg-red-500" />
+                      <div>
+                        <p className="text-sm font-medium">{c.name}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {c.count} invoice{c.count > 1 ? "s" : ""} · {daysOverdue} day{daysOverdue !== 1 ? "s" : ""} overdue
+                        </p>
+                      </div>
+                    </div>
+                    <span className="text-sm font-semibold text-red-600">
+                      ${c.totalOwed.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Today's visits */}
       {(todayVisits ?? []).length > 0 && (

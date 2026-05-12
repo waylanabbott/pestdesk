@@ -36,6 +36,7 @@ import {
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { describeRecurrence } from "@/lib/recurrence";
+import { VisitProducts } from "@/components/visits/visit-products";
 
 interface Service {
   id: string;
@@ -869,43 +870,51 @@ export function CustomerDetail({
               </Card>
             ) : (
               visits.map((v) => (
-                <Card key={v.id}>
-                  <CardContent className="flex items-center justify-between gap-4 pt-6">
-                    <div className="flex flex-col gap-1">
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-medium">
-                          {v.scheduled_date}
-                        </span>
-                        <span className="text-sm text-muted-foreground">
-                          {svcName(v.service)}
-                        </span>
-                        <Badge className={`text-[10px] ${visitStatusColor(v.status)}`}>
-                          {v.status}
-                        </Badge>
-                      </div>
-                      <div className="flex gap-3 text-xs text-muted-foreground">
-                        {v.assigned_tech && <span>Tech: {v.assigned_tech}</span>}
-                        {v.scheduled_time_slot && (
-                          <span>{v.scheduled_time_slot}</span>
-                        )}
-                        {v.amount_charged != null && (
-                          <span className={paymentColor(v.payment_status)}>
-                            ${v.amount_charged} ({v.payment_status})
+                <div key={v.id} className="space-y-2">
+                  <Card>
+                    <CardContent className="flex items-center justify-between gap-4 pt-6">
+                      <div className="flex flex-col gap-1">
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-medium">
+                            {v.scheduled_date}
                           </span>
-                        )}
+                          <span className="text-sm text-muted-foreground">
+                            {svcName(v.service)}
+                          </span>
+                          <Badge className={`text-[10px] ${visitStatusColor(v.status)}`}>
+                            {v.status}
+                          </Badge>
+                        </div>
+                        <div className="flex gap-3 text-xs text-muted-foreground">
+                          {v.assigned_tech && <span>Tech: {v.assigned_tech}</span>}
+                          {v.scheduled_time_slot && (
+                            <span>{v.scheduled_time_slot}</span>
+                          )}
+                          {v.amount_charged != null && (
+                            <span className={paymentColor(v.payment_status)}>
+                              ${v.amount_charged} ({v.payment_status})
+                            </span>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                    {v.status === "scheduled" && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => completeVisit(v.id)}
-                      >
-                        <CheckCircle2 className="mr-1 size-3" /> Complete
-                      </Button>
-                    )}
-                  </CardContent>
-                </Card>
+                      {v.status === "scheduled" && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => completeVisit(v.id)}
+                        >
+                          <CheckCircle2 className="mr-1 size-3" /> Complete
+                        </Button>
+                      )}
+                    </CardContent>
+                  </Card>
+                  {(v.status === "scheduled" || v.status === "completed") && (
+                    <VisitProducts
+                      customerId={customer.id}
+                      visitId={v.id}
+                    />
+                  )}
+                </div>
               ))
             )}
           </div>

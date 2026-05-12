@@ -74,34 +74,17 @@ export function TemplateEditor({
     }, 0);
   }
 
+  function varLabel(name: string): string {
+    return name
+      .split("_")
+      .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+      .join(" ");
+  }
+
   const previewHtml = useMemo(() => {
-    const sampleVars: Record<string, string> = {
-      customer_name: "John Smith",
-      customer_first_name: "John",
-      customer_last_name: "Smith",
-      customer_address: "123 Main St, Las Vegas, NV 89101",
-      customer_phone: "(702) 555-0123",
-      customer_email: "john@example.com",
-      company_name: "ABC Pest Control",
-      company_phone: "(702) 555-0100",
-      company_email: "info@abcpest.com",
-      company_address: "456 Business Dr, Las Vegas, NV 89102",
-      service_name: "General Pest Control",
-      service_price: "$149",
-      service_interval: "quarterly",
-      start_date: new Date().toISOString().split("T")[0],
-      end_date: "",
-      today_date: new Date().toLocaleDateString("en-US", {
-        month: "long",
-        day: "numeric",
-        year: "numeric",
-      }),
-    };
-    return bodyTemplate.replace(/\{\{(\w+)\}\}/g, (match, key) => {
-      const val = sampleVars[key];
-      return val
-        ? `<span style="color:#16a34a;font-weight:600">${val}</span>`
-        : `<span style="color:#ef4444">${match}</span>`;
+    return bodyTemplate.replace(/\{\{(\w+)\}\}/g, (_match, key) => {
+      const label = varLabel(key);
+      return `<span style="border-bottom:2px solid #3b82f6;color:#3b82f6;padding:0 2px;font-weight:500">${label}</span>`;
     });
   }, [bodyTemplate]);
 
@@ -162,7 +145,7 @@ export function TemplateEditor({
         {previewMode ? (
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm">Preview (sample data)</CardTitle>
+              <CardTitle className="text-sm">Document Preview</CardTitle>
             </CardHeader>
             <CardContent>
               <div

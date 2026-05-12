@@ -21,7 +21,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { STARTER_TEMPLATES, type StarterTemplate } from "@/lib/starter-contracts";
+import {
+  STARTER_TEMPLATES,
+  type StarterTemplate,
+} from "@/lib/starter-contracts";
 
 const VARIABLE_GROUPS = [
   {
@@ -49,28 +52,19 @@ const VARIABLE_GROUPS = [
   },
 ];
 
-const SAMPLE_VARS: Record<string, string> = {
-  customer_name: "John Smith",
-  customer_first_name: "John",
-  customer_last_name: "Smith",
-  customer_address: "123 Main St, Las Vegas, NV 89101",
-  customer_phone: "(702) 555-0123",
-  customer_email: "john@example.com",
-  company_name: "ABC Pest Control",
-  company_phone: "(702) 555-0100",
-  company_email: "info@abcpest.com",
-  company_address: "456 Business Dr, Las Vegas, NV 89102",
-  service_name: "General Pest Control",
-  service_price: "$149",
-  service_interval: "quarterly",
-  start_date: new Date().toISOString().split("T")[0],
-  end_date: "",
-  today_date: new Date().toLocaleDateString("en-US", {
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-  }),
-};
+function varLabel(name: string): string {
+  return name
+    .split("_")
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(" ");
+}
+
+function renderCleanPreview(template: string): string {
+  return template.replace(/\{\{(\w+)\}\}/g, (_match, key) => {
+    const label = varLabel(key);
+    return `<span style="border-bottom:2px solid #3b82f6;color:#3b82f6;padding:0 2px;font-weight:500">${label}</span>`;
+  });
+}
 
 interface Template {
   id: string;
@@ -83,7 +77,13 @@ interface Template {
 
 type View = "list" | "edit" | "preview-starter";
 
-const CATEGORIES = ["All", "Residential", "Commercial", "Specialty", "Seasonal"];
+const CATEGORIES = [
+  "All",
+  "Residential",
+  "Commercial",
+  "Specialty",
+  "Seasonal",
+];
 
 export default function ContractsPage() {
   const [templates, setTemplates] = useState<Template[]>([]);
@@ -94,10 +94,11 @@ export default function ContractsPage() {
   const [name, setName] = useState("");
   const [bodyTemplate, setBodyTemplate] = useState("");
   const [previewMode, setPreviewMode] = useState(false);
-  const [previewStarter, setPreviewStarter] = useState<StarterTemplate | null>(null);
+  const [previewStarter, setPreviewStarter] = useState<StarterTemplate | null>(
+    null
+  );
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
-  const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
@@ -121,7 +122,7 @@ export default function ContractsPage() {
     setEditingId(t.id);
     setName(t.name);
     setBodyTemplate(t.body_template);
-    setPreviewMode(false);
+    setPreviewMode(true);
     setView("edit");
   }
 
@@ -129,7 +130,7 @@ export default function ContractsPage() {
     setEditingId(null);
     setName(starter.name);
     setBodyTemplate(starter.body);
-    setPreviewMode(false);
+    setPreviewMode(true);
     setPreviewStarter(null);
     setView("edit");
   }
@@ -194,14 +195,10 @@ export default function ContractsPage() {
     }
   }
 
-  const previewHtml = useMemo(() => {
-    return bodyTemplate.replace(/\{\{(\w+)\}\}/g, (match, key) => {
-      const val = SAMPLE_VARS[key];
-      return val
-        ? `<span style="color:#16a34a;font-weight:600">${val}</span>`
-        : `<span style="color:#ef4444">${match}</span>`;
-    });
-  }, [bodyTemplate]);
+  const previewHtml = useMemo(
+    () => renderCleanPreview(bodyTemplate),
+    [bodyTemplate]
+  );
 
   const filteredStarters = STARTER_TEMPLATES.filter((s) => {
     const matchesSearch =
@@ -227,15 +224,10 @@ export default function ContractsPage() {
 
   // ─── Starter template preview ──────────────────────────────
   if (view === "preview-starter" && previewStarter) {
-    const starterPreviewHtml = previewStarter.body.replace(
-      /\{\{(\w+)\}\}/g,
-      (match, key) => {
-        const val = SAMPLE_VARS[key];
-        return val
-          ? `<span style="color:#16a34a;font-weight:600">${val}</span>`
-          : `<span style="color:#ef4444">${match}</span>`;
-      }
-    );
+    const starterPreviewHtml = renderCleanPreview(previewStarter.body);
+    const vars = Array.from(previewStarter.body.matchAll(/\{\{(\w+)\}\}/g))
+      .map((m) => m[1])
+      .filter((v, i, arr) => arr.indexOf(v) === i);
 
     return (
       <div className="space-y-6">
@@ -256,7 +248,10 @@ export default function ContractsPage() {
               {previewStarter.description}
             </p>
           </div>
-          <Badge variant="secondary">{previewStarter.category}</Badge>
+          <Button onClick={() => useStarter(previewStarter)}>
+            <Pencil className="mr-2 size-4" />
+            Customize
+          </Button>
         </div>
 
         <div className="grid gap-6 lg:grid-cols-[1fr,300px]">
@@ -265,8 +260,9 @@ export default function ContractsPage() {
               <div className="flex items-center justify-between">
                 <CardTitle className="text-sm">Contract Preview</CardTitle>
                 <span className="text-xs text-muted-foreground">
-                  Sample data shown in{" "}
-                  <span className="font-medium text-green-600">green</span>
+                  Fields shown in{" "}
+                  <span className="font-medium text-blue-500">blue</span> are
+                  auto-filled per customer
                 </span>
               </div>
             </CardHeader>
@@ -289,22 +285,17 @@ export default function ContractsPage() {
                   <p className="font-medium">{previewStarter.category}</p>
                 </div>
                 <div>
-                  <span className="text-muted-foreground">Variables Used</span>
+                  <span className="text-muted-foreground">Auto-Fill Fields</span>
                   <div className="mt-1 flex flex-wrap gap-1">
-                    {Array.from(
-                      previewStarter.body.matchAll(/\{\{(\w+)\}\}/g)
-                    )
-                      .map((m) => m[1])
-                      .filter((v, i, arr) => arr.indexOf(v) === i)
-                      .map((v) => (
-                        <Badge
-                          key={v}
-                          variant="secondary"
-                          className="text-[10px]"
-                        >
-                          {v}
-                        </Badge>
-                      ))}
+                    {vars.map((v) => (
+                      <Badge
+                        key={v}
+                        variant="secondary"
+                        className="text-[10px]"
+                      >
+                        {varLabel(v)}
+                      </Badge>
+                    ))}
                   </div>
                 </div>
                 <div>
@@ -321,12 +312,15 @@ export default function ContractsPage() {
               </CardContent>
             </Card>
 
-            <Button className="w-full" onClick={() => useStarter(previewStarter)}>
-              <Copy className="mr-2 size-4" />
-              Use This Template
+            <Button
+              className="w-full"
+              onClick={() => useStarter(previewStarter)}
+            >
+              <Pencil className="mr-2 size-4" />
+              Customize This Template
             </Button>
             <p className="text-center text-xs text-muted-foreground">
-              Creates an editable copy you can customize
+              Creates an editable copy you can make your own
             </p>
           </div>
         </div>
@@ -339,14 +333,10 @@ export default function ContractsPage() {
     return (
       <div className="space-y-6">
         <div className="flex items-center gap-3">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setView("list")}
-          >
+          <Button variant="ghost" size="sm" onClick={() => setView("list")}>
             <ArrowLeft className="mr-1 size-4" /> Back
           </Button>
-          <h1 className="text-2xl font-bold">
+          <h1 className="flex-1 text-2xl font-bold">
             {editingId ? "Edit Template" : "New Contract Template"}
           </h1>
         </div>
@@ -372,7 +362,7 @@ export default function ContractsPage() {
                     variant={previewMode ? "outline" : "default"}
                     onClick={() => setPreviewMode(false)}
                   >
-                    <Code className="mr-1 size-3" /> Edit
+                    <Code className="mr-1 size-3" /> Source
                   </Button>
                   <Button
                     size="sm"
@@ -389,21 +379,26 @@ export default function ContractsPage() {
                   <CardHeader className="pb-2">
                     <div className="flex items-center justify-between">
                       <CardTitle className="text-sm">
-                        Preview with sample data
+                        Document Preview
                       </CardTitle>
                       <span className="text-xs text-muted-foreground">
-                        Variables shown in{" "}
-                        <span className="font-medium text-green-600">
-                          green
-                        </span>
+                        <span className="font-medium text-blue-500">Blue</span>{" "}
+                        fields are auto-filled per customer
                       </span>
                     </div>
                   </CardHeader>
                   <CardContent>
-                    <div
-                      className="prose prose-sm max-w-none whitespace-pre-wrap text-sm leading-relaxed"
-                      dangerouslySetInnerHTML={{ __html: previewHtml }}
-                    />
+                    {bodyTemplate ? (
+                      <div
+                        className="prose prose-sm max-w-none whitespace-pre-wrap text-sm leading-relaxed"
+                        dangerouslySetInnerHTML={{ __html: previewHtml }}
+                      />
+                    ) : (
+                      <p className="py-8 text-center text-sm text-muted-foreground">
+                        Switch to Source to start writing, or go back and choose
+                        a starter template.
+                      </p>
+                    )}
                   </CardContent>
                 </Card>
               ) : (
@@ -419,10 +414,7 @@ export default function ContractsPage() {
             </div>
 
             <div className="flex gap-2">
-              <Button
-                onClick={saveTemplate}
-                disabled={saving || !name.trim()}
-              >
+              <Button onClick={saveTemplate} disabled={saving || !name.trim()}>
                 {saving ? (
                   <Loader2 className="mr-1.5 size-4 animate-spin" />
                 ) : null}
@@ -438,60 +430,66 @@ export default function ContractsPage() {
             </div>
           </div>
 
-          {!previewMode && (
-            <div className="space-y-4">
-              <Card>
-                <CardHeader className="pb-3">
-                  <CardTitle className="text-sm">Insert Variables</CardTitle>
-                  <p className="text-xs text-muted-foreground">
-                    Click to insert at cursor position. Variables are
-                    auto-filled when you send an agreement to a customer.
-                  </p>
-                </CardHeader>
-                <CardContent className="space-y-3">
-                  {VARIABLE_GROUPS.map((group) => (
-                    <div key={group.label}>
-                      <span className="text-xs font-medium text-muted-foreground">
-                        {group.label}
-                      </span>
-                      <div className="mt-1 flex flex-wrap gap-1">
-                        {group.vars.map((v) => (
-                          <Badge
-                            key={v}
-                            variant="secondary"
-                            className="cursor-pointer text-[10px] hover:bg-primary/10"
-                            onClick={() => insertVariable(v)}
-                          >
-                            {v}
-                          </Badge>
-                        ))}
-                      </div>
+          <div className="space-y-4">
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-sm">Auto-Fill Fields</CardTitle>
+                <p className="text-xs text-muted-foreground">
+                  {previewMode
+                    ? "Switch to Source to insert fields. These are automatically filled in when you send an agreement."
+                    : "Click to insert at cursor. These are automatically filled in when you send an agreement to a customer."}
+                </p>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {VARIABLE_GROUPS.map((group) => (
+                  <div key={group.label}>
+                    <span className="text-xs font-medium text-muted-foreground">
+                      {group.label}
+                    </span>
+                    <div className="mt-1 flex flex-wrap gap-1">
+                      {group.vars.map((v) => (
+                        <Badge
+                          key={v}
+                          variant="secondary"
+                          className={`text-[10px] ${
+                            previewMode
+                              ? "opacity-50"
+                              : "cursor-pointer hover:bg-primary/10"
+                          }`}
+                          onClick={
+                            previewMode ? undefined : () => insertVariable(v)
+                          }
+                        >
+                          {varLabel(v)}
+                        </Badge>
+                      ))}
                     </div>
-                  ))}
-                </CardContent>
-              </Card>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
 
+            {!previewMode && (
               <Card>
                 <CardHeader className="pb-3">
                   <CardTitle className="text-sm">Tips</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-2 text-xs text-muted-foreground">
                   <p>
-                    Use {"{{variable_name}}"} syntax to insert dynamic fields
-                    that get filled in automatically for each customer.
+                    Use {"{{field_name}}"} in the source to add auto-fill
+                    fields. Or click the badges above to insert them at your
+                    cursor.
                   </p>
                   <p>
-                    Preview mode shows how the contract will look with sample
-                    data filled in.
+                    Switch to Preview to see how the finished contract looks.
                   </p>
                   <p>
-                    Customers receive a link to review and sign the agreement
-                    electronically.
+                    Customers receive a link to review and sign electronically.
                   </p>
                 </CardContent>
               </Card>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       </div>
     );
@@ -556,12 +554,14 @@ export default function ContractsPage() {
                             </Badge>
                           )}
                           <span className="text-xs text-muted-foreground">
-                            {(t.variables || []).length} variable
+                            {(t.variables || []).length} field
                             {(t.variables || []).length !== 1 ? "s" : ""}
                           </span>
                         </div>
                         <p className="mt-1.5 line-clamp-2 text-xs text-muted-foreground">
-                          {t.body_template.substring(0, 120)}
+                          {t.body_template
+                            .replace(/\{\{(\w+)\}\}/g, (_m, k) => varLabel(k))
+                            .substring(0, 120)}
                           {t.body_template.length > 120 ? "..." : ""}
                         </p>
                       </div>

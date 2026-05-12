@@ -90,7 +90,9 @@ export default function DashboardLayout({
             name: adminData.impersonatingName,
           });
           setCompanyName(adminData.impersonatingName);
-          if (adminData.impersonatingLogo) setLogoUrl(adminData.impersonatingLogo);
+          setLogoUrl(adminData.impersonatingLogo ?? null);
+        } else if (!company) {
+          setCompanyName("PestDesk Admin");
         }
       }
 
@@ -160,6 +162,9 @@ export default function DashboardLayout({
               )}
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium">{companyName}</p>
+                {impersonating && (
+                  <p className="truncate text-xs text-amber-600">Viewing as client</p>
+                )}
               </div>
             </div>
           </>

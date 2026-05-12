@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
+import { isAdminEmail, getImpersonatedCompanyId } from "@/lib/admin";
 
 export async function DELETE() {
   const supabase = await createClient();
@@ -12,18 +13,39 @@ export async function DELETE() {
   }
 
   const svc = createServiceClient();
+  const admin = isAdminEmail(user.email);
 
-  const { data: company } = await svc
-    .from("companies")
-    .select("id")
-    .eq("user_id", user.id)
-    .single();
+  let companyId: string;
 
-  if (!company) {
-    return NextResponse.json({ error: "No company found" }, { status: 404 });
+  if (admin) {
+    // Admin can delete the impersonated company
+    const impersonatingId = await getImpersonatedCompanyId();
+    if (impersonatingId) {
+      companyId = impersonatingId;
+    } else {
+      // Admin deleting their own company
+      const { data: company } = await svc
+        .from("companies")
+        .select("id")
+        .eq("user_id", user.id)
+        .single();
+      if (!company) {
+        return NextResponse.json({ error: "No company found" }, { status: 404 });
+      }
+      companyId = company.id;
+    }
+  } else {
+    // Regular user deletes their own company
+    const { data: company } = await svc
+      .from("companies")
+      .select("id")
+      .eq("user_id", user.id)
+      .single();
+    if (!company) {
+      return NextResponse.json({ error: "No company found" }, { status: 404 });
+    }
+    companyId = company.id;
   }
-
-  const companyId = company.id;
 
   // Delete in dependency order — children first
   await svc.from("messages").delete().eq("company_id", companyId);
@@ -42,8 +64,9 @@ export async function DELETE() {
   await svc.from("technicians").delete().eq("company_id", companyId);
   await svc.from("companies").delete().eq("id", companyId);
 
-  // Sign out the user
-  await supabase.auth.signOut();
+  if (!admin) {
+    await supabase.auth.signOut();
+  }
 
   return NextResponse.json({ deleted: true });
 }

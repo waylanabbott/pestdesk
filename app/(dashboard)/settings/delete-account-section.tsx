@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Trash2 } from "lucide-react";
 
-export function DeleteAccountSection({ companyName }: { companyName: string }) {
+export function DeleteAccountSection({ companyName, isAdmin }: { companyName: string; isAdmin?: boolean }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [confirmation, setConfirmation] = useState("");
@@ -18,7 +18,7 @@ export function DeleteAccountSection({ companyName }: { companyName: string }) {
     setDeleting(true);
     const res = await fetch("/api/account/delete", { method: "DELETE" });
     if (res.ok) {
-      router.push("/login");
+      router.push(isAdmin ? "/admin" : "/login");
     } else {
       setDeleting(false);
       alert("Failed to delete account. Please try again.");

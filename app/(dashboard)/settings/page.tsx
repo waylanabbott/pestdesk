@@ -11,7 +11,7 @@ import { DeleteAccountSection } from "./delete-account-section";
 import { getCompanyForDashboard } from "@/lib/admin";
 
 export default async function SettingsPage() {
-  const { company } = await getCompanyForDashboard();
+  const { company, admin } = await getCompanyForDashboard();
 
   return (
     <div className="space-y-6">
@@ -65,7 +65,7 @@ export default async function SettingsPage() {
         hasCustomer={!!company.stripe_customer_id}
       />
 
-      <DeleteAccountSection companyName={company.name ?? "this company"} />
+      <DeleteAccountSection companyName={company.name ?? "this company"} isAdmin={admin} />
 
       <div className="flex gap-4 text-xs text-muted-foreground">
         <Link href="/tos" className="hover:underline">Terms of Service</Link>

@@ -41,6 +41,11 @@ export async function PATCH(
       "unit",
       "cost_per_unit",
       "active",
+      "manufacturer",
+      "sds_link",
+      "label_link",
+      "default_dilution_rate",
+      "application_method",
     ];
 
     const updates: Record<string, unknown> = {};

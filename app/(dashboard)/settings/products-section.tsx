@@ -1,13 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import {
-  Plus,
-  Trash2,
-  Package,
-  Loader2,
-  Sparkles,
-} from "lucide-react";
+import { Plus, Trash2, Package, Loader2, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -27,6 +21,10 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import {
+  APPLICATION_METHODS,
+  MEASUREMENT_UNITS,
+} from "@/lib/pest-presets";
 
 interface Product {
   id: string;
@@ -38,6 +36,11 @@ interface Product {
   unit: string;
   cost_per_unit: number | null;
   active: boolean;
+  manufacturer: string | null;
+  sds_link: string | null;
+  label_link: string | null;
+  default_dilution_rate: string | null;
+  application_method: string | null;
 }
 
 const CATEGORIES = [
@@ -48,10 +51,10 @@ const CATEGORIES = [
   "repellent",
   "bait",
   "dust",
+  "aerosol",
+  "granular",
   "other",
 ];
-
-const UNITS = ["oz", "ml", "g", "lb", "gal", "each"];
 
 export function ProductsSection() {
   const [products, setProducts] = useState<Product[]>([]);
@@ -65,8 +68,13 @@ export function ProductsSection() {
     epa_number: "",
     barcode_value: "",
     category: "insecticide",
-    unit: "oz",
+    unit: "fl oz",
     cost_per_unit: "",
+    manufacturer: "",
+    sds_link: "",
+    label_link: "",
+    default_dilution_rate: "",
+    application_method: "",
   });
 
   useEffect(() => {
@@ -100,20 +108,34 @@ export function ProductsSection() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...form,
-          cost_per_unit: form.cost_per_unit ? parseFloat(form.cost_per_unit) : null,
+          cost_per_unit: form.cost_per_unit
+            ? parseFloat(form.cost_per_unit)
+            : null,
+          manufacturer: form.manufacturer || null,
+          sds_link: form.sds_link || null,
+          label_link: form.label_link || null,
+          default_dilution_rate: form.default_dilution_rate || null,
+          application_method: form.application_method || null,
         }),
       });
       if (res.ok) {
         const product = await res.json();
-        setProducts((prev) => [...prev, product].sort((a, b) => a.name.localeCompare(b.name)));
+        setProducts((prev) =>
+          [...prev, product].sort((a, b) => a.name.localeCompare(b.name))
+        );
         setForm({
           name: "",
           active_ingredient: "",
           epa_number: "",
           barcode_value: "",
           category: "insecticide",
-          unit: "oz",
+          unit: "fl oz",
           cost_per_unit: "",
+          manufacturer: "",
+          sds_link: "",
+          label_link: "",
+          default_dilution_rate: "",
+          application_method: "",
         });
         setShowAdd(false);
       }
@@ -165,43 +187,63 @@ export function ProductsSection() {
               <DialogTrigger className="inline-flex items-center justify-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-primary/90">
                 <Plus className="size-4" /> Add Product
               </DialogTrigger>
-              <DialogContent>
+              <DialogContent className="max-w-lg">
                 <DialogHeader>
                   <DialogTitle>Add Product</DialogTitle>
                 </DialogHeader>
-                <div className="space-y-3">
+                <div className="space-y-3 max-h-[70vh] overflow-y-auto pr-1">
                   <div>
-                    <Label>Name</Label>
+                    <Label>Product Name *</Label>
                     <Input
                       value={form.name}
                       onChange={(e) =>
                         setForm((f) => ({ ...f, name: e.target.value }))
                       }
-                      placeholder="Demand CS"
+                      placeholder="Advion Ant Gel"
                     />
                   </div>
-                  <div>
-                    <Label>Active Ingredient</Label>
-                    <Input
-                      value={form.active_ingredient}
-                      onChange={(e) =>
-                        setForm((f) => ({
-                          ...f,
-                          active_ingredient: e.target.value,
-                        }))
-                      }
-                      placeholder="Lambda-cyhalothrin 9.7%"
-                    />
-                  </div>
+
                   <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <Label>Active Ingredient</Label>
+                      <Input
+                        value={form.active_ingredient}
+                        onChange={(e) =>
+                          setForm((f) => ({
+                            ...f,
+                            active_ingredient: e.target.value,
+                          }))
+                        }
+                        placeholder="Indoxacarb 0.05%"
+                      />
+                    </div>
                     <div>
                       <Label>EPA Number</Label>
                       <Input
                         value={form.epa_number}
                         onChange={(e) =>
-                          setForm((f) => ({ ...f, epa_number: e.target.value }))
+                          setForm((f) => ({
+                            ...f,
+                            epa_number: e.target.value,
+                          }))
                         }
-                        placeholder="100-1066"
+                        placeholder="100-1498"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <Label>Manufacturer</Label>
+                      <Input
+                        value={form.manufacturer}
+                        onChange={(e) =>
+                          setForm((f) => ({
+                            ...f,
+                            manufacturer: e.target.value,
+                          }))
+                        }
+                        placeholder="Syngenta"
                       />
                     </div>
                     <div>
@@ -218,6 +260,7 @@ export function ProductsSection() {
                       />
                     </div>
                   </div>
+
                   <div className="grid grid-cols-3 gap-3">
                     <div>
                       <Label>Category</Label>
@@ -251,9 +294,9 @@ export function ProductsSection() {
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          {UNITS.map((u) => (
-                            <SelectItem key={u} value={u}>
-                              {u}
+                          {MEASUREMENT_UNITS.map((u) => (
+                            <SelectItem key={u.value} value={u.value}>
+                              {u.label}
                             </SelectItem>
                           ))}
                         </SelectContent>
@@ -275,6 +318,73 @@ export function ProductsSection() {
                       />
                     </div>
                   </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <Label>Default Application Method</Label>
+                      <Select
+                        value={form.application_method}
+                        onValueChange={(v) =>
+                          v &&
+                          setForm((f) => ({ ...f, application_method: v }))
+                        }
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select method" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {APPLICATION_METHODS.map((m) => (
+                            <SelectItem key={m} value={m}>
+                              {m}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div>
+                      <Label>Default Dilution</Label>
+                      <Input
+                        value={form.default_dilution_rate}
+                        onChange={(e) =>
+                          setForm((f) => ({
+                            ...f,
+                            default_dilution_rate: e.target.value,
+                          }))
+                        }
+                        placeholder="1 oz per gal"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <Label>SDS Link</Label>
+                      <Input
+                        value={form.sds_link}
+                        onChange={(e) =>
+                          setForm((f) => ({
+                            ...f,
+                            sds_link: e.target.value,
+                          }))
+                        }
+                        placeholder="https://..."
+                      />
+                    </div>
+                    <div>
+                      <Label>Label Link</Label>
+                      <Input
+                        value={form.label_link}
+                        onChange={(e) =>
+                          setForm((f) => ({
+                            ...f,
+                            label_link: e.target.value,
+                          }))
+                        }
+                        placeholder="https://..."
+                      />
+                    </div>
+                  </div>
+
                   <Button
                     onClick={addProduct}
                     disabled={saving || !form.name.trim()}
@@ -300,7 +410,8 @@ export function ProductsSection() {
           <div className="flex flex-col items-center gap-2 py-8 text-center">
             <Package className="size-8 text-muted-foreground/50" />
             <p className="text-sm text-muted-foreground">
-              No products yet. Add manually or seed common pest control chemicals.
+              No products yet. Add manually or seed common pest control
+              chemicals.
             </p>
           </div>
         ) : (
@@ -317,10 +428,7 @@ export function ProductsSection() {
                     <span className="truncate text-sm font-medium">
                       {p.name}
                     </span>
-                    <Badge
-                      variant="secondary"
-                      className="text-[10px]"
-                    >
+                    <Badge variant="secondary" className="text-[10px]">
                       {p.category}
                     </Badge>
                     {!p.active && (
@@ -332,11 +440,15 @@ export function ProductsSection() {
                       </Badge>
                     )}
                   </div>
-                  <div className="flex gap-3 text-xs text-muted-foreground">
+                  <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
                     {p.active_ingredient && (
                       <span>{p.active_ingredient}</span>
                     )}
                     {p.epa_number && <span>EPA: {p.epa_number}</span>}
+                    {p.manufacturer && <span>{p.manufacturer}</span>}
+                    {p.application_method && (
+                      <span>{p.application_method}</span>
+                    )}
                   </div>
                 </div>
                 <div className="flex items-center gap-1">

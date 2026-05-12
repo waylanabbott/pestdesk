@@ -21,6 +21,12 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { BarcodeScanner } from "@/components/scanner/barcode-scanner";
+import {
+  APPLICATION_METHODS,
+  MEASUREMENT_UNITS,
+  TARGET_PESTS,
+  TARGET_AREAS,
+} from "@/lib/pest-presets";
 
 interface Product {
   id: string;
@@ -28,6 +34,8 @@ interface Product {
   epa_number: string | null;
   active_ingredient: string | null;
   unit: string;
+  application_method: string | null;
+  default_dilution_rate: string | null;
 }
 
 interface VisitProduct {
@@ -36,6 +44,10 @@ interface VisitProduct {
   quantity_used: number | null;
   application_location: string | null;
   target_pest: string | null;
+  application_method: string | null;
+  square_footage: number | null;
+  unit: string | null;
+  target_areas: string[] | null;
 }
 
 interface VisitProductsProps {
@@ -53,8 +65,12 @@ export function VisitProducts({ customerId, visitId }: VisitProductsProps) {
   const [scannedProduct, setScannedProduct] = useState<Product | null>(null);
   const [form, setForm] = useState({
     quantity_used: "",
-    application_location: "",
+    application_method: "",
     target_pest: "",
+    application_location: "",
+    square_footage: "",
+    unit: "fl oz",
+    target_areas: [] as string[],
   });
 
   useEffect(() => {
@@ -66,33 +82,50 @@ export function VisitProducts({ customerId, visitId }: VisitProductsProps) {
     ])
       .then(([vp, prods]) => {
         if (Array.isArray(vp)) setVisitProducts(vp);
-        if (Array.isArray(prods)) setProducts(prods.filter((p: Product & { active?: boolean }) => p.active !== false));
+        if (Array.isArray(prods))
+          setProducts(
+            prods.filter(
+              (p: Product & { active?: boolean }) => p.active !== false
+            )
+          );
       })
       .finally(() => setLoading(false));
   }, [customerId, visitId]);
 
-  const handleScan = useCallback(
-    async (barcode: string) => {
-      try {
-        const res = await fetch(
-          `/api/products/lookup?barcode=${encodeURIComponent(barcode)}`
-        );
-        const data = await res.json();
-        if (data.found && data.product) {
-          setScannedProduct(data.product);
-          setSelectedProductId(data.product.id);
-          setShowAdd(true);
-        } else {
-          setSelectedProductId("");
-          setScannedProduct(null);
-          setShowAdd(true);
-        }
-      } catch {
+  const handleScan = useCallback(async (barcode: string) => {
+    try {
+      const res = await fetch(
+        `/api/products/lookup?barcode=${encodeURIComponent(barcode)}`
+      );
+      const data = await res.json();
+      if (data.found && data.product) {
+        setScannedProduct(data.product);
+        setSelectedProductId(data.product.id);
+        prefillFromProduct(data.product);
+        setShowAdd(true);
+      } else {
+        setSelectedProductId("");
+        setScannedProduct(null);
         setShowAdd(true);
       }
-    },
-    []
-  );
+    } catch {
+      setShowAdd(true);
+    }
+  }, []);
+
+  function prefillFromProduct(product: Product) {
+    setForm((f) => ({
+      ...f,
+      application_method: product.application_method ?? f.application_method,
+      unit: product.unit ?? f.unit,
+    }));
+  }
+
+  function handleProductSelect(productId: string) {
+    setSelectedProductId(productId);
+    const product = products.find((p) => p.id === productId);
+    if (product) prefillFromProduct(product);
+  }
 
   async function addVisitProduct() {
     const productId = selectedProductId || scannedProduct?.id;
@@ -111,6 +144,13 @@ export function VisitProducts({ customerId, visitId }: VisitProductsProps) {
               : null,
             application_location: form.application_location || null,
             target_pest: form.target_pest || null,
+            application_method: form.application_method || null,
+            square_footage: form.square_footage
+              ? parseFloat(form.square_footage)
+              : null,
+            unit: form.unit || null,
+            target_areas:
+              form.target_areas.length > 0 ? form.target_areas : null,
           }),
         }
       );
@@ -127,8 +167,25 @@ export function VisitProducts({ customerId, visitId }: VisitProductsProps) {
   function resetForm() {
     setSelectedProductId("");
     setScannedProduct(null);
-    setForm({ quantity_used: "", application_location: "", target_pest: "" });
+    setForm({
+      quantity_used: "",
+      application_method: "",
+      target_pest: "",
+      application_location: "",
+      square_footage: "",
+      unit: "fl oz",
+      target_areas: [],
+    });
     setShowAdd(false);
+  }
+
+  function toggleTargetArea(area: string) {
+    setForm((f) => ({
+      ...f,
+      target_areas: f.target_areas.includes(area)
+        ? f.target_areas.filter((a) => a !== area)
+        : [...f.target_areas, area],
+    }));
   }
 
   function getProduct(vp: VisitProduct): Product | null {
@@ -153,25 +210,31 @@ export function VisitProducts({ customerId, visitId }: VisitProductsProps) {
           <CardTitle className="text-sm">Products Used</CardTitle>
           <div className="flex gap-2">
             <BarcodeScanner onScan={handleScan} />
-            <Dialog open={showAdd} onOpenChange={(o) => { setShowAdd(o); if (!o) resetForm(); }}>
+            <Dialog
+              open={showAdd}
+              onOpenChange={(o) => {
+                setShowAdd(o);
+                if (!o) resetForm();
+              }}
+            >
               <DialogTrigger className="inline-flex items-center justify-center gap-1.5 rounded-md border border-input bg-background px-3 py-1.5 text-sm font-medium hover:bg-accent hover:text-accent-foreground">
                 <Plus className="size-4" /> Add Product
               </DialogTrigger>
-              <DialogContent>
+              <DialogContent className="max-w-lg">
                 <DialogHeader>
                   <DialogTitle>
                     {scannedProduct
                       ? `Scanned: ${scannedProduct.name}`
-                      : "Add Product to Visit"}
+                      : "Log Product Usage"}
                   </DialogTitle>
                 </DialogHeader>
-                <div className="space-y-3">
+                <div className="space-y-3 max-h-[70vh] overflow-y-auto pr-1">
                   {!scannedProduct && (
                     <div>
                       <Label>Product</Label>
                       <Select
                         value={selectedProductId}
-                        onValueChange={(v) => v && setSelectedProductId(v)}
+                        onValueChange={(v) => v && handleProductSelect(v)}
                       >
                         <SelectTrigger>
                           <SelectValue placeholder="Select a product" />
@@ -187,16 +250,10 @@ export function VisitProducts({ customerId, visitId }: VisitProductsProps) {
                       </Select>
                     </div>
                   )}
-                  <div className="grid grid-cols-2 gap-3">
+
+                  <div className="grid grid-cols-3 gap-3">
                     <div>
-                      <Label>
-                        Quantity (
-                        {scannedProduct?.unit ||
-                          products.find((p) => p.id === selectedProductId)
-                            ?.unit ||
-                          "oz"}
-                        )
-                      </Label>
+                      <Label>Amount Applied</Label>
                       <Input
                         type="number"
                         step="0.1"
@@ -211,32 +268,105 @@ export function VisitProducts({ customerId, visitId }: VisitProductsProps) {
                       />
                     </div>
                     <div>
-                      <Label>Target Pest</Label>
+                      <Label>Unit</Label>
+                      <Select
+                        value={form.unit}
+                        onValueChange={(v) =>
+                          v && setForm((f) => ({ ...f, unit: v }))
+                        }
+                      >
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {MEASUREMENT_UNITS.map((u) => (
+                            <SelectItem key={u.value} value={u.value}>
+                              {u.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div>
+                      <Label>Sq. Footage</Label>
                       <Input
-                        value={form.target_pest}
+                        type="number"
+                        value={form.square_footage}
                         onChange={(e) =>
                           setForm((f) => ({
                             ...f,
-                            target_pest: e.target.value,
+                            square_footage: e.target.value,
                           }))
                         }
-                        placeholder="Ants, roaches..."
+                        placeholder="0"
                       />
                     </div>
                   </div>
-                  <div>
-                    <Label>Application Location</Label>
-                    <Input
-                      value={form.application_location}
-                      onChange={(e) =>
-                        setForm((f) => ({
-                          ...f,
-                          application_location: e.target.value,
-                        }))
-                      }
-                      placeholder="Exterior perimeter, kitchen baseboards..."
-                    />
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <Label>Application Method</Label>
+                      <Select
+                        value={form.application_method}
+                        onValueChange={(v) =>
+                          v &&
+                          setForm((f) => ({ ...f, application_method: v }))
+                        }
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select method" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {APPLICATION_METHODS.map((m) => (
+                            <SelectItem key={m} value={m}>
+                              {m}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div>
+                      <Label>Target Pest</Label>
+                      <Select
+                        value={form.target_pest}
+                        onValueChange={(v) =>
+                          v && setForm((f) => ({ ...f, target_pest: v }))
+                        }
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select pest" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {TARGET_PESTS.map((p) => (
+                            <SelectItem key={p} value={p}>
+                              {p}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
                   </div>
+
+                  <div>
+                    <Label>Target Areas</Label>
+                    <div className="mt-1 flex flex-wrap gap-1.5 rounded-lg border p-2 max-h-32 overflow-y-auto">
+                      {TARGET_AREAS.map((area) => (
+                        <button
+                          key={area}
+                          type="button"
+                          onClick={() => toggleTargetArea(area)}
+                          className={`rounded-full px-2.5 py-1 text-xs transition-colors ${
+                            form.target_areas.includes(area)
+                              ? "bg-primary text-primary-foreground"
+                              : "bg-muted text-muted-foreground hover:bg-muted/80"
+                          }`}
+                        >
+                          {area}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
                   <Button
                     onClick={addVisitProduct}
                     disabled={
@@ -247,7 +377,7 @@ export function VisitProducts({ customerId, visitId }: VisitProductsProps) {
                     {saving ? (
                       <Loader2 className="mr-1.5 size-4 animate-spin" />
                     ) : null}
-                    Add to Visit
+                    Log Product
                   </Button>
                 </div>
               </DialogContent>
@@ -279,13 +409,20 @@ export function VisitProducts({ customerId, visitId }: VisitProductsProps) {
                     <div className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
                       {vp.quantity_used != null && (
                         <span>
-                          {vp.quantity_used} {prod?.unit ?? "oz"}
+                          {vp.quantity_used} {vp.unit ?? prod?.unit ?? "oz"}
                         </span>
                       )}
-                      {vp.application_location && (
-                        <span>{vp.application_location}</span>
+                      {vp.application_method && (
+                        <span>{vp.application_method}</span>
+                      )}
+                      {vp.square_footage != null && vp.square_footage > 0 && (
+                        <span>{vp.square_footage} sq ft</span>
                       )}
                       {vp.target_pest && <span>{vp.target_pest}</span>}
+                      {vp.target_areas &&
+                        vp.target_areas.length > 0 && (
+                          <span>{vp.target_areas.join(", ")}</span>
+                        )}
                       {prod?.epa_number && (
                         <span>EPA: {prod.epa_number}</span>
                       )}

@@ -17,7 +17,7 @@ export async function GET(
 
     const { data } = await supabase
       .from("visit_products")
-      .select("*, product:products(id, name, epa_number, active_ingredient, unit)")
+      .select("*, product:products(id, name, epa_number, active_ingredient, unit, application_method, default_dilution_rate)")
       .eq("visit_id", visitId)
       .order("created_at");
 
@@ -59,8 +59,13 @@ export async function POST(
         dilution_rate: body.dilution_rate || null,
         target_pest: body.target_pest || null,
         notes: body.notes || null,
+        application_method: body.application_method || null,
+        square_footage: body.square_footage ?? null,
+        undiluted_amount: body.undiluted_amount ?? null,
+        unit: body.unit || null,
+        target_areas: body.target_areas ?? null,
       })
-      .select("*, product:products(id, name, epa_number, active_ingredient, unit)")
+      .select("*, product:products(id, name, epa_number, active_ingredient, unit, application_method, default_dilution_rate)")
       .single();
 
     if (error)

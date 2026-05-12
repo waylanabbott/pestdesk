@@ -66,6 +66,11 @@ export async function POST(request: Request) {
         category: body.category || "insecticide",
         unit: body.unit || "oz",
         cost_per_unit: body.cost_per_unit ?? null,
+        manufacturer: body.manufacturer || null,
+        sds_link: body.sds_link || null,
+        label_link: body.label_link || null,
+        default_dilution_rate: body.default_dilution_rate || null,
+        application_method: body.application_method || null,
       })
       .select()
       .single();

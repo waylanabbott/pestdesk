@@ -97,9 +97,13 @@ export async function POST(request: Request) {
         `Give us a call at 702-746-6612 or reply here and a team member will follow up shortly.`;
     }
 
-    await sendSms(e164Phone, smsBody);
+    const smsSid = await sendSms(e164Phone, smsBody);
 
-    return json({ success: true, lead_id: lead.id });
+    if (!smsSid) {
+      return json({ error: "We received your request but couldn't send the text. Please call us directly at 702-746-6612." }, 500);
+    }
+
+    return json({ success: true, lead_id: lead.id, quoted: !!quote });
   } catch (err) {
     console.error("[quote] Error:", err);
     return json({ error: "Internal server error" }, 500);

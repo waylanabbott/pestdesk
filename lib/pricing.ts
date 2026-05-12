@@ -34,7 +34,7 @@ export async function getQuote(
   const { data: services, error } = await supabase
     .from("services")
     .select(
-      "id, name, description, base_price, recurring_price, duration_minutes, price_modifier_json, service_category"
+      "id, name, description, base_price, recurring_price, duration_minutes, price_modifier_json, service_category, pests_covered"
     )
     .eq("company_id", companyId)
     .eq("active", true);
@@ -43,10 +43,11 @@ export async function getQuote(
     return null;
   }
 
-  // Case-insensitive partial match on service name (handles plurals)
   const needle = pestType.toLowerCase();
   const needleStem = needle.replace(/(?:es|s)$/, "");
-  const match = services.find((s: { name: string }) => {
+
+  // 1. Direct name match
+  let match = services.find((s: { name: string }) => {
     const name = s.name.toLowerCase();
     return (
       name.includes(needle) ||
@@ -54,6 +55,23 @@ export async function getQuote(
       needle.includes(name.replace(/\s*(treatment|control|removal|service)s?/gi, "").trim())
     );
   });
+
+  // 2. Check pests_covered arrays
+  if (!match) {
+    match = services.find((s: { pests_covered?: string[] }) => {
+      if (!s.pests_covered?.length) return false;
+      return s.pests_covered.some(
+        (p) => p.toLowerCase().includes(needleStem) || needleStem.includes(p.toLowerCase())
+      );
+    });
+  }
+
+  // 3. Fall back to "General Pest Control" for common residential pests
+  if (!match) {
+    match = services.find((s: { name: string }) =>
+      s.name.toLowerCase().includes("general")
+    );
+  }
 
   if (!match) {
     return null;

@@ -6,6 +6,7 @@ import { sendRepHandoff } from "./resend";
 import { syncLeadToFieldRoutes } from "./pestroutes";
 import { suggestAppointment, checkServiceArea, calculateNextServiceDate, formatDateStr } from "./scheduling";
 import { sendBookingConfirmationSms } from "./twilio";
+import { autoSendContract } from "./contracts";
 
 let _client: Anthropic | null = null;
 function getClient() {
@@ -378,8 +379,9 @@ async function executeTool(
       });
 
       // Auto-create customer + service_visit for the schedule
+      let customerId: string | null = null;
+      let planId: string | null = null;
       try {
-        let customerId: string | null = null;
         const { data: existingCustomer } = await supabase
           .from("customers")
           .select("id")
@@ -412,8 +414,6 @@ async function executeTool(
         }
 
         if (customerId) {
-          let planId: string | null = null;
-
           if (isRecurring && recurringInterval && quote?.service.id) {
             const nextDate = calculateNextServiceDate(
               { interval: recurringInterval, recurrence_type: null, recurrence_day: null, recurrence_week: null },
@@ -463,6 +463,18 @@ async function executeTool(
           address,
         }).catch((err) =>
           console.error("[booking] SMS confirmation failed:", err)
+        );
+      }
+
+      // Auto-send contract for signing if a template exists
+      if (customerId) {
+        autoSendContract({
+          companyId,
+          customerId,
+          servicePlanId: planId,
+          customerPhone: leadPhone,
+        }).catch((err) =>
+          console.error("[booking] Auto-send contract failed:", err)
         );
       }
 

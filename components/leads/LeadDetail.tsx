@@ -13,7 +13,12 @@ import {
   Clock,
   Repeat,
   Sparkles,
+  FileText,
+  Send,
+  Loader2,
+  CheckCircle2,
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
@@ -85,6 +90,12 @@ function InfoRow({
 export function LeadDetail({ lead, messages, appointments }: LeadDetailProps) {
   const [status, setStatus] = useState(lead.status);
   const [updating, setUpdating] = useState(false);
+  const [sendingContract, setSendingContract] = useState(false);
+  const [contractResult, setContractResult] = useState<{
+    sent: boolean;
+    method?: string;
+    error?: string;
+  } | null>(null);
 
   const handleStatusChange = useCallback(
     async (newStatus: string | null) => {
@@ -106,6 +117,28 @@ export function LeadDetail({ lead, messages, appointments }: LeadDetailProps) {
     },
     [lead.id]
   );
+
+  async function handleSendContract() {
+    setSendingContract(true);
+    setContractResult(null);
+    try {
+      const res = await fetch(`/api/leads/${lead.id}/send-contract`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setContractResult({ sent: true, method: data.method });
+      } else {
+        setContractResult({ sent: false, error: data.error });
+      }
+    } catch {
+      setContractResult({ sent: false, error: "Failed to send" });
+    } finally {
+      setSendingContract(false);
+    }
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -186,6 +219,60 @@ export function LeadDetail({ lead, messages, appointments }: LeadDetailProps) {
           </CardContent>
         </Card>
       )}
+
+      {/* Send Contract */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <CardTitle className="flex items-center gap-2">
+              <FileText className="size-4" />
+              Service Agreement
+            </CardTitle>
+            {contractResult?.sent ? (
+              <Badge className="bg-green-100 text-green-800 gap-1">
+                <CheckCircle2 className="size-3" />
+                Sent via {contractResult.method}
+              </Badge>
+            ) : (
+              <Button
+                size="sm"
+                onClick={handleSendContract}
+                disabled={sendingContract}
+              >
+                {sendingContract ? (
+                  <Loader2 className="mr-1.5 size-3 animate-spin" />
+                ) : (
+                  <Send className="mr-1.5 size-3" />
+                )}
+                Send Contract
+              </Button>
+            )}
+          </div>
+        </CardHeader>
+        <CardContent>
+          {contractResult?.error ? (
+            <p className="text-sm text-red-600">{contractResult.error}</p>
+          ) : contractResult?.sent ? (
+            <p className="text-sm text-muted-foreground">
+              Contract sent for signature
+              {contractResult.method === "sms"
+                ? " via text message"
+                : contractResult.method === "email"
+                  ? " via email"
+                  : " via text and email"}
+              . You&apos;ll see the signed agreement in the customer&apos;s profile.
+            </p>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              Send your default contract template for this lead to review and
+              sign electronically
+              {lead.homeowner_phone ? " via text" : ""}
+              {lead.homeowner_phone && lead.homeowner_email ? " and" : ""}
+              {lead.homeowner_email ? " email" : ""}.
+            </p>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Summary */}
       {lead.summary && (

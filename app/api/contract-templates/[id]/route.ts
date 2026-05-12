@@ -1,16 +1,29 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createServiceClient } from "@/lib/supabase/server";
+import { isAdminEmail, IMPERSONATE_COOKIE } from "@/lib/admin";
+import { cookies } from "next/headers";
 
 async function getCompanyId(
   supabase: Awaited<ReturnType<typeof createClient>>,
-  userId: string
+  userId: string,
+  email?: string
 ) {
+  if (email && isAdminEmail(email)) {
+    const cookieStore = await cookies();
+    const impersonatingId = cookieStore.get(IMPERSONATE_COOKIE)?.value;
+    if (impersonatingId) return impersonatingId;
+  }
+
   const { data } = await supabase
     .from("companies")
     .select("id")
     .eq("user_id", userId)
     .single();
   return data?.id ?? null;
+}
+
+function getDb(email?: string) {
+  return email && isAdminEmail(email) ? createServiceClient() : null;
 }
 
 export async function PATCH(
@@ -27,7 +40,7 @@ export async function PATCH(
     if (authError || !user)
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const companyId = await getCompanyId(supabase, user.id);
+    const companyId = await getCompanyId(supabase, user.id, user.email ?? undefined);
     if (!companyId)
       return NextResponse.json({ error: "No company" }, { status: 403 });
 
@@ -48,7 +61,9 @@ export async function PATCH(
 
     updates.updated_at = new Date().toISOString();
 
-    const { data, error } = await supabase
+    const db = getDb(user.email ?? undefined) || supabase;
+
+    const { data, error } = await db
       .from("contract_templates")
       .update(updates)
       .eq("id", id)
@@ -79,11 +94,13 @@ export async function DELETE(
     if (authError || !user)
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const companyId = await getCompanyId(supabase, user.id);
+    const companyId = await getCompanyId(supabase, user.id, user.email ?? undefined);
     if (!companyId)
       return NextResponse.json({ error: "No company" }, { status: 403 });
 
-    const { error } = await supabase
+    const db = getDb(user.email ?? undefined) || supabase;
+
+    const { error } = await db
       .from("contract_templates")
       .delete()
       .eq("id", id)

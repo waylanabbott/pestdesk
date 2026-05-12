@@ -1,10 +1,19 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createServiceClient } from "@/lib/supabase/server";
+import { isAdminEmail, IMPERSONATE_COOKIE } from "@/lib/admin";
+import { cookies } from "next/headers";
 
 async function getCompanyId(
   supabase: Awaited<ReturnType<typeof createClient>>,
-  userId: string
+  userId: string,
+  email?: string
 ) {
+  if (email && isAdminEmail(email)) {
+    const cookieStore = await cookies();
+    const impersonatingId = cookieStore.get(IMPERSONATE_COOKIE)?.value;
+    if (impersonatingId) return impersonatingId;
+  }
+
   const { data } = await supabase
     .from("companies")
     .select("id")
@@ -23,11 +32,13 @@ export async function GET() {
     if (authError || !user)
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const companyId = await getCompanyId(supabase, user.id);
+    const companyId = await getCompanyId(supabase, user.id, user.email ?? undefined);
     if (!companyId)
       return NextResponse.json({ error: "No company" }, { status: 403 });
 
-    const { data } = await supabase
+    const db = isAdminEmail(user.email ?? "") ? createServiceClient() : supabase;
+
+    const { data } = await db
       .from("contract_templates")
       .select("*")
       .eq("company_id", companyId)
@@ -49,7 +60,7 @@ export async function POST(request: Request) {
     if (authError || !user)
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const companyId = await getCompanyId(supabase, user.id);
+    const companyId = await getCompanyId(supabase, user.id, user.email ?? undefined);
     if (!companyId)
       return NextResponse.json({ error: "No company" }, { status: 403 });
 
@@ -58,7 +69,9 @@ export async function POST(request: Request) {
     const variableMatches = (body.body_template || "").match(/\{\{(\w+)\}\}/g) || [];
     const variables = [...new Set(variableMatches.map((m: string) => m.slice(2, -2)))];
 
-    const { data, error } = await supabase
+    const db = isAdminEmail(user.email ?? "") ? createServiceClient() : supabase;
+
+    const { data, error } = await db
       .from("contract_templates")
       .insert({
         company_id: companyId,
@@ -71,7 +84,7 @@ export async function POST(request: Request) {
       .single();
 
     if (error)
-      return NextResponse.json({ error: "Insert failed" }, { status: 500 });
+      return NextResponse.json({ error: error.message || "Insert failed" }, { status: 500 });
 
     return NextResponse.json(data);
   } catch {

@@ -134,6 +134,7 @@ export default function ContractsPage() {
   );
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
+  const [saveError, setSaveError] = useState<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
@@ -229,6 +230,7 @@ export default function ContractsPage() {
   async function saveTemplate() {
     if (!name.trim()) return;
     setSaving(true);
+    setSaveError(null);
     try {
       if (editingId) {
         const res = await fetch(`/api/contract-templates/${editingId}`, {
@@ -241,7 +243,11 @@ export default function ContractsPage() {
           setTemplates((prev) =>
             prev.map((t) => (t.id === editingId ? updated : t))
           );
+          setAutoFilled(false);
           setView("list");
+        } else {
+          const err = await res.json().catch(() => null);
+          setSaveError(err?.error || "Failed to save. Please try again.");
         }
       } else {
         const res = await fetch("/api/contract-templates", {
@@ -254,9 +260,15 @@ export default function ContractsPage() {
           setTemplates((prev) =>
             [...prev, created].sort((a, b) => a.name.localeCompare(b.name))
           );
+          setAutoFilled(false);
           setView("list");
+        } else {
+          const err = await res.json().catch(() => null);
+          setSaveError(err?.error || "Failed to save. Please try again.");
         }
       }
+    } catch {
+      setSaveError("Something went wrong. Check your connection and try again.");
     } finally {
       setSaving(false);
     }
@@ -546,6 +558,12 @@ export default function ContractsPage() {
               )}
             </div>
 
+            {saveError && (
+              <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                {saveError}
+              </div>
+            )}
+
             <div className="flex gap-2">
               <Button onClick={saveTemplate} disabled={saving || !name.trim()}>
                 {saving ? (
@@ -561,6 +579,7 @@ export default function ContractsPage() {
                 variant="outline"
                 onClick={() => {
                   setAutoFilled(false);
+                  setSaveError(null);
                   setView("list");
                 }}
               >

@@ -1,0 +1,101 @@
+import { NextResponse } from "next/server";
+import { createServiceClient } from "@/lib/supabase/server";
+import { getQuote } from "@/lib/pricing";
+import { sendSms } from "@/lib/twilio";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type",
+};
+
+function json(data: unknown, status = 200) {
+  return NextResponse.json(data, { status, headers: corsHeaders });
+}
+
+export async function OPTIONS() {
+  return new NextResponse(null, { status: 204, headers: corsHeaders });
+}
+
+export async function POST(request: Request) {
+  try {
+    const body = await request.json();
+    const { company_id, name, phone, pest_type, details } = body;
+
+    if (!company_id || !phone || !pest_type) {
+      return json({ error: "company_id, phone, and pest_type are required" }, 400);
+    }
+
+    const supabase = createServiceClient();
+
+    const { data: company } = await supabase
+      .from("companies")
+      .select("id, name, company_context")
+      .eq("id", company_id)
+      .single();
+
+    if (!company) {
+      return json({ error: "Company not found" }, 404);
+    }
+
+    const { data: lead } = await supabase
+      .from("leads")
+      .insert({
+        company_id,
+        channel: "form",
+        status: "new",
+        homeowner_name: name || null,
+        homeowner_phone: phone,
+        pest_type,
+        summary: details
+          ? `Quote form: ${pest_type}. Details: ${details}`
+          : `Quote form: ${pest_type}`,
+      })
+      .select("id")
+      .single();
+
+    if (!lead) {
+      return json({ error: "Failed to create lead" }, 500);
+    }
+
+    const quote = await getQuote(company_id, pest_type);
+
+    let smsBody: string;
+
+    if (quote) {
+      const priceLine =
+        quote.service_category === "specialty"
+          ? `starting at $${quote.price}`
+          : `$${quote.price} for the first visit` +
+            (quote.recurring_price
+              ? `, $${quote.recurring_price}/visit on a bi-monthly plan`
+              : "");
+
+      smsBody =
+        `Hi${name ? ` ${name}` : ""}, this is ${company.name}. ` +
+        `Based on what you described, here's your estimate:\n\n` +
+        `${quote.service.name}: ${priceLine}\n\n` +
+        `Includes a full inspection, EPA-approved treatment, and satisfaction guarantee. ` +
+        `Family-owned with a 5-star rating on Google.\n\n` +
+        `Ready to schedule? Reply here or call 702-746-6612`;
+
+      await supabase
+        .from("leads")
+        .update({ quoted_price: quote.price })
+        .eq("id", lead.id);
+    } else {
+      smsBody =
+        `Hi${name ? ` ${name}` : ""}, this is ${company.name}. ` +
+        `Thanks for reaching out about your ${pest_type.toLowerCase()} issue. ` +
+        `We'd like to get a few more details to give you an accurate quote. ` +
+        `Give us a call at 702-746-6612 or reply here and a team member will follow up shortly.`;
+    }
+
+    await sendSms(phone, smsBody);
+
+    return json({ success: true, lead_id: lead.id });
+  } catch (err) {
+    console.error("[quote] Error:", err);
+    return json({ error: "Internal server error" }, 500);
+  }
+}

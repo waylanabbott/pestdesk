@@ -9,11 +9,11 @@ import {
   Pencil,
   ArrowLeft,
   Eye,
-  Code,
   Copy,
   Check,
   Search,
   Sparkles,
+  Wand2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -21,6 +21,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { createClient } from "@/lib/supabase/client";
 import {
   STARTER_TEMPLATES,
   type StarterTemplate,
@@ -59,11 +60,27 @@ function varLabel(name: string): string {
     .join(" ");
 }
 
-function renderCleanPreview(template: string): string {
+function renderPreview(
+  template: string,
+  autoFillVars?: Record<string, string> | null
+): string {
   return template.replace(/\{\{(\w+)\}\}/g, (_match, key) => {
+    if (autoFillVars && autoFillVars[key]) {
+      return `<span style="color:#16a34a;font-weight:500">${autoFillVars[key]}</span>`;
+    }
     const label = varLabel(key);
     return `<span style="border-bottom:2px solid #3b82f6;color:#3b82f6;padding:0 2px;font-weight:500">${label}</span>`;
   });
+}
+
+interface CompanyInfo {
+  name: string;
+  phone: string;
+  email: string;
+  address_line1: string;
+  address_city: string;
+  address_state: string;
+  address_zip: string;
 }
 
 interface Template {
@@ -94,6 +111,8 @@ export default function ContractsPage() {
   const [name, setName] = useState("");
   const [bodyTemplate, setBodyTemplate] = useState("");
   const [previewMode, setPreviewMode] = useState(false);
+  const [autoFilled, setAutoFilled] = useState(false);
+  const [companyInfo, setCompanyInfo] = useState<CompanyInfo | null>(null);
   const [previewStarter, setPreviewStarter] = useState<StarterTemplate | null>(
     null
   );
@@ -108,13 +127,52 @@ export default function ContractsPage() {
         if (Array.isArray(data)) setTemplates(data);
       })
       .finally(() => setLoading(false));
+
+    const supabase = createClient();
+    supabase.auth.getUser().then(async ({ data: { user } }) => {
+      if (!user) return;
+      const { data: company } = await supabase
+        .from("companies")
+        .select(
+          "name, phone, email, address_line1, address_city, address_state, address_zip"
+        )
+        .eq("user_id", user.id)
+        .single();
+      if (company) setCompanyInfo(company);
+    });
   }, []);
+
+  const autoFillVars = useMemo(() => {
+    if (!autoFilled || !companyInfo) return null;
+    const today = new Date();
+    const vars: Record<string, string> = {
+      company_name: companyInfo.name || "",
+      company_phone: companyInfo.phone || "",
+      company_email: companyInfo.email || "",
+      company_address: [
+        companyInfo.address_line1,
+        companyInfo.address_city,
+        companyInfo.address_state,
+        companyInfo.address_zip,
+      ]
+        .filter(Boolean)
+        .join(", "),
+      today_date: today.toLocaleDateString("en-US", {
+        month: "long",
+        day: "numeric",
+        year: "numeric",
+      }),
+      start_date: today.toISOString().split("T")[0],
+    };
+    return vars;
+  }, [autoFilled, companyInfo]);
 
   function openNew() {
     setEditingId(null);
     setName("");
     setBodyTemplate("");
     setPreviewMode(false);
+    setAutoFilled(false);
     setView("edit");
   }
 
@@ -123,6 +181,7 @@ export default function ContractsPage() {
     setName(t.name);
     setBodyTemplate(t.body_template);
     setPreviewMode(true);
+    setAutoFilled(false);
     setView("edit");
   }
 
@@ -131,6 +190,7 @@ export default function ContractsPage() {
     setName(starter.name);
     setBodyTemplate(starter.body);
     setPreviewMode(true);
+    setAutoFilled(false);
     setPreviewStarter(null);
     setView("edit");
   }
@@ -196,8 +256,8 @@ export default function ContractsPage() {
   }
 
   const previewHtml = useMemo(
-    () => renderCleanPreview(bodyTemplate),
-    [bodyTemplate]
+    () => renderPreview(bodyTemplate, autoFillVars),
+    [bodyTemplate, autoFillVars]
   );
 
   const filteredStarters = STARTER_TEMPLATES.filter((s) => {
@@ -224,7 +284,7 @@ export default function ContractsPage() {
 
   // ─── Starter template preview ──────────────────────────────
   if (view === "preview-starter" && previewStarter) {
-    const starterPreviewHtml = renderCleanPreview(previewStarter.body);
+    const starterPreviewHtml = renderPreview(previewStarter.body, autoFillVars);
     const vars = Array.from(previewStarter.body.matchAll(/\{\{(\w+)\}\}/g))
       .map((m) => m[1])
       .filter((v, i, arr) => arr.indexOf(v) === i);
@@ -237,6 +297,7 @@ export default function ContractsPage() {
             size="sm"
             onClick={() => {
               setPreviewStarter(null);
+              setAutoFilled(false);
               setView("list");
             }}
           >
@@ -248,6 +309,15 @@ export default function ContractsPage() {
               {previewStarter.description}
             </p>
           </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setAutoFilled(!autoFilled)}
+            disabled={!companyInfo}
+          >
+            <Wand2 className="mr-1.5 size-4" />
+            {autoFilled ? "Show Fields" : "Auto Fill"}
+          </Button>
           <Button onClick={() => useStarter(previewStarter)}>
             <Pencil className="mr-2 size-4" />
             Customize
@@ -260,9 +330,20 @@ export default function ContractsPage() {
               <div className="flex items-center justify-between">
                 <CardTitle className="text-sm">Contract Preview</CardTitle>
                 <span className="text-xs text-muted-foreground">
-                  Fields shown in{" "}
-                  <span className="font-medium text-blue-500">blue</span> are
-                  auto-filled per customer
+                  {autoFilled ? (
+                    <>
+                      <span className="font-medium text-green-600">Green</span>{" "}
+                      = your company info &middot;{" "}
+                      <span className="font-medium text-blue-500">Blue</span> =
+                      filled per customer
+                    </>
+                  ) : (
+                    <>
+                      Fields shown in{" "}
+                      <span className="font-medium text-blue-500">blue</span>{" "}
+                      are auto-filled per customer
+                    </>
+                  )}
                 </span>
               </div>
             </CardHeader>
@@ -285,7 +366,9 @@ export default function ContractsPage() {
                   <p className="font-medium">{previewStarter.category}</p>
                 </div>
                 <div>
-                  <span className="text-muted-foreground">Auto-Fill Fields</span>
+                  <span className="text-muted-foreground">
+                    Auto-Fill Fields
+                  </span>
                   <div className="mt-1 flex flex-wrap gap-1">
                     {vars.map((v) => (
                       <Badge
@@ -333,7 +416,14 @@ export default function ContractsPage() {
     return (
       <div className="space-y-6">
         <div className="flex items-center gap-3">
-          <Button variant="ghost" size="sm" onClick={() => setView("list")}>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setAutoFilled(false);
+              setView("list");
+            }}
+          >
             <ArrowLeft className="mr-1 size-4" /> Back
           </Button>
           <h1 className="flex-1 text-2xl font-bold">
@@ -362,7 +452,7 @@ export default function ContractsPage() {
                     variant={previewMode ? "outline" : "default"}
                     onClick={() => setPreviewMode(false)}
                   >
-                    <Code className="mr-1 size-3" /> Source
+                    <Pencil className="mr-1 size-3" /> Edit
                   </Button>
                   <Button
                     size="sm"
@@ -371,6 +461,16 @@ export default function ContractsPage() {
                   >
                     <Eye className="mr-1 size-3" /> Preview
                   </Button>
+                  {previewMode && (
+                    <Button
+                      size="sm"
+                      variant={autoFilled ? "default" : "outline"}
+                      onClick={() => setAutoFilled(!autoFilled)}
+                      disabled={!companyInfo}
+                    >
+                      <Wand2 className="mr-1 size-3" /> Auto Fill
+                    </Button>
+                  )}
                 </div>
               </div>
 
@@ -382,8 +482,25 @@ export default function ContractsPage() {
                         Document Preview
                       </CardTitle>
                       <span className="text-xs text-muted-foreground">
-                        <span className="font-medium text-blue-500">Blue</span>{" "}
-                        fields are auto-filled per customer
+                        {autoFilled ? (
+                          <>
+                            <span className="font-medium text-green-600">
+                              Green
+                            </span>{" "}
+                            = your info &middot;{" "}
+                            <span className="font-medium text-blue-500">
+                              Blue
+                            </span>{" "}
+                            = filled per customer
+                          </>
+                        ) : (
+                          <>
+                            <span className="font-medium text-blue-500">
+                              Blue
+                            </span>{" "}
+                            fields are auto-filled per customer
+                          </>
+                        )}
                       </span>
                     </div>
                   </CardHeader>
@@ -395,8 +512,8 @@ export default function ContractsPage() {
                       />
                     ) : (
                       <p className="py-8 text-center text-sm text-muted-foreground">
-                        Switch to Source to start writing, or go back and choose
-                        a starter template.
+                        Switch to Edit to start writing, or go back and choose a
+                        starter template.
                       </p>
                     )}
                   </CardContent>
@@ -424,7 +541,13 @@ export default function ContractsPage() {
                     ? "Save Changes"
                     : "Create Template"}
               </Button>
-              <Button variant="outline" onClick={() => setView("list")}>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setAutoFilled(false);
+                  setView("list");
+                }}
+              >
                 Cancel
               </Button>
             </div>
@@ -436,7 +559,7 @@ export default function ContractsPage() {
                 <CardTitle className="text-sm">Auto-Fill Fields</CardTitle>
                 <p className="text-xs text-muted-foreground">
                   {previewMode
-                    ? "Switch to Source to insert fields. These are automatically filled in when you send an agreement."
+                    ? "Switch to Edit to insert fields. These are automatically filled in when you send an agreement."
                     : "Click to insert at cursor. These are automatically filled in when you send an agreement to a customer."}
                 </p>
               </CardHeader>
@@ -476,12 +599,12 @@ export default function ContractsPage() {
                 </CardHeader>
                 <CardContent className="space-y-2 text-xs text-muted-foreground">
                   <p>
-                    Use {"{{field_name}}"} in the source to add auto-fill
-                    fields. Or click the badges above to insert them at your
-                    cursor.
+                    Use {"{{field_name}}"} to add auto-fill fields. Or click the
+                    badges above to insert them at your cursor.
                   </p>
                   <p>
-                    Switch to Preview to see how the finished contract looks.
+                    Switch to Preview and click Auto Fill to see how the finished
+                    contract looks with your company info.
                   </p>
                   <p>
                     Customers receive a link to review and sign electronically.

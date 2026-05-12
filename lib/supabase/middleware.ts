@@ -47,6 +47,7 @@ export async function updateSession(request: NextRequest) {
     path === "/api/signup" ||
     path.startsWith("/api/voice") ||
     path.startsWith("/api/sms") ||
+    path.startsWith("/api/quote") ||
     path.startsWith("/pricing") ||
     path.startsWith("/tos") ||
     path.startsWith("/privacy") ||

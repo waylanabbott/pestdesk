@@ -1,7 +1,15 @@
 import Link from "next/link";
-import { Separator } from "@/components/ui/separator";
+import {
+  Building2,
+  Bot,
+  Wrench,
+  ShieldCheck,
+  CreditCard,
+  Receipt,
+} from "lucide-react";
 import { getCompanyForDashboard } from "@/lib/admin";
 
+import { CollapsibleSection } from "./collapsible-section";
 import { CompanyProfileSection } from "./company-profile-section";
 import { WebsiteImportSection } from "./website-import-section";
 import { ServiceAreaSection } from "./service-area-section";
@@ -37,18 +45,15 @@ export default async function SettingsPage() {
   ]);
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-3">
       <h1 className="text-2xl font-bold">Settings</h1>
 
-      {/* ── Business ─────────────────────────────────── */}
-      <section className="space-y-6">
-        <div>
-          <h2 className="text-lg font-semibold">Business</h2>
-          <p className="text-sm text-muted-foreground">
-            Company profile, website import, and service area.
-          </p>
-        </div>
-
+      <CollapsibleSection
+        title="Business"
+        description="Company profile, website import, and service area"
+        icon={Building2}
+        defaultOpen
+      >
         <CompanyProfileSection
           companyId={company.id}
           initialValues={{
@@ -78,19 +83,13 @@ export default async function SettingsPage() {
         />
 
         <RouteZonesSection />
-      </section>
+      </CollapsibleSection>
 
-      <Separator />
-
-      {/* ── AI & Widget ──────────────────────────────── */}
-      <section className="space-y-6">
-        <div>
-          <h2 className="text-lg font-semibold">AI & Widget</h2>
-          <p className="text-sm text-muted-foreground">
-            AI persona, chat behavior, service pitch, and embed code.
-          </p>
-        </div>
-
+      <CollapsibleSection
+        title="AI & Widget"
+        description="AI persona, chat behavior, service pitch, and embed code"
+        icon={Bot}
+      >
         <PersonaSection
           companyId={company.id}
           companyName={company.name ?? ""}
@@ -118,19 +117,13 @@ export default async function SettingsPage() {
         />
 
         <WidgetSection companyId={company.id} isAdmin={admin} />
-      </section>
+      </CollapsibleSection>
 
-      <Separator />
-
-      {/* ── Services & Team ──────────────────────────── */}
-      <section className="space-y-6">
-        <div>
-          <h2 className="text-lg font-semibold">Services & Team</h2>
-          <p className="text-sm text-muted-foreground">
-            Service catalog, pricing, technicians, and scheduling.
-          </p>
-        </div>
-
+      <CollapsibleSection
+        title="Services & Team"
+        description="Service catalog, pricing, technicians, and calendar"
+        icon={Wrench}
+      >
         <ServicesSection
           companyId={company.id}
           initialServices={services ?? []}
@@ -143,34 +136,22 @@ export default async function SettingsPage() {
           isConnected={!!company.google_calendar_token}
           calendarId={company.google_calendar_id ?? null}
         />
-      </section>
+      </CollapsibleSection>
 
-      <Separator />
-
-      {/* ── Products & Compliance ────────────────────── */}
-      <section className="space-y-6">
-        <div>
-          <h2 className="text-lg font-semibold">Products & Compliance</h2>
-          <p className="text-sm text-muted-foreground">
-            Product catalog, technician licenses, and audit compliance.
-          </p>
-        </div>
-
+      <CollapsibleSection
+        title="Products & Compliance"
+        description="Product catalog, technician licenses, and audit compliance"
+        icon={ShieldCheck}
+      >
         <ProductsSection />
         <TechLicensesSection />
-      </section>
+      </CollapsibleSection>
 
-      <Separator />
-
-      {/* ── Integrations & Payments ──────────────────── */}
-      <section className="space-y-6">
-        <div>
-          <h2 className="text-lg font-semibold">Integrations & Payments</h2>
-          <p className="text-sm text-muted-foreground">
-            Payment processing, data transfers, and connected services.
-          </p>
-        </div>
-
+      <CollapsibleSection
+        title="Integrations & Payments"
+        description="Payment processing, data transfers, and connected services"
+        icon={CreditCard}
+      >
         <StripeConnectSection
           connectAccountId={company.stripe_connect_account_id ?? null}
           chargesEnabled={company.stripe_connect_charges_enabled ?? false}
@@ -184,19 +165,13 @@ export default async function SettingsPage() {
           initialApiToken={company.pestroutes_api_token ?? null}
           isConnected={!!(company.pestroutes_subdomain && company.pestroutes_api_key && company.pestroutes_api_token)}
         />
-      </section>
+      </CollapsibleSection>
 
-      <Separator />
-
-      {/* ── Billing & Account ────────────────────────── */}
-      <section className="space-y-6">
-        <div>
-          <h2 className="text-lg font-semibold">Billing & Account</h2>
-          <p className="text-sm text-muted-foreground">
-            Subscription plan and account management.
-          </p>
-        </div>
-
+      <CollapsibleSection
+        title="Billing & Account"
+        description="Subscription plan and account management"
+        icon={Receipt}
+      >
         <BillingSection
           currentPlan={company.plan ?? "widget"}
           hasSubscription={!!company.stripe_subscription_id}
@@ -204,9 +179,9 @@ export default async function SettingsPage() {
         />
 
         <DeleteAccountSection companyName={company.name ?? "this company"} isAdmin={admin} />
-      </section>
+      </CollapsibleSection>
 
-      <div className="flex gap-4 text-xs text-muted-foreground">
+      <div className="flex gap-4 pt-2 text-xs text-muted-foreground">
         <Link href="/tos" className="hover:underline">Terms of Service</Link>
         <Link href="/privacy" className="hover:underline">Privacy Policy</Link>
       </div>

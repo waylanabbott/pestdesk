@@ -79,7 +79,7 @@ export function AdminCompanyList({
                     <img
                       src={company.logo_url}
                       alt={company.name}
-                      className="size-8 shrink-0 rounded-full bg-neutral-900 object-contain p-0.5"
+                      className="size-8 shrink-0 rounded-full bg-white object-contain p-0.5 ring-1 ring-border"
                     />
                   ) : (
                     <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-bold">

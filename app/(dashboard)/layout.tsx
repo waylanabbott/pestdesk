@@ -153,7 +153,7 @@ export default function DashboardLayout({
                 <img
                   src={logoUrl}
                   alt={companyName}
-                  className="size-9 shrink-0 rounded-full bg-neutral-900 object-contain p-1"
+                  className="size-9 shrink-0 rounded-full bg-white object-contain p-1 ring-1 ring-border"
                 />
               ) : (
                 <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary">

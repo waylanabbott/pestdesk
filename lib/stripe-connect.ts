@@ -1,6 +1,6 @@
 import Stripe from "stripe";
 
-const PLATFORM_FEE_PERCENT = 0.029; // 2.9% platform fee
+const PLATFORM_FEE_PERCENT = 0.005; // 0.5% platform fee
 
 let _stripe: Stripe | null = null;
 function getStripe(): Stripe {

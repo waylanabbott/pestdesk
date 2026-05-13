@@ -25,5 +25,9 @@ export function formatAddress(parts: {
   address_state: string;
   address_zip: string;
 }): string {
-  return `${parts.address_line1}, ${parts.address_city}, ${parts.address_state} ${parts.address_zip}`;
+  const line1 = parts.address_line1;
+  const cityState = [parts.address_city, parts.address_state].filter(Boolean).join(", ");
+  const zip = parts.address_zip;
+  const second = [cityState, zip].filter(Boolean).join(" ");
+  return second ? `${line1}, ${second}` : line1;
 }

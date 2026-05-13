@@ -10,13 +10,21 @@ import {
   UserX,
   CreditCard,
   UsersRound,
+  Trash2,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { formatPhone } from "@/lib/utils";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { formatPhone, formatAddress } from "@/lib/utils";
 
 interface ServicePlan {
   id: string;
@@ -76,7 +84,9 @@ export function CustomerListClient({
   initialFilter?: string;
 }) {
   const router = useRouter();
-  const [customers] = useState<Customer[]>(initial);
+  const [customers, setCustomers] = useState<Customer[]>(initial);
+  const [deleteTarget, setDeleteTarget] = useState<Customer | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [search, setSearch] = useState("");
   const pastDueSet = useMemo(() => new Set(pastDueCustomerIds), [pastDueCustomerIds]);
   const [activeTab, setActiveTab] = useState(initialFilter === "past_due" ? "past_due" : "all");
@@ -101,6 +111,17 @@ export function CustomerListClient({
 
   const activePlan = (c: Customer) =>
     c.service_plans?.find((p) => p.status === "active");
+
+  async function handleDelete() {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    const res = await fetch(`/api/customers/${deleteTarget.id}`, { method: "DELETE" });
+    if (res.ok) {
+      setCustomers((prev) => prev.filter((c) => c.id !== deleteTarget.id));
+      setDeleteTarget(null);
+    }
+    setDeleting(false);
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -161,44 +182,49 @@ export function CustomerListClient({
                 {filtered.map((c) => {
                   const plan = activePlan(c);
                   return (
-                    <Link key={c.id} href={`/customers/${c.id}`}>
-                      <Card className="cursor-pointer transition-colors hover:bg-muted/50">
-                        <CardContent className="flex items-center justify-between gap-4">
-                          <div className="flex flex-col gap-1 min-w-0">
-                            <div className="flex items-center gap-2">
-                              <span className="truncate text-sm font-medium">
-                                {c.first_name} {c.last_name}
-                              </span>
-                              <Badge
-                                variant="secondary"
-                                className={`text-[10px] ${statusColor(c.status)}`}
-                              >
-                                {c.status}
-                              </Badge>
-                            </div>
-                            <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                              <span className="truncate">
-                                {c.address_line1}, {c.address_city}, {c.address_state} {c.address_zip}
-                              </span>
-                              {c.phone && <span>{formatPhone(c.phone)}</span>}
-                            </div>
+                    <Card key={c.id} className="transition-colors hover:bg-muted/50">
+                      <CardContent className="flex items-center justify-between gap-4">
+                        <Link href={`/customers/${c.id}`} className="flex flex-col gap-1 min-w-0 flex-1 cursor-pointer">
+                          <div className="flex items-center gap-2">
+                            <span className="truncate text-sm font-medium">
+                              {c.first_name} {c.last_name}
+                            </span>
+                            <Badge
+                              variant="secondary"
+                              className={`text-[10px] ${statusColor(c.status)}`}
+                            >
+                              {c.status}
+                            </Badge>
                           </div>
-                          <div className="flex shrink-0 items-center gap-3 text-xs text-muted-foreground">
-                            {plan && (
-                              <span className="hidden sm:inline">
-                                Next: {plan.next_service_date} &middot;{" "}
-                                {getServiceName(plan)}
-                              </span>
-                            )}
-                            {c.card_on_file ? (
-                              <CreditCard className="size-4 text-green-600" />
-                            ) : (
-                              <CreditCard className="size-4 text-muted-foreground/30" />
-                            )}
+                          <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                            <span className="truncate">
+                              {formatAddress(c)}
+                            </span>
+                            {c.phone && <span>{formatPhone(c.phone)}</span>}
                           </div>
-                        </CardContent>
-                      </Card>
-                    </Link>
+                        </Link>
+                        <div className="flex shrink-0 items-center gap-3 text-xs text-muted-foreground">
+                          {plan && (
+                            <span className="hidden sm:inline">
+                              Next: {plan.next_service_date} &middot;{" "}
+                              {getServiceName(plan)}
+                            </span>
+                          )}
+                          {c.card_on_file ? (
+                            <CreditCard className="size-4 text-green-600" />
+                          ) : (
+                            <CreditCard className="size-4 text-muted-foreground/30" />
+                          )}
+                          <button
+                            className="rounded-md p-1 text-muted-foreground hover:text-red-600 hover:bg-red-50"
+                            onClick={(e) => { e.preventDefault(); setDeleteTarget(c); }}
+                            title="Delete customer"
+                          >
+                            <Trash2 className="size-3.5" />
+                          </button>
+                        </div>
+                      </CardContent>
+                    </Card>
                   );
                 })}
               </div>
@@ -206,6 +232,34 @@ export function CustomerListClient({
           </TabsContent>
         ))}
       </Tabs>
+
+      <Dialog open={!!deleteTarget} onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete customer?</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            This will permanently remove{" "}
+            <span className="font-medium text-foreground">
+              {deleteTarget?.first_name} {deleteTarget?.last_name}
+            </span>{" "}
+            and all their service plans, visits, and invoices. This cannot be undone.
+          </p>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="outline" size="sm" onClick={() => setDeleteTarget(null)}>
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              size="sm"
+              onClick={handleDelete}
+              disabled={deleting}
+            >
+              {deleting ? "Deleting..." : "Delete customer"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

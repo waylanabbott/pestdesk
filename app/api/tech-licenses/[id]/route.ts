@@ -1,17 +1,6 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
-
-async function getCompanyId(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  userId: string
-) {
-  const { data } = await supabase
-    .from("companies")
-    .select("id")
-    .eq("user_id", userId)
-    .single();
-  return data?.id ?? null;
-}
+import { createServiceClient } from "@/lib/supabase/server";
+import { getAuthedCompanyId } from "@/lib/api-auth";
 
 export async function PATCH(
   request: Request,
@@ -19,18 +8,10 @@ export async function PATCH(
 ) {
   const { id } = await params;
   try {
-    const supabase = await createClient();
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
-    if (authError || !user)
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const auth = await getAuthedCompanyId();
+    if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const companyId = await getCompanyId(supabase, user.id);
-    if (!companyId)
-      return NextResponse.json({ error: "No company" }, { status: 403 });
-
+    const db = createServiceClient();
     const body = await request.json();
     const allowed = [
       "technician_name",
@@ -51,11 +32,11 @@ export async function PATCH(
 
     updates.updated_at = new Date().toISOString();
 
-    const { data, error } = await supabase
+    const { data, error } = await db
       .from("tech_licenses")
       .update(updates)
       .eq("id", id)
-      .eq("company_id", companyId)
+      .eq("company_id", auth.companyId)
       .select()
       .single();
 
@@ -74,23 +55,16 @@ export async function DELETE(
 ) {
   const { id } = await params;
   try {
-    const supabase = await createClient();
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
-    if (authError || !user)
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const auth = await getAuthedCompanyId();
+    if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const companyId = await getCompanyId(supabase, user.id);
-    if (!companyId)
-      return NextResponse.json({ error: "No company" }, { status: 403 });
+    const db = createServiceClient();
 
-    const { error } = await supabase
+    const { error } = await db
       .from("tech_licenses")
       .delete()
       .eq("id", id)
-      .eq("company_id", companyId);
+      .eq("company_id", auth.companyId);
 
     if (error)
       return NextResponse.json({ error: "Delete failed" }, { status: 500 });

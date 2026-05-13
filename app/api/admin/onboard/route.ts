@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { isAdminEmail } from "@/lib/admin";
+import { validatePassword } from "@/lib/password-validation";
 
 export async function POST(request: NextRequest) {
   const supabase = await createClient();
@@ -20,6 +21,11 @@ export async function POST(request: NextRequest) {
       { error: "Name, email, and password are required" },
       { status: 400 }
     );
+  }
+
+  const pwCheck = validatePassword(password);
+  if (!pwCheck.valid) {
+    return NextResponse.json({ error: pwCheck.error }, { status: 400 });
   }
 
   const slug = name
@@ -50,7 +56,7 @@ export async function POST(request: NextRequest) {
     console.error("[admin/onboard] Failed to create user:", authError);
     const msg = authError.message.includes("already")
       ? "An account with that email already exists."
-      : authError.message;
+      : "Failed to create user";
     return NextResponse.json({ error: msg }, { status: 400 });
   }
 
@@ -71,7 +77,7 @@ export async function POST(request: NextRequest) {
   if (companyError) {
     console.error("[admin/onboard] Failed to create company:", companyError);
     await admin.auth.admin.deleteUser(authData.user.id);
-    return NextResponse.json({ error: companyError.message }, { status: 500 });
+    return NextResponse.json({ error: "Failed to create company" }, { status: 500 });
   }
 
   return NextResponse.json({ ok: true, company });

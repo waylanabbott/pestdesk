@@ -1,17 +1,6 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
-
-async function getCompanyId(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  userId: string
-) {
-  const { data } = await supabase
-    .from("companies")
-    .select("id")
-    .eq("user_id", userId)
-    .single();
-  return data?.id ?? null;
-}
+import { getAuthedCompanyId } from "@/lib/api-auth";
+import { createServiceClient } from "@/lib/supabase/server";
 
 export async function GET(
   request: Request,
@@ -19,34 +8,28 @@ export async function GET(
 ) {
   const { id } = await params;
   try {
-    const supabase = await createClient();
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
-    if (authError || !user)
+    const auth = await getAuthedCompanyId();
+    if (!auth)
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const { data: customer } = await supabase
+    const svc = createServiceClient();
+    const { data: customer } = await svc
       .from("customers")
       .select("*")
       .eq("id", id)
+      .eq("company_id", auth.companyId)
       .single();
 
     if (!customer)
       return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-    const companyId = await getCompanyId(supabase, user.id);
-    if (!companyId || companyId !== customer.company_id)
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-
     const [{ data: plans }, { data: visits }] = await Promise.all([
-      supabase
+      svc
         .from("service_plans")
         .select("*, service:services(name)")
         .eq("customer_id", id)
         .order("created_at", { ascending: false }),
-      supabase
+      svc
         .from("service_visits")
         .select("*, service:services(name)")
         .eq("customer_id", id)
@@ -69,22 +52,19 @@ export async function PATCH(
 ) {
   const { id } = await params;
   try {
-    const supabase = await createClient();
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
-    if (authError || !user)
+    const auth = await getAuthedCompanyId();
+    if (!auth)
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const { data: customer } = await supabase
+    const svc = createServiceClient();
+    const { data: customer } = await svc
       .from("customers")
       .select("company_id")
       .eq("id", id)
+      .eq("company_id", auth.companyId)
       .single();
 
-    const companyId = await getCompanyId(supabase, user.id);
-    if (!customer || !companyId || companyId !== customer.company_id)
+    if (!customer)
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
     const body = await request.json();
@@ -118,10 +98,11 @@ export async function PATCH(
 
     updates.updated_at = new Date().toISOString();
 
-    const { data, error } = await supabase
+    const { data, error } = await svc
       .from("customers")
       .update(updates)
       .eq("id", id)
+      .eq("company_id", auth.companyId)
       .select()
       .single();
 
@@ -140,25 +121,22 @@ export async function DELETE(
 ) {
   const { id } = await params;
   try {
-    const supabase = await createClient();
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
-    if (authError || !user)
+    const auth = await getAuthedCompanyId();
+    if (!auth)
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const { data: customer } = await supabase
+    const svc = createServiceClient();
+    const { data: customer } = await svc
       .from("customers")
       .select("company_id")
       .eq("id", id)
+      .eq("company_id", auth.companyId)
       .single();
 
-    const companyId = await getCompanyId(supabase, user.id);
-    if (!customer || !companyId || companyId !== customer.company_id)
+    if (!customer)
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
-    const { error } = await supabase
+    const { error } = await svc
       .from("customers")
       .delete()
       .eq("id", id);

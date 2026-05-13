@@ -1,25 +1,14 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
-
-async function getCompanyId(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  userId: string
-) {
-  const { data } = await supabase
-    .from("companies")
-    .select("id")
-    .eq("user_id", userId)
-    .single();
-  return data?.id ?? null;
-}
+import { createServiceClient } from "@/lib/supabase/server";
+import { getAuthedCompanyId } from "@/lib/api-auth";
 
 async function verifyVisitOwnership(
-  supabase: Awaited<ReturnType<typeof createClient>>,
+  db: ReturnType<typeof createServiceClient>,
   visitId: string,
   customerId: string,
   companyId: string
 ) {
-  const { data } = await supabase
+  const { data } = await db
     .from("service_visits")
     .select("id")
     .eq("id", visitId)
@@ -35,23 +24,16 @@ export async function GET(
 ) {
   const { id: customerId, visitId } = await params;
   try {
-    const supabase = await createClient();
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
-    if (authError || !user)
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const auth = await getAuthedCompanyId();
+    if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const companyId = await getCompanyId(supabase, user.id);
-    if (!companyId)
-      return NextResponse.json({ error: "No company" }, { status: 400 });
+    const db = createServiceClient();
 
-    const ownsVisit = await verifyVisitOwnership(supabase, visitId, customerId, companyId);
+    const ownsVisit = await verifyVisitOwnership(db, visitId, customerId, auth.companyId);
     if (!ownsVisit)
       return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-    const { data } = await supabase
+    const { data } = await db
       .from("visit_products")
       .select("*, product:products(id, name, epa_number, active_ingredient, unit, application_method, default_dilution_rate)")
       .eq("visit_id", visitId)
@@ -69,19 +51,12 @@ export async function POST(
 ) {
   const { id: customerId, visitId } = await params;
   try {
-    const supabase = await createClient();
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
-    if (authError || !user)
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const auth = await getAuthedCompanyId();
+    if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const companyId = await getCompanyId(supabase, user.id);
-    if (!companyId)
-      return NextResponse.json({ error: "No company" }, { status: 400 });
+    const db = createServiceClient();
 
-    const ownsVisit = await verifyVisitOwnership(supabase, visitId, customerId, companyId);
+    const ownsVisit = await verifyVisitOwnership(db, visitId, customerId, auth.companyId);
     if (!ownsVisit)
       return NextResponse.json({ error: "Not found" }, { status: 404 });
 
@@ -93,7 +68,7 @@ export async function POST(
         { status: 400 }
       );
 
-    const { data, error } = await supabase
+    const { data, error } = await db
       .from("visit_products")
       .insert({
         visit_id: visitId,

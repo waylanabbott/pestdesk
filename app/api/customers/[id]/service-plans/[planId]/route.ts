@@ -1,10 +1,6 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
-
-async function getCompanyId(supabase: Awaited<ReturnType<typeof createClient>>, userId: string) {
-  const { data } = await supabase.from("companies").select("id").eq("user_id", userId).single();
-  return data?.id ?? null;
-}
+import { createServiceClient } from "@/lib/supabase/server";
+import { getAuthedCompanyId } from "@/lib/api-auth";
 
 export async function PATCH(
   request: Request,
@@ -12,23 +8,16 @@ export async function PATCH(
 ) {
   const { id: customerId, planId } = await params;
   try {
-    const supabase = await createClient();
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
-    if (authError || !user)
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const auth = await getAuthedCompanyId();
+    if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const companyId = await getCompanyId(supabase, user.id);
-    if (!companyId)
-      return NextResponse.json({ error: "No company" }, { status: 400 });
+    const db = createServiceClient();
 
-    const { data: customer } = await supabase
+    const { data: customer } = await db
       .from("customers")
       .select("id")
       .eq("id", customerId)
-      .eq("company_id", companyId)
+      .eq("company_id", auth.companyId)
       .single();
     if (!customer)
       return NextResponse.json({ error: "Not found" }, { status: 404 });
@@ -51,7 +40,7 @@ export async function PATCH(
 
     updates.updated_at = new Date().toISOString();
 
-    const { data, error } = await supabase
+    const { data, error } = await db
       .from("service_plans")
       .update(updates)
       .eq("id", planId)

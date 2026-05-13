@@ -1,18 +1,7 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/server";
+import { getAuthedCompanyId } from "@/lib/api-auth";
 import { sendSms } from "@/lib/twilio";
-
-async function getCompanyId(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  userId: string
-) {
-  const { data } = await supabase
-    .from("companies")
-    .select("id")
-    .eq("user_id", userId)
-    .single();
-  return data?.id ?? null;
-}
 
 function substituteVariables(
   template: string,
@@ -25,25 +14,18 @@ function substituteVariables(
 
 export async function GET(request: Request) {
   try {
-    const supabase = await createClient();
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
-    if (authError || !user)
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const auth = await getAuthedCompanyId();
+    if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const companyId = await getCompanyId(supabase, user.id);
-    if (!companyId)
-      return NextResponse.json({ error: "No company" }, { status: 403 });
+    const db = createServiceClient();
 
     const url = new URL(request.url);
     const customerId = url.searchParams.get("customer_id");
 
-    let query = supabase
+    let query = db
       .from("service_agreements")
       .select("*, template:contract_templates(name), customer:customers(first_name, last_name)")
-      .eq("company_id", companyId)
+      .eq("company_id", auth.companyId)
       .order("created_at", { ascending: false });
 
     if (customerId) {
@@ -59,18 +41,10 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const supabase = await createClient();
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
-    if (authError || !user)
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const auth = await getAuthedCompanyId();
+    if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const companyId = await getCompanyId(supabase, user.id);
-    if (!companyId)
-      return NextResponse.json({ error: "No company" }, { status: 403 });
-
+    const db = createServiceClient();
     const body = await request.json();
 
     if (!body.customer_id || !body.template_id)
@@ -81,21 +55,21 @@ export async function POST(request: Request) {
 
     const [{ data: template }, { data: customer }, { data: company }] =
       await Promise.all([
-        supabase
+        db
           .from("contract_templates")
           .select("*")
           .eq("id", body.template_id)
-          .eq("company_id", companyId)
+          .eq("company_id", auth.companyId)
           .single(),
-        supabase
+        db
           .from("customers")
           .select("*")
           .eq("id", body.customer_id)
           .single(),
-        supabase
+        db
           .from("companies")
           .select("*")
-          .eq("id", companyId)
+          .eq("id", auth.companyId)
           .single(),
       ]);
 
@@ -113,7 +87,7 @@ export async function POST(request: Request) {
     let servicePlan = null;
     let serviceName = "";
     if (body.service_plan_id) {
-      const { data: plan } = await supabase
+      const { data: plan } = await db
         .from("service_plans")
         .select("*, service:services(name)")
         .eq("id", body.service_plan_id)
@@ -154,10 +128,10 @@ export async function POST(request: Request) {
 
     const renderedHtml = substituteVariables(template.body_template, vars);
 
-    const { data: agreement, error } = await supabase
+    const { data: agreement, error } = await db
       .from("service_agreements")
       .insert({
-        company_id: companyId,
+        company_id: auth.companyId,
         customer_id: body.customer_id,
         template_id: body.template_id,
         service_plan_id: body.service_plan_id || null,
@@ -214,7 +188,7 @@ export async function POST(request: Request) {
       }
 
       if (sentSms || sentEmail) {
-        await supabase
+        await db
           .from("service_agreements")
           .update({
             status: "sent",

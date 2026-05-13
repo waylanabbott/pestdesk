@@ -1,17 +1,6 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
-
-async function getCompanyId(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  userId: string
-) {
-  const { data } = await supabase
-    .from("companies")
-    .select("id")
-    .eq("user_id", userId)
-    .single();
-  return data?.id ?? null;
-}
+import { createServiceClient } from "@/lib/supabase/server";
+import { getAuthedCompanyId } from "@/lib/api-auth";
 
 export async function POST(
   request: Request,
@@ -19,23 +8,16 @@ export async function POST(
 ) {
   const { id } = await params;
   try {
-    const supabase = await createClient();
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
-    if (authError || !user)
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const auth = await getAuthedCompanyId();
+    if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const companyId = await getCompanyId(supabase, user.id);
-    if (!companyId)
-      return NextResponse.json({ error: "No company" }, { status: 403 });
+    const db = createServiceClient();
 
-    const { data: agreement } = await supabase
+    const { data: agreement } = await db
       .from("service_agreements")
       .select("*, customer:customers(first_name, last_name, email, phone)")
       .eq("id", id)
-      .eq("company_id", companyId)
+      .eq("company_id", auth.companyId)
       .single();
 
     if (!agreement)
@@ -57,10 +39,10 @@ export async function POST(
         { status: 400 }
       );
 
-    const { data: company } = await supabase
+    const { data: company } = await db
       .from("companies")
       .select("name")
-      .eq("id", companyId)
+      .eq("id", auth.companyId)
       .single();
 
     const baseUrl = process.env.NEXT_PUBLIC_APP_URL || process.env.VERCEL_URL
@@ -105,7 +87,7 @@ export async function POST(
       );
     }
 
-    await supabase
+    await db
       .from("service_agreements")
       .update({
         status: "sent",

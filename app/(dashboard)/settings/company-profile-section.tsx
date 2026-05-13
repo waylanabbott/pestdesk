@@ -238,8 +238,9 @@ export function CompanyProfileSection({
                   type="password"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  minLength={6}
+                  minLength={10}
                 />
+                <p className="mt-1 text-xs text-muted-foreground">10+ chars, uppercase, lowercase, and a number</p>
               </div>
               <div>
                 <Label>Confirm Password</Label>
@@ -256,8 +257,8 @@ export function CompanyProfileSection({
                 disabled={pwSaving || !currentPassword || !newPassword}
                 onClick={async () => {
                   setPwMessage(null);
-                  if (newPassword.length < 6) {
-                    setPwMessage({ type: "error", text: "Password must be at least 6 characters" });
+                  if (newPassword.length < 10 || !/[a-z]/.test(newPassword) || !/[A-Z]/.test(newPassword) || !/[0-9]/.test(newPassword)) {
+                    setPwMessage({ type: "error", text: "Password needs 10+ chars with uppercase, lowercase, and a number" });
                     return;
                   }
                   if (newPassword !== confirmPassword) {

@@ -1,14 +1,6 @@
 import { NextResponse } from "next/server";
-import { createClient, createServiceClient } from "@/lib/supabase/server";
-
-async function getCompanyId(supabase: Awaited<ReturnType<typeof createClient>>, userId: string) {
-  const { data } = await supabase
-    .from("companies")
-    .select("id")
-    .eq("user_id", userId)
-    .single();
-  return data?.id ?? null;
-}
+import { createServiceClient } from "@/lib/supabase/server";
+import { getAuthedCompanyId } from "@/lib/api-auth";
 
 // GET: Single lead with messages (auth required)
 export async function GET(
@@ -18,18 +10,12 @@ export async function GET(
   const { id } = await params;
 
   try {
-    const supabase = await createClient();
+    const auth = await getAuthedCompanyId();
+    if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
+    const db = createServiceClient();
 
-    if (authError || !user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const { data: lead, error: leadError } = await supabase
+    const { data: lead, error: leadError } = await db
       .from("leads")
       .select("*")
       .eq("id", id)
@@ -39,12 +25,11 @@ export async function GET(
       return NextResponse.json({ error: "Lead not found" }, { status: 404 });
     }
 
-    const companyId = await getCompanyId(supabase, user.id);
-    if (!companyId || companyId !== lead.company_id) {
+    if (auth.companyId !== lead.company_id) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    const { data: messages } = await supabase
+    const { data: messages } = await db
       .from("messages")
       .select("*")
       .eq("lead_id", id)
@@ -67,16 +52,8 @@ export async function PATCH(
   const { id } = await params;
 
   try {
-    const supabase = await createClient();
-
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
-
-    if (authError || !user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const auth = await getAuthedCompanyId();
+    if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const body = await request.json();
 
@@ -108,18 +85,19 @@ export async function PATCH(
       );
     }
 
-    const { data: lead } = await supabase
+    const svc = createServiceClient();
+
+    const { data: lead } = await svc
       .from("leads")
       .select("company_id")
       .eq("id", id)
       .single();
 
-    const companyId = await getCompanyId(supabase, user.id);
-    if (!lead || !companyId || companyId !== lead.company_id) {
+    if (!lead || auth.companyId !== lead.company_id) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    const { data: updated, error } = await supabase
+    const { data: updated, error } = await svc
       .from("leads")
       .update({ ...updates, updated_at: new Date().toISOString() })
       .eq("id", id)
@@ -136,7 +114,6 @@ export async function PATCH(
 
     if (updates.status === "booked" && updated) {
       try {
-        const svc = createServiceClient();
         const { data: existing } = await svc
           .from("customers")
           .select("id")
@@ -203,22 +180,8 @@ export async function DELETE(
   const { id } = await params;
 
   try {
-    const supabase = await createClient();
-
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
-
-    if (authError || !user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    // Verify ownership with user's session
-    const companyId = await getCompanyId(supabase, user.id);
-    if (!companyId) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
+    const auth = await getAuthedCompanyId();
+    if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     // Use service client for the actual delete to bypass RLS
     const svc = createServiceClient();
@@ -229,7 +192,7 @@ export async function DELETE(
       .eq("id", id)
       .single();
 
-    if (!lead || lead.company_id !== companyId) {
+    if (!lead || lead.company_id !== auth.companyId) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 

@@ -1,6 +1,21 @@
 import { NextResponse } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
 import { createClient } from "@/lib/supabase/server";
+import { isAdminEmail, getImpersonatedCompanyId } from "@/lib/admin";
+import { validateExternalUrl } from "@/lib/url-validation";
+
+async function getCompanyId(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string,
+  email?: string
+) {
+  if (email && isAdminEmail(email)) {
+    const impersonatingId = await getImpersonatedCompanyId();
+    if (impersonatingId) return impersonatingId;
+  }
+  const { data } = await supabase.from("companies").select("id").eq("user_id", userId).single();
+  return data?.id ?? null;
+}
 
 export async function POST(request: Request) {
   const supabase = await createClient();
@@ -21,6 +36,21 @@ export async function POST(request: Request) {
     );
   }
 
+  // Verify the user owns this company (or is admin impersonating)
+  const userCompanyId = await getCompanyId(supabase, user.id, user.email ?? undefined);
+  if (!userCompanyId || userCompanyId !== company_id) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  // SSRF protection — block private IPs, metadata endpoints, non-HTTP schemes
+  const urlCheck = await validateExternalUrl(url);
+  if (!urlCheck.valid) {
+    return NextResponse.json(
+      { error: urlCheck.error || "Invalid URL" },
+      { status: 400 }
+    );
+  }
+
   try {
     // Save the website URL to the company record
     await supabase
@@ -34,6 +64,7 @@ export async function POST(request: Request) {
         "User-Agent":
           "Mozilla/5.0 (compatible; PestDeskBot/1.0; +https://pestdesk.ai)",
       },
+      redirect: "follow",
       signal: AbortSignal.timeout(15000),
     });
 

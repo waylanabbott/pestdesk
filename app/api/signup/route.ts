@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { sendWelcomeEmail } from "@/lib/resend";
 import { rateLimitAsync, getIp } from "@/lib/rate-limit";
+import { validatePassword } from "@/lib/password-validation";
 
 function friendlyError(raw: string): string {
   if (raw.includes("companies_slug_key")) {
@@ -11,7 +12,7 @@ function friendlyError(raw: string): string {
     return "An account with that email already exists. Try signing in instead.";
   }
   if (raw.includes("password")) {
-    return "Password must be at least 6 characters.";
+    return "Password does not meet requirements.";
   }
   return "Something went wrong. Please try again.";
 }
@@ -33,6 +34,11 @@ export async function POST(request: NextRequest) {
       { error: "Please fill in all fields." },
       { status: 400 }
     );
+  }
+
+  const pwCheck = validatePassword(password);
+  if (!pwCheck.valid) {
+    return NextResponse.json({ error: pwCheck.error }, { status: 400 });
   }
 
   const supabase = createServiceClient();

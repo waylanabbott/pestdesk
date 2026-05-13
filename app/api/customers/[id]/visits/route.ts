@@ -1,18 +1,7 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/server";
+import { getAuthedCompanyId } from "@/lib/api-auth";
 import { syncVisitToCalendar } from "@/lib/google-calendar";
-
-async function getCompanyId(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  userId: string
-) {
-  const { data } = await supabase
-    .from("companies")
-    .select("id")
-    .eq("user_id", userId)
-    .single();
-  return data?.id ?? null;
-}
 
 export async function GET(
   request: Request,
@@ -20,32 +9,25 @@ export async function GET(
 ) {
   const { id: customerId } = await params;
   try {
-    const supabase = await createClient();
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
-    if (authError || !user)
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const auth = await getAuthedCompanyId();
+    if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const companyId = await getCompanyId(supabase, user.id);
-    if (!companyId)
-      return NextResponse.json({ error: "No company" }, { status: 400 });
+    const db = createServiceClient();
 
-    const { data: customer } = await supabase
+    const { data: customer } = await db
       .from("customers")
       .select("id")
       .eq("id", customerId)
-      .eq("company_id", companyId)
+      .eq("company_id", auth.companyId)
       .single();
     if (!customer)
       return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-    const { data } = await supabase
+    const { data } = await db
       .from("service_visits")
       .select("*, service:services(name)")
       .eq("customer_id", customerId)
-      .eq("company_id", companyId)
+      .eq("company_id", auth.companyId)
       .order("scheduled_date", { ascending: false });
 
     return NextResponse.json(data ?? []);
@@ -60,24 +42,16 @@ export async function POST(
 ) {
   const { id: customerId } = await params;
   try {
-    const supabase = await createClient();
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
-    if (authError || !user)
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const auth = await getAuthedCompanyId();
+    if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const companyId = await getCompanyId(supabase, user.id);
-    if (!companyId)
-      return NextResponse.json({ error: "No company" }, { status: 400 });
-
+    const db = createServiceClient();
     const body = await request.json();
 
-    const { data, error } = await supabase
+    const { data, error } = await db
       .from("service_visits")
       .insert({
-        company_id: companyId,
+        company_id: auth.companyId,
         customer_id: customerId,
         service_plan_id: body.service_plan_id || null,
         service_id: body.service_id || null,
@@ -95,7 +69,7 @@ export async function POST(
     }
 
     // Sync to Google Calendar
-    const { data: customer } = await supabase
+    const { data: customer } = await db
       .from("customers")
       .select("first_name, last_name, address_line1, address_city, address_state, address_zip")
       .eq("id", customerId)
@@ -103,7 +77,7 @@ export async function POST(
 
     if (customer && data.scheduled_date) {
       const svcName = Array.isArray(data.service) ? data.service[0]?.name : data.service?.name;
-      syncVisitToCalendar(companyId, {
+      syncVisitToCalendar(auth.companyId, {
         id: data.id,
         scheduled_date: data.scheduled_date,
         scheduled_time_slot: data.scheduled_time_slot,

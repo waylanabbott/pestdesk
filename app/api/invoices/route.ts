@@ -1,28 +1,22 @@
 import { NextResponse } from "next/server";
-import { createClient, createServiceClient } from "@/lib/supabase/server";
-
-async function getCompanyId(supabase: Awaited<ReturnType<typeof createClient>>, userId: string) {
-  const { data } = await supabase.from("companies").select("id").eq("user_id", userId).single();
-  return data?.id ?? null;
-}
+import { createServiceClient } from "@/lib/supabase/server";
+import { getAuthedCompanyId } from "@/lib/api-auth";
 
 export async function GET(request: Request) {
   try {
-    const supabase = await createClient();
-    const { data: { user }, error: authError } = await supabase.auth.getUser();
-    if (authError || !user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const auth = await getAuthedCompanyId();
+    if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const companyId = await getCompanyId(supabase, user.id);
-    if (!companyId) return NextResponse.json({ error: "No company" }, { status: 403 });
+    const svc = createServiceClient();
 
     const { searchParams } = new URL(request.url);
     const status = searchParams.get("status");
     const customerId = searchParams.get("customer_id");
 
-    let query = supabase
+    let query = svc
       .from("invoices")
       .select("*, customer:customers(first_name, last_name, email, phone)")
-      .eq("company_id", companyId)
+      .eq("company_id", auth.companyId)
       .order("created_at", { ascending: false });
 
     if (status && status !== "all") {
@@ -43,12 +37,8 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const supabase = await createClient();
-    const { data: { user }, error: authError } = await supabase.auth.getUser();
-    if (authError || !user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-
-    const companyId = await getCompanyId(supabase, user.id);
-    if (!companyId) return NextResponse.json({ error: "No company" }, { status: 403 });
+    const auth = await getAuthedCompanyId();
+    if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const body = await request.json();
     const { customer_id, line_items, due_date, notes, visit_id, tax_rate, additional_info } = body;
@@ -59,7 +49,7 @@ export async function POST(request: Request) {
 
     const svc = createServiceClient();
 
-    const { data: numResult } = await svc.rpc("next_invoice_number", { p_company_id: companyId });
+    const { data: numResult } = await svc.rpc("next_invoice_number", { p_company_id: auth.companyId });
     const invoiceNumber = numResult || `INV-${Date.now()}`;
 
     const taxRateNum = parseFloat(tax_rate) || 0;
@@ -74,7 +64,7 @@ export async function POST(request: Request) {
     const { data: invoice, error: invError } = await svc
       .from("invoices")
       .insert({
-        company_id: companyId,
+        company_id: auth.companyId,
         customer_id,
         visit_id: visit_id || null,
         invoice_number: invoiceNumber,

@@ -1,11 +1,7 @@
 import { NextResponse } from "next/server";
-import { createClient, createServiceClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/server";
+import { getAuthedCompanyId } from "@/lib/api-auth";
 import { voidStripeInvoice } from "@/lib/stripe-connect";
-
-async function getCompanyId(supabase: Awaited<ReturnType<typeof createClient>>, userId: string) {
-  const { data } = await supabase.from("companies").select("id").eq("user_id", userId).single();
-  return data?.id ?? null;
-}
 
 export async function POST(
   request: Request,
@@ -13,11 +9,8 @@ export async function POST(
 ) {
   const { id } = await params;
   try {
-    const supabase = await createClient();
-    const { data: { user }, error: authError } = await supabase.auth.getUser();
-    if (authError || !user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-
-    const companyId = await getCompanyId(supabase, user.id);
+    const auth = await getAuthedCompanyId();
+    if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const svc = createServiceClient();
 
@@ -27,7 +20,7 @@ export async function POST(
       .eq("id", id)
       .single();
 
-    if (!invoice || !companyId || invoice.company_id !== companyId) {
+    if (!invoice || invoice.company_id !== auth.companyId) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
@@ -39,7 +32,7 @@ export async function POST(
       const { data: company } = await svc
         .from("companies")
         .select("stripe_connect_account_id")
-        .eq("id", companyId)
+        .eq("id", auth.companyId)
         .single();
 
       if (company?.stripe_connect_account_id) {

@@ -1,19 +1,11 @@
 import { NextResponse } from "next/server";
-import { createClient, createServiceClient } from "@/lib/supabase/server";
-
-async function getCompanyId(supabase: Awaited<ReturnType<typeof createClient>>, userId: string) {
-  const { data } = await supabase.from("companies").select("id").eq("user_id", userId).single();
-  return data?.id ?? null;
-}
+import { createServiceClient } from "@/lib/supabase/server";
+import { getAuthedCompanyId } from "@/lib/api-auth";
 
 export async function POST(request: Request) {
   try {
-    const supabase = await createClient();
-    const { data: { user }, error: authError } = await supabase.auth.getUser();
-    if (authError || !user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-
-    const companyId = await getCompanyId(supabase, user.id);
-    if (!companyId) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    const auth = await getAuthedCompanyId();
+    if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const body = await request.json();
     const { date_from, date_to } = body;
@@ -23,7 +15,7 @@ export async function POST(request: Request) {
     let query = svc
       .from("service_visits")
       .select("id, customer_id, service_id, amount_charged, scheduled_date, service:services(name), customer:customers(first_name, last_name)")
-      .eq("company_id", companyId)
+      .eq("company_id", auth.companyId)
       .eq("status", "completed")
       .eq("invoice_sent", false)
       .gt("amount_charged", 0);
@@ -46,7 +38,7 @@ export async function POST(request: Request) {
     let created = 0;
 
     for (const [customerId, customerVisits] of Object.entries(byCustomer)) {
-      const { data: numResult } = await svc.rpc("next_invoice_number", { p_company_id: companyId });
+      const { data: numResult } = await svc.rpc("next_invoice_number", { p_company_id: auth.companyId });
       const invoiceNumber = numResult || `INV-${Date.now()}`;
 
       const lineItems = customerVisits.map((v) => {
@@ -65,7 +57,7 @@ export async function POST(request: Request) {
       const { data: invoice } = await svc
         .from("invoices")
         .insert({
-          company_id: companyId,
+          company_id: auth.companyId,
           customer_id: customerId,
           invoice_number: invoiceNumber,
           subtotal,

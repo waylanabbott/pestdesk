@@ -117,11 +117,11 @@ export default function SignupPage() {
             <Input
               id="password"
               type="password"
-              placeholder="At least 6 characters"
+              placeholder="Min 10 chars, upper + lower + number"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
-              minLength={6}
+              minLength={10}
               autoComplete="new-password"
             />
           </div>

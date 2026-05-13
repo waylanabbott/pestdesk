@@ -4,6 +4,7 @@ import { isAdminEmail, getImpersonatedCompanyId } from "@/lib/admin";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { AdminCompanyList } from "./company-list";
+import { OnboardDialog } from "./onboard-dialog";
 
 export default async function AdminPage() {
   const supabase = await createClient();
@@ -36,11 +37,14 @@ export default async function AdminPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Admin</h1>
-        <p className="text-sm text-muted-foreground">
-          Manage all PestDesk companies
-        </p>
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Admin</h1>
+          <p className="text-sm text-muted-foreground">
+            Manage all PestDesk companies
+          </p>
+        </div>
+        <OnboardDialog />
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">

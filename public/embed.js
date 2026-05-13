@@ -25,7 +25,7 @@
     "@media(max-width:440px){#pestdesk-frame{width:calc(100vw - 24px);right:12px;bottom:80px;height:calc(100vh - 100px)}}";
   document.head.appendChild(style);
 
-  var svgStyle = 'style="width:24px;height:24px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block"';
+  var svgStyle = 'style="width:28px;height:28px;fill:none;stroke:#ffffff;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;display:block !important;visibility:visible !important;opacity:1 !important"';
   var chatIcon =
     '<svg viewBox="0 0 24 24" ' + svgStyle + '><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>';
   var closeIcon =

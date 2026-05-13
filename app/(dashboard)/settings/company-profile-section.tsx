@@ -48,6 +48,12 @@ export function CompanyProfileSection({
   const [saved, setSaved] = useState(false);
   const [form, setForm] = useState(initialValues);
 
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [pwSaving, setPwSaving] = useState(false);
+  const [pwMessage, setPwMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
+
   function update(field: string, value: string) {
     setForm((prev) => ({ ...prev, [field]: value }));
   }
@@ -212,6 +218,85 @@ export function CompanyProfileSection({
           {saved && (
             <span className="text-sm text-green-600">Saved</span>
           )}
+        </div>
+
+        <div className="border-t pt-4">
+          <p className="mb-3 text-sm font-medium">Change Password</p>
+          <div className="space-y-3">
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div>
+                <Label>Current Password</Label>
+                <Input
+                  type="password"
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                />
+              </div>
+              <div>
+                <Label>New Password</Label>
+                <Input
+                  type="password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  minLength={6}
+                />
+              </div>
+              <div>
+                <Label>Confirm Password</Label>
+                <Input
+                  type="password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                />
+              </div>
+            </div>
+            <div className="flex items-center gap-3">
+              <Button
+                variant="outline"
+                disabled={pwSaving || !currentPassword || !newPassword}
+                onClick={async () => {
+                  setPwMessage(null);
+                  if (newPassword.length < 6) {
+                    setPwMessage({ type: "error", text: "Password must be at least 6 characters" });
+                    return;
+                  }
+                  if (newPassword !== confirmPassword) {
+                    setPwMessage({ type: "error", text: "Passwords don't match" });
+                    return;
+                  }
+                  setPwSaving(true);
+                  const supabase = createClient();
+                  const { error: signInError } = await supabase.auth.signInWithPassword({
+                    email: form.email,
+                    password: currentPassword,
+                  });
+                  if (signInError) {
+                    setPwMessage({ type: "error", text: "Current password is incorrect" });
+                    setPwSaving(false);
+                    return;
+                  }
+                  const { error } = await supabase.auth.updateUser({ password: newPassword });
+                  setPwSaving(false);
+                  if (error) {
+                    setPwMessage({ type: "error", text: error.message });
+                  } else {
+                    setPwMessage({ type: "success", text: "Password updated" });
+                    setCurrentPassword("");
+                    setNewPassword("");
+                    setConfirmPassword("");
+                    setTimeout(() => setPwMessage(null), 3000);
+                  }
+                }}
+              >
+                {pwSaving ? "Updating..." : "Update Password"}
+              </Button>
+              {pwMessage && (
+                <span className={`text-sm ${pwMessage.type === "success" ? "text-green-600" : "text-red-600"}`}>
+                  {pwMessage.text}
+                </span>
+              )}
+            </div>
+          </div>
         </div>
       </CardContent>
     </Card>

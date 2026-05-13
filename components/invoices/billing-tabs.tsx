@@ -129,6 +129,16 @@ export function AutoPayTab() {
   const willCharge = customers.filter((c) => c.charge_status === "will_charge");
   const needsFix = customers.filter((c) => c.charge_status === "fix_payment");
 
+  // Cards expiring within 2 months
+  const now = new Date();
+  const cm = now.getMonth() + 1;
+  const cy = now.getFullYear();
+  const expiringSoon = customers.filter((c) => {
+    if (!c.has_card || c.card_expired || !c.card_exp_month || !c.card_exp_year) return false;
+    const monthsLeft = (c.card_exp_year - cy) * 12 + (c.card_exp_month - cm);
+    return monthsLeft >= 0 && monthsLeft <= 2;
+  });
+
   return (
     <div className="space-y-4">
       {/* Summary bar */}
@@ -311,6 +321,56 @@ export function AutoPayTab() {
             </table>
           </CardContent>
         </Card>
+      )}
+
+      {/* Cards expiring soon */}
+      {expiringSoon.length > 0 && (
+        <div className="space-y-2">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="size-4 text-amber-500" />
+            <p className="text-sm font-medium">
+              {expiringSoon.length} card{expiringSoon.length === 1 ? "" : "s"} expiring soon
+            </p>
+          </div>
+          <Card>
+            <CardContent className="p-0">
+              <table className="w-full">
+                <thead>
+                  <tr className="border-b text-left text-xs font-medium text-muted-foreground">
+                    <th className="px-4 py-3">Customer</th>
+                    <th className="px-4 py-3">Card</th>
+                    <th className="px-4 py-3">Expires</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {expiringSoon.map((c) => (
+                    <tr
+                      key={c.id}
+                      className="cursor-pointer hover:bg-muted/50"
+                      onClick={() => router.push(`/customers?id=${c.id}`)}
+                    >
+                      <td className="px-4 py-3">
+                        <span className="text-sm font-medium">
+                          {c.first_name} {c.last_name}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3">
+                        <span className="text-xs text-muted-foreground">
+                          {c.card_brand} •••• {c.card_last4}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3">
+                        <Badge className="bg-amber-100 text-amber-800 text-xs">
+                          {String(c.card_exp_month).padStart(2, "0")}/{c.card_exp_year}
+                        </Badge>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </CardContent>
+          </Card>
+        </div>
       )}
     </div>
   );

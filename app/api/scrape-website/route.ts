@@ -248,15 +248,7 @@ function extractLogoUrl(html: string, baseUrl: string): string | null {
     try { return new URL(src, baseUrl).href; } catch { return null; }
   };
 
-  // 1. Open Graph image (og:image) — often the logo or hero
-  const ogMatch = html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i)
-    ?? html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i);
-  if (ogMatch) {
-    const url = resolve(ogMatch[1]);
-    if (url) return url;
-  }
-
-  // 2. <img> with "logo" in src, alt, class, or id — prefer src matches first
+  // 1. <img> with "logo" in src, alt, class, or id — most reliable signal
   const logoImgRegex = /<img[^>]*(?:src|alt|class|id)=["'][^"']*logo[^"']*["'][^>]*>/gi;
   const logoImgs = html.match(logoImgRegex);
   if (logoImgs) {
@@ -275,15 +267,7 @@ function extractLogoUrl(html: string, baseUrl: string): string | null {
     }
   }
 
-  // 3. <link rel="icon"> or <link rel="apple-touch-icon"> (favicon as fallback)
-  const iconMatch = html.match(/<link[^>]+rel=["']apple-touch-icon["'][^>]+href=["']([^"']+)["']/i)
-    ?? html.match(/<link[^>]+rel=["']icon["'][^>]+href=["']([^"']+)["']/i);
-  if (iconMatch) {
-    const url = resolve(iconMatch[1]);
-    if (url) return url;
-  }
-
-  // 4. First <img> inside <header> or <nav>
+  // 3. First <img> inside <header> or <nav>
   const headerMatch = html.match(/<(?:header|nav)[^>]*>([\s\S]*?)<\/(?:header|nav)>/i);
   if (headerMatch) {
     const imgMatch = headerMatch[1].match(/<img[^>]+src=["']([^"']+)["']/i);
@@ -291,6 +275,22 @@ function extractLogoUrl(html: string, baseUrl: string): string | null {
       const url = resolve(imgMatch[1]);
       if (url) return url;
     }
+  }
+
+  // 4. Open Graph image (og:image) — fallback, often a hero/badge not the logo
+  const ogMatch = html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i)
+    ?? html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i);
+  if (ogMatch) {
+    const url = resolve(ogMatch[1]);
+    if (url) return url;
+  }
+
+  // 5. <link rel="icon"> or <link rel="apple-touch-icon"> (favicon as fallback)
+  const iconMatch = html.match(/<link[^>]+rel=["']apple-touch-icon["'][^>]+href=["']([^"']+)["']/i)
+    ?? html.match(/<link[^>]+rel=["']icon["'][^>]+href=["']([^"']+)["']/i);
+  if (iconMatch) {
+    const url = resolve(iconMatch[1]);
+    if (url) return url;
   }
 
   return null;

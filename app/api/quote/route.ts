@@ -3,6 +3,21 @@ import { createServiceClient } from "@/lib/supabase/server";
 import { getQuote } from "@/lib/pricing";
 import { sendSms } from "@/lib/twilio";
 
+const rateMap = new Map<string, { count: number; resetAt: number }>();
+const RATE_LIMIT = 5;
+const RATE_WINDOW_MS = 60 * 60 * 1000;
+
+function isRateLimited(key: string): boolean {
+  const now = Date.now();
+  const entry = rateMap.get(key);
+  if (!entry || now > entry.resetAt) {
+    rateMap.set(key, { count: 1, resetAt: now + RATE_WINDOW_MS });
+    return false;
+  }
+  entry.count++;
+  return entry.count > RATE_LIMIT;
+}
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
@@ -19,8 +34,13 @@ export async function OPTIONS() {
 
 export async function POST(request: Request) {
   try {
+    const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+    if (isRateLimited(ip)) {
+      return json({ error: "Too many requests. Please try again later." }, 429);
+    }
+
     const body = await request.json();
-    const { company_id, name, phone, pest_type, home_size, details } = body;
+    const { company_id, name, email, phone, pest_type, home_size, details } = body;
 
     if (!company_id || !phone || !pest_type) {
       return json({ error: "company_id, phone, and pest_type are required" }, 400);
@@ -49,6 +69,7 @@ export async function POST(request: Request) {
         channel: "chat",
         status: "new",
         homeowner_name: name || null,
+        homeowner_email: email || null,
         homeowner_phone: e164Phone,
         pest_type,
         summary: [

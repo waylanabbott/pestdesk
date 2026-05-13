@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useMemo } from "react";
+import { SafeHtml } from "@/components/safe-html";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -148,9 +149,9 @@ export function TemplateEditor({
               <CardTitle className="text-sm">Document Preview</CardTitle>
             </CardHeader>
             <CardContent>
-              <div
+              <SafeHtml
+                html={previewHtml}
                 className="prose prose-sm max-w-none whitespace-pre-wrap"
-                dangerouslySetInnerHTML={{ __html: previewHtml }}
               />
             </CardContent>
           </Card>

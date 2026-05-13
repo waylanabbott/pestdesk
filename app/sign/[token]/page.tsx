@@ -1,4 +1,5 @@
 import { createServiceClient } from "@/lib/supabase/server";
+import { SafeHtml } from "@/components/safe-html";
 import { SigningForm } from "./signing-form";
 
 export default async function SignPage({
@@ -81,9 +82,9 @@ export default async function SignPage({
         </div>
 
         <div className="rounded-xl bg-white p-6 shadow-sm sm:p-8">
-          <div
+          <SafeHtml
+            html={agreement.body_html}
             className="prose prose-sm max-w-none whitespace-pre-wrap"
-            dangerouslySetInnerHTML={{ __html: agreement.body_html }}
           />
         </div>
 

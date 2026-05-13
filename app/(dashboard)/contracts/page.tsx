@@ -40,6 +40,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { createClient } from "@/lib/supabase/client";
+import { SafeHtml } from "@/components/safe-html";
 import {
   STARTER_TEMPLATES,
   type StarterTemplate,
@@ -469,9 +470,9 @@ export default function ContractsPage() {
               </div>
             </CardHeader>
             <CardContent>
-              <div
+              <SafeHtml
+                html={starterPreviewHtml}
                 className="prose prose-sm max-w-none whitespace-pre-wrap text-sm leading-relaxed"
-                dangerouslySetInnerHTML={{ __html: starterPreviewHtml }}
               />
             </CardContent>
           </Card>
@@ -630,9 +631,9 @@ export default function ContractsPage() {
                   </CardHeader>
                   <CardContent>
                     {bodyTemplate ? (
-                      <div
+                      <SafeHtml
+                        html={previewHtml}
                         className="prose prose-sm max-w-none whitespace-pre-wrap text-sm leading-relaxed"
-                        dangerouslySetInnerHTML={{ __html: previewHtml }}
                       />
                     ) : (
                       <p className="py-8 text-center text-sm text-muted-foreground">

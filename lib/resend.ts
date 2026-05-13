@@ -465,6 +465,227 @@ export async function sendInvoiceEmail(
   }
 }
 
+export async function sendPaymentReceipt(
+  customer: { name: string; email: string },
+  payment: {
+    invoice_number: string;
+    amount: number;
+    payment_method: string;
+    paid_at: string;
+  },
+  company: { name: string; phone: string | null },
+  portalUrl?: string | null
+) {
+  const e = escapeHtml;
+  const paidDate = new Date(payment.paid_at).toLocaleDateString("en-US", {
+    weekday: "long",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  });
+
+  const methodLabel: Record<string, string> = {
+    card: "Credit/Debit Card",
+    cash: "Cash",
+    check: "Check",
+    zelle: "Zelle",
+    ach: "Bank Transfer",
+    other: "Other",
+  };
+
+  const html = `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 560px; margin: 0 auto; color: #1a1a1a;">
+      <div style="background: #16a34a; border-radius: 8px 8px 0 0; padding: 24px; text-align: center;">
+        <h2 style="margin: 0; color: #fff; font-size: 20px;">Payment Received</h2>
+      </div>
+      <div style="border: 1px solid #e4e4e7; border-top: none; border-radius: 0 0 8px 8px; padding: 24px;">
+        <p>Hi ${e(customer.name)},</p>
+        <p>We received your payment. Thank you!</p>
+
+        <div style="background: #f4f4f5; border-radius: 8px; padding: 16px 20px; margin: 20px 0;">
+          <table style="width: 100%; font-size: 14px;">
+            <tr>
+              <td style="padding: 6px 0; color: #71717a;">Invoice</td>
+              <td style="text-align: right; font-weight: 600;">${e(payment.invoice_number)}</td>
+            </tr>
+            <tr>
+              <td style="padding: 6px 0; color: #71717a;">Amount Paid</td>
+              <td style="text-align: right; font-weight: 700; font-size: 18px; color: #16a34a;">$${payment.amount.toFixed(2)}</td>
+            </tr>
+            <tr>
+              <td style="padding: 6px 0; color: #71717a;">Payment Method</td>
+              <td style="text-align: right;">${methodLabel[payment.payment_method] ?? payment.payment_method}</td>
+            </tr>
+            <tr>
+              <td style="padding: 6px 0; color: #71717a;">Date</td>
+              <td style="text-align: right;">${paidDate}</td>
+            </tr>
+          </table>
+        </div>
+
+        ${portalUrl ? `
+        <div style="text-align: center; margin: 20px 0;">
+          <a href="${portalUrl}" style="display: inline-block; background: #1a1a1a; color: #fff; padding: 12px 32px; border-radius: 6px; font-size: 14px; font-weight: 600; text-decoration: none;">
+            View All Invoices
+          </a>
+        </div>
+        ` : ""}
+
+        <p style="font-size: 13px; color: #71717a;">
+          If you have questions about this payment, please contact ${e(company.name)}${company.phone ? ` at ${e(company.phone)}` : ""}.
+        </p>
+      </div>
+      <p style="text-align: center; color: #a1a1aa; font-size: 11px; margin-top: 16px;">
+        Sent by ${e(company.name)} via PestDesk
+      </p>
+    </div>
+  `;
+
+  try {
+    const fromName = `${company.name} via PestDesk`;
+    const fromAddress = FROM_ADDRESS.replace(/^[^<]*/, `${fromName} `);
+    await getResend().emails.send({
+      from: fromAddress,
+      to: customer.email,
+      subject: `Payment receipt — $${payment.amount.toFixed(2)} for ${payment.invoice_number}`,
+      html,
+    });
+    return { sent: true };
+  } catch (err) {
+    console.error("[resend] Failed to send payment receipt:", err);
+    return { sent: false, error: err };
+  }
+}
+
+export async function sendMonthlyStatement(
+  customer: { name: string; email: string },
+  statement: {
+    period: string;
+    invoices: { invoice_number: string; date: string; amount: number; status: string }[];
+    payments: { date: string; amount: number; method: string }[];
+    opening_balance: number;
+    total_charges: number;
+    total_payments: number;
+    closing_balance: number;
+  },
+  company: { name: string; phone: string | null },
+  portalUrl?: string | null
+) {
+  const e = escapeHtml;
+
+  const invoiceRows = statement.invoices.map((inv) => `
+    <tr>
+      <td style="padding: 8px 0; border-bottom: 1px solid #f0f0f0; font-size: 13px;">${e(inv.date)}</td>
+      <td style="padding: 8px 0; border-bottom: 1px solid #f0f0f0; font-size: 13px;">${e(inv.invoice_number)}</td>
+      <td style="padding: 8px 0; border-bottom: 1px solid #f0f0f0; font-size: 13px; text-align: right;">$${inv.amount.toFixed(2)}</td>
+      <td style="padding: 8px 0; border-bottom: 1px solid #f0f0f0; font-size: 13px; text-align: right;">
+        <span style="color: ${inv.status === "paid" ? "#16a34a" : inv.status === "overdue" ? "#dc2626" : "#71717a"};">${inv.status}</span>
+      </td>
+    </tr>
+  `).join("");
+
+  const paymentRows = statement.payments.map((p) => `
+    <tr>
+      <td style="padding: 8px 0; border-bottom: 1px solid #f0f0f0; font-size: 13px;">${e(p.date)}</td>
+      <td style="padding: 8px 0; border-bottom: 1px solid #f0f0f0; font-size: 13px;">${p.method}</td>
+      <td style="padding: 8px 0; border-bottom: 1px solid #f0f0f0; font-size: 13px; text-align: right; color: #16a34a;">-$${p.amount.toFixed(2)}</td>
+    </tr>
+  `).join("");
+
+  const html = `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 600px; margin: 0 auto; color: #1a1a1a;">
+      <div style="background: #1a1a1a; border-radius: 8px 8px 0 0; padding: 20px;">
+        <h2 style="margin: 0; color: #fff; font-size: 18px;">${e(company.name)}</h2>
+        <p style="margin: 4px 0 0; color: #a1a1aa; font-size: 13px;">Monthly Statement — ${e(statement.period)}</p>
+      </div>
+      <div style="border: 1px solid #e4e4e7; border-top: none; border-radius: 0 0 8px 8px; padding: 24px;">
+        <p>Hi ${e(customer.name)},</p>
+        <p style="font-size: 14px;">Here's your account summary for ${e(statement.period)}.</p>
+
+        <div style="background: #f4f4f5; border-radius: 8px; padding: 16px 20px; margin: 20px 0;">
+          <table style="width: 100%; font-size: 14px;">
+            <tr>
+              <td style="padding: 6px 0; color: #71717a;">Opening Balance</td>
+              <td style="text-align: right;">$${statement.opening_balance.toFixed(2)}</td>
+            </tr>
+            <tr>
+              <td style="padding: 6px 0; color: #71717a;">Charges</td>
+              <td style="text-align: right;">$${statement.total_charges.toFixed(2)}</td>
+            </tr>
+            <tr>
+              <td style="padding: 6px 0; color: #71717a;">Payments</td>
+              <td style="text-align: right; color: #16a34a;">-$${statement.total_payments.toFixed(2)}</td>
+            </tr>
+            <tr style="border-top: 2px solid #1a1a1a;">
+              <td style="padding: 10px 0; font-weight: 700; font-size: 16px;">Balance Due</td>
+              <td style="text-align: right; font-weight: 700; font-size: 16px; color: ${statement.closing_balance > 0 ? "#dc2626" : "#16a34a"};">$${statement.closing_balance.toFixed(2)}</td>
+            </tr>
+          </table>
+        </div>
+
+        ${statement.invoices.length > 0 ? `
+        <h3 style="font-size: 14px; margin: 24px 0 8px;">Invoices</h3>
+        <table style="width: 100%; border-collapse: collapse;">
+          <thead>
+            <tr>
+              <th style="text-align: left; padding: 8px 0; border-bottom: 1px solid #e4e4e7; font-size: 12px; color: #71717a;">Date</th>
+              <th style="text-align: left; padding: 8px 0; border-bottom: 1px solid #e4e4e7; font-size: 12px; color: #71717a;">Invoice</th>
+              <th style="text-align: right; padding: 8px 0; border-bottom: 1px solid #e4e4e7; font-size: 12px; color: #71717a;">Amount</th>
+              <th style="text-align: right; padding: 8px 0; border-bottom: 1px solid #e4e4e7; font-size: 12px; color: #71717a;">Status</th>
+            </tr>
+          </thead>
+          <tbody>${invoiceRows}</tbody>
+        </table>
+        ` : ""}
+
+        ${statement.payments.length > 0 ? `
+        <h3 style="font-size: 14px; margin: 24px 0 8px;">Payments Received</h3>
+        <table style="width: 100%; border-collapse: collapse;">
+          <thead>
+            <tr>
+              <th style="text-align: left; padding: 8px 0; border-bottom: 1px solid #e4e4e7; font-size: 12px; color: #71717a;">Date</th>
+              <th style="text-align: left; padding: 8px 0; border-bottom: 1px solid #e4e4e7; font-size: 12px; color: #71717a;">Method</th>
+              <th style="text-align: right; padding: 8px 0; border-bottom: 1px solid #e4e4e7; font-size: 12px; color: #71717a;">Amount</th>
+            </tr>
+          </thead>
+          <tbody>${paymentRows}</tbody>
+        </table>
+        ` : ""}
+
+        ${portalUrl ? `
+        <div style="text-align: center; margin: 24px 0;">
+          <a href="${portalUrl}" style="display: inline-block; background: #1a1a1a; color: #fff; padding: 12px 32px; border-radius: 6px; font-size: 14px; font-weight: 600; text-decoration: none;">
+            View Account & Pay Online
+          </a>
+        </div>
+        ` : ""}
+
+        <p style="font-size: 13px; color: #71717a;">
+          Questions? Contact ${e(company.name)}${company.phone ? ` at ${e(company.phone)}` : ""}.
+        </p>
+      </div>
+      <p style="text-align: center; color: #a1a1aa; font-size: 11px; margin-top: 16px;">
+        Sent by ${e(company.name)} via PestDesk
+      </p>
+    </div>
+  `;
+
+  try {
+    const fromName = `${company.name} via PestDesk`;
+    const fromAddress = FROM_ADDRESS.replace(/^[^<]*/, `${fromName} `);
+    await getResend().emails.send({
+      from: fromAddress,
+      to: customer.email,
+      subject: `Account Statement — ${statement.period} from ${company.name}`,
+      html,
+    });
+    return { sent: true };
+  } catch (err) {
+    console.error("[resend] Failed to send statement:", err);
+    return { sent: false, error: err };
+  }
+}
+
 /** Escape HTML special characters to prevent XSS in email bodies */
 function escapeHtml(str: string): string {
   return str

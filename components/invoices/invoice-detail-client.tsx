@@ -129,6 +129,10 @@ export function InvoiceDetailClient({
   const [showMarkPaid, setShowMarkPaid] = useState(false);
   const [payMethod, setPayMethod] = useState("cash");
   const [payRef, setPayRef] = useState("");
+  const [showCredit, setShowCredit] = useState(false);
+  const [creditType, setCreditType] = useState<"discount" | "credit">("discount");
+  const [creditAmount, setCreditAmount] = useState("");
+  const [creditDesc, setCreditDesc] = useState("");
 
   const cust = Array.isArray(invoice.customer) ? invoice.customer[0] : invoice.customer;
   const cfg = statusConfig[invoice.status] ?? statusConfig.draft;
@@ -213,6 +217,17 @@ export function InvoiceDetailClient({
           )}
           {isUnpaid && (
             <Button
+              variant="outline"
+              size="sm"
+              className="gap-1.5"
+              onClick={() => setShowCredit(!showCredit)}
+            >
+              <Banknote className="size-3.5" />
+              Adjust
+            </Button>
+          )}
+          {isUnpaid && (
+            <Button
               variant="ghost"
               size="sm"
               className="gap-1.5 text-muted-foreground"
@@ -286,6 +301,78 @@ export function InvoiceDetailClient({
                 Cancel
               </Button>
             </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Credit / Discount adjustment */}
+      {showCredit && (
+        <Card className="border-amber-200 bg-amber-50/30">
+          <CardHeader className="pb-2">
+            <CardTitle className="flex items-center gap-2 text-sm">
+              <Banknote className="size-4 text-amber-600" />
+              Adjust Invoice
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="flex flex-wrap items-end gap-3">
+              <div className="min-w-[140px]">
+                <label className="mb-1 block text-xs font-medium text-muted-foreground">Type</label>
+                <Select value={creditType} onValueChange={(v) => setCreditType(v as "discount" | "credit")}>
+                  <SelectTrigger className="h-9">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="discount">Discount</SelectItem>
+                    <SelectItem value="credit">Credit / Payment</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="w-28">
+                <label className="mb-1 block text-xs font-medium text-muted-foreground">Amount ($)</label>
+                <Input
+                  className="h-9"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={creditAmount}
+                  onChange={(e) => setCreditAmount(e.target.value)}
+                  placeholder="0.00"
+                />
+              </div>
+              <div className="min-w-[160px] flex-1">
+                <label className="mb-1 block text-xs font-medium text-muted-foreground">Description (optional)</label>
+                <Input
+                  className="h-9"
+                  value={creditDesc}
+                  onChange={(e) => setCreditDesc(e.target.value)}
+                  placeholder={creditType === "discount" ? "e.g. 10% loyalty discount" : "e.g. Account credit"}
+                />
+              </div>
+              <Button
+                size="sm"
+                className="h-9 gap-1.5"
+                onClick={async () => {
+                  const amt = parseFloat(creditAmount);
+                  if (!amt || amt <= 0) return;
+                  await doAction("credit", { type: creditType, amount: amt, description: creditDesc || undefined });
+                  setShowCredit(false);
+                  setCreditAmount("");
+                  setCreditDesc("");
+                }}
+                disabled={acting !== null || !creditAmount || parseFloat(creditAmount) <= 0}
+              >
+                {acting === "credit" ? "Applying..." : "Apply"}
+              </Button>
+              <Button variant="ghost" size="sm" className="h-9" onClick={() => setShowCredit(false)}>
+                Cancel
+              </Button>
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground">
+              {creditType === "discount"
+                ? "Adds a negative line item and reduces the invoice total."
+                : "Applies a credit toward the balance. Marks paid if fully covered."}
+            </p>
           </CardContent>
         </Card>
       )}

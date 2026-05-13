@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { chargeCustomer, chargeInvoiceNow } from "@/lib/stripe-connect";
+import { sendPaymentReceipt } from "@/lib/resend";
 
 async function getCompanyId(supabase: Awaited<ReturnType<typeof createClient>>, userId: string) {
   const { data } = await supabase.from("companies").select("id").eq("user_id", userId).single();
@@ -23,7 +24,7 @@ export async function POST(
 
     const { data: invoice } = await svc
       .from("invoices")
-      .select("*, customer:customers(first_name, last_name, stripe_customer_id, card_on_file)")
+      .select("*, customer:customers(first_name, last_name, email, stripe_customer_id, card_on_file)")
       .eq("id", id)
       .single();
 
@@ -90,6 +91,16 @@ export async function POST(
           updated_at: now,
         })
         .eq("id", id);
+
+      // Send receipt
+      if (customer.email) {
+        const { data: co } = await svc.from("companies").select("name, phone").eq("id", companyId).single();
+        sendPaymentReceipt(
+          { name: `${customer.first_name} ${customer.last_name}`, email: customer.email },
+          { invoice_number: invoice.invoice_number, amount: invoice.total, payment_method: "card", paid_at: now },
+          { name: co?.name || "Your pest control company", phone: co?.phone || null }
+        ).catch((err) => console.error("[invoice-charge] Receipt failed:", err));
+      }
 
       return NextResponse.json({ charged: true, payment_intent_id: paymentIntentId });
     } catch (err) {

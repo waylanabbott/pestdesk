@@ -55,6 +55,8 @@ export async function updateSession(request: NextRequest) {
     path.startsWith("/pay/") ||
     path.startsWith("/api/pay/") ||
     path.startsWith("/sign/") ||
+    path.startsWith("/portal/") ||
+    path.startsWith("/api/portal/") ||
     path.startsWith("/api/stripe-connect/webhook") ||
     (path === "/api/leads" && request.method === "POST");
 

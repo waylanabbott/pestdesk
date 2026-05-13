@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
+import { sendPaymentReceipt } from "@/lib/resend";
 
 async function getCompanyId(supabase: Awaited<ReturnType<typeof createClient>>, userId: string) {
   const { data } = await supabase.from("companies").select("id").eq("user_id", userId).single();
@@ -22,7 +23,7 @@ export async function POST(
 
     const { data: invoice } = await svc
       .from("invoices")
-      .select("company_id, status, total")
+      .select("company_id, status, total, invoice_number, customer:customers(first_name, last_name, email)")
       .eq("id", id)
       .single();
 
@@ -51,9 +52,21 @@ export async function POST(
         payment_method: paymentMethod,
         payment_reference: paymentRef,
         paid_at: now,
+        receipt_sent_at: now,
         updated_at: now,
       })
       .eq("id", id);
+
+    // Send receipt
+    const customer = Array.isArray(invoice.customer) ? invoice.customer[0] : invoice.customer;
+    if (customer?.email) {
+      const { data: co } = await svc.from("companies").select("name, phone").eq("id", companyId).single();
+      sendPaymentReceipt(
+        { name: `${customer.first_name} ${customer.last_name}`, email: customer.email },
+        { invoice_number: invoice.invoice_number, amount: invoice.total, payment_method: paymentMethod, paid_at: now },
+        { name: co?.name || "Your pest control company", phone: co?.phone || null }
+      ).catch((err) => console.error("[mark-paid] Receipt failed:", err));
+    }
 
     return NextResponse.json({ paid: true });
   } catch {

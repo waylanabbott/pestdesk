@@ -23,6 +23,7 @@ import { WidgetSection } from "./widget-section";
 import { ProductsSection } from "./products-section";
 import { TechLicensesSection } from "./tech-licenses-section";
 import { StripeConnectSection } from "./stripe-connect-section";
+import { LateFeeSection } from "./late-fee-section";
 import { FieldRoutesSection } from "./fieldroutes-section";
 import { BillingSection } from "./billing-section";
 import { DeleteAccountSection } from "./delete-account-section";
@@ -156,6 +157,14 @@ export default async function SettingsPage() {
           connectAccountId={company.stripe_connect_account_id ?? null}
           chargesEnabled={company.stripe_connect_charges_enabled ?? false}
           payoutsEnabled={company.stripe_connect_payouts_enabled ?? false}
+        />
+
+        <LateFeeSection
+          companyId={company.id}
+          enabled={company.late_fee_enabled ?? false}
+          days={company.late_fee_days ?? 30}
+          amount={company.late_fee_amount ?? 25}
+          feeType={company.late_fee_type ?? "flat"}
         />
 
         <FieldRoutesSection

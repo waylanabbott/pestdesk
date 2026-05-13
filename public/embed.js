@@ -11,15 +11,16 @@
       ? new URL(document.currentScript.src).origin
       : window.location.origin);
 
+  var brandColor = window.PESTDESK_BRAND_COLOR || "#18181b";
   var isOpen = false;
 
   // Styles
   var style = document.createElement("style");
   style.textContent =
-    "#pestdesk-toggle{position:fixed;bottom:20px;right:20px;z-index:99998;width:56px;height:56px;border-radius:50%;background:#ff914d;color:#fff;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(0,0,0,.15);transition:transform .2s,box-shadow .2s}" +
+    "#pestdesk-toggle{position:fixed;bottom:80px;right:20px;z-index:99998;width:56px;height:56px;border-radius:50%;background:" + brandColor + ";color:#fff;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(0,0,0,.15);transition:transform .2s,box-shadow .2s}" +
     "#pestdesk-toggle:hover{transform:scale(1.05);box-shadow:0 6px 20px rgba(0,0,0,.25)}" +
     "#pestdesk-toggle svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}" +
-    "#pestdesk-frame{position:fixed;bottom:88px;right:20px;z-index:99999;width:380px;height:600px;max-height:calc(100vh - 108px);border:none;border-radius:16px;box-shadow:0 8px 30px rgba(0,0,0,.12),0 0 0 1px rgba(0,0,0,.05);overflow:hidden;opacity:0;transform:translateY(12px) scale(.96);transition:opacity .2s ease,transform .2s ease;pointer-events:none}" +
+    "#pestdesk-frame{position:fixed;bottom:148px;right:20px;z-index:99999;width:380px;height:600px;max-height:calc(100vh - 168px);border:none;border-radius:16px;box-shadow:0 8px 30px rgba(0,0,0,.12),0 0 0 1px rgba(0,0,0,.05);overflow:hidden;opacity:0;transform:translateY(12px) scale(.96);transition:opacity .2s ease,transform .2s ease;pointer-events:none}" +
     "#pestdesk-frame.pestdesk-open{opacity:1;transform:translateY(0) scale(1);pointer-events:auto}" +
     "@media(max-width:440px){#pestdesk-frame{width:calc(100vw - 24px);right:12px;bottom:80px;height:calc(100vh - 100px)}}";
   document.head.appendChild(style);
@@ -42,7 +43,7 @@
   // Iframe
   var iframe = document.createElement("iframe");
   iframe.id = "pestdesk-frame";
-  iframe.src = baseUrl + "/widget/" + encodeURIComponent(companyId);
+  iframe.src = baseUrl + "/widget/" + encodeURIComponent(companyId) + (brandColor !== "#18181b" ? "?color=" + encodeURIComponent(brandColor) : "");
   iframe.title = "Chat with us";
   iframe.setAttribute("loading", "lazy");
   document.body.appendChild(iframe);

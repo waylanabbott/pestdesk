@@ -18,6 +18,7 @@ interface ChatWidgetProps {
   aiName?: string;
   aiGreeting?: string;
   aiAvatarUrl?: string | null;
+  brandColor?: string;
 }
 
 const SESSION_KEY_PREFIX = "pestdesk_lead_";
@@ -28,6 +29,7 @@ export function ChatWidget({
   aiName,
   aiGreeting,
   aiAvatarUrl,
+  brandColor,
 }: ChatWidgetProps) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [leadId, setLeadId] = useState<string | null>(null);
@@ -169,8 +171,11 @@ export function ChatWidget({
   return (
     <div className="flex h-full flex-col overflow-hidden bg-background">
       {/* Header */}
-      <div className="flex items-center justify-between border-b bg-primary px-4 py-3">
-        <h2 className="text-sm font-semibold text-primary-foreground">
+      <div
+        className={`flex items-center justify-between border-b px-4 py-3 ${brandColor ? "" : "bg-primary"}`}
+        style={brandColor ? { background: brandColor } : undefined}
+      >
+        <h2 className={`text-sm font-semibold ${brandColor ? "text-white" : "text-primary-foreground"}`}>
           {companyName}
         </h2>
         <span className="flex size-2 rounded-full bg-green-400" />
@@ -192,6 +197,7 @@ export function ChatWidget({
                 timestamp={msg.timestamp}
                 avatarUrl={aiAvatarUrl}
                 avatarFallback={aiName?.[0] ?? "A"}
+                brandColor={brandColor}
               />
             ))
           )}

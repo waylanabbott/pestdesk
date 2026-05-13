@@ -3,10 +3,13 @@ import { ChatWidget } from "@/components/chat/ChatWidget";
 
 export default async function WidgetPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ company_id: string }>;
+  searchParams: Promise<{ color?: string }>;
 }) {
   const { company_id } = await params;
+  const { color: brandColor } = await searchParams;
 
   const supabase = createServiceClient();
   const { data: company, error } = await supabase
@@ -62,6 +65,7 @@ export default async function WidgetPage({
         aiName={aiName}
         aiGreeting={greeting}
         aiAvatarUrl={company.ai_avatar_url}
+        brandColor={brandColor}
       />
     </div>
   );

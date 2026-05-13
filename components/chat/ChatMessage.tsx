@@ -36,6 +36,7 @@ interface ChatMessageProps {
   timestamp?: string;
   avatarUrl?: string | null;
   avatarFallback?: string;
+  brandColor?: string;
 }
 
 export function ChatMessage({
@@ -44,6 +45,7 @@ export function ChatMessage({
   timestamp,
   avatarUrl,
   avatarFallback = "A",
+  brandColor,
 }: ChatMessageProps) {
   const isUser = role === "user";
 
@@ -57,7 +59,10 @@ export function ChatMessage({
       {!isUser && (
         <Avatar size="sm">
           {avatarUrl && <AvatarImage src={avatarUrl} alt="Agent" />}
-          <AvatarFallback className="bg-primary text-primary-foreground text-xs font-semibold">
+          <AvatarFallback
+            className={`text-xs font-semibold ${brandColor ? "text-white" : "bg-primary text-primary-foreground"}`}
+            style={brandColor ? { background: brandColor } : undefined}
+          >
             {avatarFallback}
           </AvatarFallback>
         </Avatar>

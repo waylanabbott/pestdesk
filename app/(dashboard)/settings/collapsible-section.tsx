@@ -2,12 +2,11 @@
 
 import { useState } from "react";
 import { ChevronRight } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
 
 interface CollapsibleSectionProps {
   title: string;
   description: string;
-  icon: LucideIcon;
+  icon: React.ReactNode;
   defaultOpen?: boolean;
   children: React.ReactNode;
 }
@@ -15,7 +14,7 @@ interface CollapsibleSectionProps {
 export function CollapsibleSection({
   title,
   description,
-  icon: Icon,
+  icon,
   defaultOpen = false,
   children,
 }: CollapsibleSectionProps) {
@@ -29,7 +28,7 @@ export function CollapsibleSection({
         className="flex w-full items-center gap-3 px-4 py-3.5 text-left hover:bg-muted/50 transition-colors rounded-lg"
       >
         <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10">
-          <Icon className="size-4.5 text-primary" />
+          {icon}
         </div>
         <div className="flex-1 min-w-0">
           <p className="font-medium text-sm">{title}</p>

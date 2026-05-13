@@ -51,7 +51,7 @@ export default async function SettingsPage() {
       <CollapsibleSection
         title="Business"
         description="Company profile, website import, and service area"
-        icon={Building2}
+        icon={<Building2 className="size-4.5 text-primary" />}
         defaultOpen
       >
         <CompanyProfileSection
@@ -88,7 +88,7 @@ export default async function SettingsPage() {
       <CollapsibleSection
         title="AI & Widget"
         description="AI persona, chat behavior, service pitch, and embed code"
-        icon={Bot}
+        icon={<Bot className="size-4.5 text-primary" />}
       >
         <PersonaSection
           companyId={company.id}
@@ -122,7 +122,7 @@ export default async function SettingsPage() {
       <CollapsibleSection
         title="Services & Team"
         description="Service catalog, pricing, technicians, and calendar"
-        icon={Wrench}
+        icon={<Wrench className="size-4.5 text-primary" />}
       >
         <ServicesSection
           companyId={company.id}
@@ -141,7 +141,7 @@ export default async function SettingsPage() {
       <CollapsibleSection
         title="Products & Compliance"
         description="Product catalog, technician licenses, and audit compliance"
-        icon={ShieldCheck}
+        icon={<ShieldCheck className="size-4.5 text-primary" />}
       >
         <ProductsSection />
         <TechLicensesSection />
@@ -150,7 +150,7 @@ export default async function SettingsPage() {
       <CollapsibleSection
         title="Integrations & Payments"
         description="Payment processing, data transfers, and connected services"
-        icon={CreditCard}
+        icon={<CreditCard className="size-4.5 text-primary" />}
       >
         <StripeConnectSection
           connectAccountId={company.stripe_connect_account_id ?? null}
@@ -170,7 +170,7 @@ export default async function SettingsPage() {
       <CollapsibleSection
         title="Billing & Account"
         description="Subscription plan and account management"
-        icon={Receipt}
+        icon={<Receipt className="size-4.5 text-primary" />}
       >
         <BillingSection
           currentPlan={company.plan ?? "widget"}

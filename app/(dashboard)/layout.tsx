@@ -15,7 +15,7 @@ import {
   LogOut,
   Menu,
   X,
-  Phone,
+
   ShieldAlert,
   Calendar,
   Route,
@@ -31,7 +31,6 @@ const navItems = [
   { href: "/contracts", label: "Contracts", icon: FileText },
   { href: "/schedule", label: "Schedule", icon: Calendar },
   { href: "/routes", label: "Routes", icon: Route },
-  { href: "/voice-agent", label: "Voice Agent", icon: Phone },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 

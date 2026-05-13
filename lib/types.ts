@@ -72,7 +72,7 @@ export interface Lead {
   id: string;
   company_id: string;
   channel: "chat" | "voice" | "sms";
-  status: "new" | "qualified" | "quoted" | "booked" | "handed_off" | "lost" | "tracking" | "unqualified";
+  status: "new" | "qualified" | "quoted" | "booked" | "handed_off" | "lost" | "tracking" | "unqualified" | "sales_call";
   homeowner_name: string | null;
   homeowner_phone: string | null;
   homeowner_email: string | null;

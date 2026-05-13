@@ -63,6 +63,7 @@ const STATUSES = [
   { value: "new", label: "New" },
   { value: "qualified", label: "Qualified" },
   { value: "quoted", label: "Quoted" },
+  { value: "sales_call", label: "Sales Call" },
   { value: "booked", label: "Booked" },
   { value: "handed_off", label: "Handed Off" },
   { value: "lost", label: "Lost" },

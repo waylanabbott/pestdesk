@@ -78,7 +78,7 @@ export async function PATCH(
     // Load company for calendar + notifications
     const { data: company } = await serviceSupabase
       .from("companies")
-      .select("id, name, email, phone, calendar_provider, google_calendar_token")
+      .select("id, name, email, phone, calendar_provider, google_calendar_token, timezone")
       .eq("id", appointment.company_id)
       .single();
 
@@ -103,13 +103,20 @@ export async function PATCH(
     // Try to book on Google Calendar
     let calendarEventId: string | null = null;
     if (company?.calendar_provider === "google" && company.google_calendar_token) {
-      const endDate = new Date(
-        nextDate.getTime() + appointment.duration_minutes * 60 * 1000
-      );
+      const tz = (company as Record<string, unknown>).timezone as string || "America/Los_Angeles";
+      const fmt = (d: Date) => {
+        const parts = new Intl.DateTimeFormat("en-CA", {
+          timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit",
+          hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false,
+        }).formatToParts(d);
+        const g = (t: string) => parts.find(p => p.type === t)?.value ?? "00";
+        return `${g("year")}-${g("month")}-${g("day")}T${g("hour")}:${g("minute")}:${g("second")}`;
+      };
+      const endDate = new Date(nextDate.getTime() + appointment.duration_minutes * 60 * 1000);
 
       calendarEventId = await bookSlot(
         company.id,
-        { start: nextDate.toISOString(), end: endDate.toISOString() },
+        { start: fmt(nextDate), end: fmt(endDate) },
         {
           name: lead?.homeowner_name || "Customer",
           phone: lead?.homeowner_phone || undefined,

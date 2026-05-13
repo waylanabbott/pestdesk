@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/select";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
+import { formatPhone, normalizePhone } from "@/lib/utils";
 
 interface AvailableLead {
   id: string;
@@ -152,8 +153,10 @@ export function NewCustomerForm({
               <div>
                 <Label>Phone</Label>
                 <Input
-                  value={form.phone}
-                  onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                  type="tel"
+                  placeholder="(702) 555-1234"
+                  value={formatPhone(form.phone) || form.phone}
+                  onChange={(e) => setForm({ ...form, phone: normalizePhone(e.target.value) })}
                 />
               </div>
             </div>

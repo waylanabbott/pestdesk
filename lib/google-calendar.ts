@@ -285,3 +285,87 @@ export async function bookSlot(
     return null;
   }
 }
+
+export async function syncVisitToCalendar(
+  companyId: string,
+  visit: {
+    id: string;
+    scheduled_date: string;
+    scheduled_time_slot: string | null;
+    customer_name: string;
+    service_name: string;
+    address: string;
+    assigned_tech: string | null;
+    duration_minutes?: number;
+  }
+): Promise<string | null> {
+  const supabase = createServiceClient();
+
+  const { data: company } = await supabase
+    .from("companies")
+    .select("google_calendar_token, name, timezone")
+    .eq("id", companyId)
+    .single();
+
+  if (!company?.google_calendar_token) return null;
+
+  const token = company.google_calendar_token as CalendarToken;
+  let client: CalendarClientResult;
+  try {
+    client = await getCalendarClient(token);
+  } catch {
+    return null;
+  }
+
+  const { calendar, tokenRefreshed, newToken } = client;
+  if (tokenRefreshed && newToken) {
+    await supabase
+      .from("companies")
+      .update({ google_calendar_token: newToken })
+      .eq("id", companyId);
+  }
+
+  const tz = (company.timezone as string) ?? "America/Los_Angeles";
+  const time = visit.scheduled_time_slot ?? "08:00";
+  const dur = visit.duration_minutes ?? 60;
+
+  const [h, m] = time.split(":").map(Number);
+  const totalMin = h * 60 + m + dur;
+  const endH = Math.floor(totalMin / 60) % 24;
+  const endM = totalMin % 60;
+
+  const startLocal = `${visit.scheduled_date}T${time}:00`;
+  const endLocal = `${visit.scheduled_date}T${String(endH).padStart(2, "0")}:${String(endM).padStart(2, "0")}:00`;
+
+  try {
+    const description = [
+      `Service: ${visit.service_name}`,
+      `Customer: ${visit.customer_name}`,
+      visit.assigned_tech ? `Tech: ${visit.assigned_tech}` : null,
+      `Address: ${visit.address}`,
+      `\nManaged by PestDesk`,
+    ].filter(Boolean).join("\n");
+
+    const res = await calendar.events.insert({
+      calendarId: "primary",
+      requestBody: {
+        summary: `${visit.service_name} — ${visit.customer_name}`,
+        description,
+        start: { dateTime: startLocal, timeZone: tz },
+        end: { dateTime: endLocal, timeZone: tz },
+        location: visit.address,
+      },
+    });
+
+    const eventId = res.data.id ?? null;
+    if (eventId) {
+      await supabase
+        .from("service_visits")
+        .update({ calendar_event_id: eventId })
+        .eq("id", visit.id);
+    }
+    return eventId;
+  } catch {
+    return null;
+  }
+}

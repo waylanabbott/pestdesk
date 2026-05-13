@@ -30,6 +30,7 @@ interface Company {
   company_context?: string | null;
   service_area?: string | null;
   service_pitch?: string | null;
+  timezone?: string | null;
 }
 
 interface Service {
@@ -299,17 +300,21 @@ async function executeTool(
         }
       }
 
-      // Build ISO start/end from date + time_slot
-      const startDt = new Date(`${date}T${timeSlot}:00`);
-      const endDt = new Date(startDt.getTime() + 60 * 60 * 1000); // 1 hour default
+      // Build local start/end from date + time_slot (no Date object to avoid UTC conversion)
+      const startLocal = `${date}T${timeSlot}:00`;
+      let durationMinutes = 60;
 
       // Try to get the actual service duration
       const quote = await getQuote(companyId, serviceName);
       if (quote) {
-        endDt.setTime(
-          startDt.getTime() + quote.service.duration_minutes * 60 * 1000
-        );
+        durationMinutes = quote.service.duration_minutes;
       }
+
+      const [h, m] = timeSlot.split(":").map(Number);
+      const totalMinutes = h * 60 + m + durationMinutes;
+      const endH = Math.floor(totalMinutes / 60) % 24;
+      const endM = totalMinutes % 60;
+      const endLocal = `${date}T${String(endH).padStart(2, "0")}:${String(endM).padStart(2, "0")}:00`;
 
       // Fetch lead email for calendar invite
       const { data: leadRecord } = await supabase
@@ -322,7 +327,7 @@ async function executeTool(
 
       const eventId = await bookSlot(
         companyId,
-        { start: startDt.toISOString(), end: endDt.toISOString() },
+        { start: startLocal, end: endLocal },
         { name, phone: leadPhone, email, address, service: serviceName }
       );
 
@@ -354,7 +359,7 @@ async function executeTool(
         .from("leads")
         .update({
           status: "booked",
-          booked_at: startDt.toISOString(),
+          booked_at: startLocal,
           homeowner_name: name,
           homeowner_phone: phone ?? null,
           address,
@@ -369,7 +374,7 @@ async function executeTool(
         lead_id: leadId,
         company_id: companyId,
         service_id: quote?.service.id ?? null,
-        scheduled_at: startDt.toISOString(),
+        scheduled_at: startLocal,
         duration_minutes: quote?.service.duration_minutes ?? 60,
         address,
         calendar_event_id: eventId,
@@ -459,7 +464,7 @@ async function executeTool(
         sendBookingConfirmationSms(leadPhone, {
           companyName: company.name,
           serviceName,
-          scheduledAt: startDt.toISOString(),
+          scheduledAt: startLocal,
           address,
         }).catch((err) =>
           console.error("[booking] SMS confirmation failed:", err)
@@ -482,7 +487,7 @@ async function executeTool(
       return {
         success: true,
         event_id: eventId,
-        scheduled_at: startDt.toISOString(),
+        scheduled_at: startLocal,
         is_recurring: isRecurring,
         recurring_interval: recurringInterval,
         message: isRecurring

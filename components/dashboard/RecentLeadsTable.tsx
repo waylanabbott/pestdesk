@@ -41,6 +41,7 @@ const statusColor: Record<string, "default" | "secondary" | "outline" | "destruc
   new: "outline",
   qualified: "outline",
   quoted: "secondary",
+  sales_call: "outline",
   booked: "default",
   handed_off: "secondary",
   unqualified: "destructive",

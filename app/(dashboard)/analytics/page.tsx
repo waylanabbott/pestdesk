@@ -131,6 +131,7 @@ export default async function AnalyticsPage() {
     "new",
     "qualified",
     "quoted",
+    "sales_call",
     "booked",
     "handed_off",
     "lost",

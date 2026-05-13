@@ -15,6 +15,8 @@ const statusStyles: Record<string, string> = {
     "bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-400",
   booked:
     "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400",
+  sales_call:
+    "bg-cyan-100 text-cyan-800 dark:bg-cyan-900/30 dark:text-cyan-400",
   handed_off:
     "bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-400",
   lost: "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400",
@@ -25,6 +27,7 @@ const statusLabels: Record<string, string> = {
   qualified: "Qualified",
   quoted: "Quoted",
   booked: "Booked",
+  sales_call: "Sales Call",
   handed_off: "Handed Off",
   lost: "Lost",
 };

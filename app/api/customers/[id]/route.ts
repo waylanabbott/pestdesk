@@ -133,3 +133,41 @@ export async function PATCH(
     return NextResponse.json({ error: "Internal error" }, { status: 500 });
   }
 }
+
+export async function DELETE(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const { id } = await params;
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
+    if (authError || !user)
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+    const { data: customer } = await supabase
+      .from("customers")
+      .select("company_id")
+      .eq("id", id)
+      .single();
+
+    const companyId = await getCompanyId(supabase, user.id);
+    if (!customer || !companyId || companyId !== customer.company_id)
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+
+    const { error } = await supabase
+      .from("customers")
+      .delete()
+      .eq("id", id);
+
+    if (error)
+      return NextResponse.json({ error: "Delete failed" }, { status: 500 });
+
+    return NextResponse.json({ success: true });
+  } catch {
+    return NextResponse.json({ error: "Internal error" }, { status: 500 });
+  }
+}

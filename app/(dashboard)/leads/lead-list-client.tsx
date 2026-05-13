@@ -17,6 +17,7 @@ const TABS = [
   { value: "new", label: "New" },
   { value: "qualified", label: "Qualified" },
   { value: "quoted", label: "Quoted" },
+  { value: "sales_call", label: "Sales Call" },
   { value: "booked", label: "Booked" },
   { value: "handed_off", label: "Handed Off" },
 ];
@@ -32,6 +33,7 @@ export function LeadListClient({ leads: initialLeads, companyId }: LeadListClien
       .from("leads")
       .select("*")
       .eq("company_id", companyId)
+      .not("status", "in", '("tracking","unqualified")')
       .order("created_at", { ascending: false });
 
     if (data) setLeads(data);
@@ -112,7 +114,11 @@ export function LeadListClient({ leads: initialLeads, companyId }: LeadListClien
             ) : (
               <div className="flex flex-col gap-2">
                 {filtered.map((lead) => (
-                  <LeadCard key={lead.id} lead={lead} />
+                  <LeadCard
+                  key={lead.id}
+                  lead={lead}
+                  onRemove={(id) => setLeads((prev) => prev.filter((l) => l.id !== id))}
+                />
                 ))}
               </div>
             )}

@@ -11,6 +11,7 @@ import {
   XCircle,
   Play,
   CheckCircle2,
+  Trash2,
 } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -34,7 +35,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { cn } from "@/lib/utils";
+import { cn, formatPhone, normalizePhone, formatAddress } from "@/lib/utils";
 import { describeRecurrence } from "@/lib/recurrence";
 import { VisitProducts } from "@/components/visits/visit-products";
 import { CustomerContracts } from "@/components/contracts/customer-contracts";
@@ -187,6 +188,8 @@ export function CustomerDetail({
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({ ...initial });
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [planOpen, setPlanOpen] = useState(false);
   const [newPlan, setNewPlan] = useState({
     service_id: "",
@@ -225,6 +228,17 @@ export function CustomerDetail({
       setEditing(false);
     }
     setSaving(false);
+  }
+
+  async function deleteCustomer() {
+    setDeleting(true);
+    const res = await fetch(`/api/customers/${customer.id}`, {
+      method: "DELETE",
+    });
+    if (res.ok) {
+      router.push("/customers");
+    }
+    setDeleting(false);
   }
 
   async function addPlan() {
@@ -308,6 +322,43 @@ export function CustomerDetail({
         <Badge className={statusColor(customer.status)}>
           {customer.status}
         </Badge>
+        <div className="ml-auto">
+          <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+            <DialogTrigger className="inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-sm font-medium text-red-600 hover:text-red-700 hover:bg-red-50">
+              <Trash2 className="size-4" /> Delete
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Delete customer?</DialogTitle>
+              </DialogHeader>
+              <p className="text-sm text-muted-foreground">
+                This will permanently remove{" "}
+                <span className="font-medium text-foreground">
+                  {customer.first_name} {customer.last_name}
+                </span>{" "}
+                and all their service plans, visits, and invoices. This cannot be
+                undone.
+              </p>
+              <div className="flex justify-end gap-2 pt-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setDeleteOpen(false)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  onClick={deleteCustomer}
+                  disabled={deleting}
+                >
+                  {deleting ? "Deleting..." : "Delete customer"}
+                </Button>
+              </div>
+            </DialogContent>
+          </Dialog>
+        </div>
       </div>
 
       <Tabs defaultValue="overview">
@@ -451,9 +502,11 @@ export function CustomerDetail({
                     <div>
                       <Label>Phone</Label>
                       <Input
-                        value={form.phone ?? ""}
+                        type="tel"
+                        placeholder="(702) 555-1234"
+                        value={formatPhone(form.phone) || (form.phone ?? "")}
                         onChange={(e) =>
-                          setForm({ ...form, phone: e.target.value })
+                          setForm({ ...form, phone: normalizePhone(e.target.value) })
                         }
                       />
                     </div>
@@ -527,11 +580,11 @@ export function CustomerDetail({
                 <div className="grid gap-4 sm:grid-cols-2">
                   <InfoRow label="Name" value={`${customer.first_name} ${customer.last_name}`} />
                   <InfoRow label="Email" value={customer.email} />
-                  <InfoRow label="Phone" value={customer.phone} />
+                  <InfoRow label="Phone" value={formatPhone(customer.phone)} />
                   <InfoRow label="Status" value={customer.status} />
                   <InfoRow
                     label="Address"
-                    value={`${customer.address_line1}, ${customer.address_city}, ${customer.address_state} ${customer.address_zip}`}
+                    value={formatAddress(customer)}
                   />
                   <InfoRow
                     label="Card on File"

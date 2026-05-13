@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { sendReminderSms } from "@/lib/twilio";
+import { syncVisitToCalendar } from "@/lib/google-calendar";
 
 const INTERVAL_DAYS: Record<string, number> = {
   monthly: 30,
@@ -27,7 +28,7 @@ export async function GET(request: NextRequest) {
   const { data: plans } = await supabase
     .from("service_plans")
     .select(
-      "*, customer:customers(id, first_name, last_name, phone, address_line1, company_id), service:services(name)"
+      "*, customer:customers(id, first_name, last_name, phone, address_line1, address_city, address_state, address_zip, company_id), service:services(name)"
     )
     .eq("status", "active")
     .lte("next_service_date", cutoff);
@@ -48,15 +49,30 @@ export async function GET(request: NextRequest) {
 
       if (existingVisit) continue;
 
-      await supabase.from("service_visits").insert({
+      const { data: visit } = await supabase.from("service_visits").insert({
         company_id: customer.company_id,
         customer_id: customer.id,
         service_plan_id: plan.id,
         service_id: plan.service_id,
         scheduled_date: plan.next_service_date,
         amount_charged: plan.price,
-      });
+      }).select("id").single();
       created++;
+
+      if (visit) {
+        const serviceName = Array.isArray(plan.service)
+          ? plan.service[0]?.name
+          : plan.service?.name;
+        syncVisitToCalendar(customer.company_id, {
+          id: visit.id,
+          scheduled_date: plan.next_service_date,
+          scheduled_time_slot: plan.preferred_time_slot ?? null,
+          customer_name: `${customer.first_name} ${customer.last_name}`,
+          service_name: serviceName ?? "Service Visit",
+          address: `${customer.address_line1}, ${customer.address_city ?? ""}, ${customer.address_state ?? ""} ${customer.address_zip ?? ""}`,
+          assigned_tech: plan.preferred_tech ?? null,
+        }).catch((err) => console.error("[generate-visits] Calendar sync failed:", err));
+      }
 
       const days = INTERVAL_DAYS[plan.interval] ?? 30;
       const nextDate = new Date(plan.next_service_date);

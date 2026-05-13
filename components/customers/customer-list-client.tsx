@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { formatPhone } from "@/lib/utils";
 
 interface ServicePlan {
   id: string;
@@ -177,9 +178,9 @@ export function CustomerListClient({
                             </div>
                             <div className="flex items-center gap-3 text-xs text-muted-foreground">
                               <span className="truncate">
-                                {c.address_line1}, {c.address_city}
+                                {c.address_line1}, {c.address_city}, {c.address_state} {c.address_zip}
                               </span>
-                              {c.phone && <span>{c.phone}</span>}
+                              {c.phone && <span>{formatPhone(c.phone)}</span>}
                             </div>
                           </div>
                           <div className="flex shrink-0 items-center gap-3 text-xs text-muted-foreground">

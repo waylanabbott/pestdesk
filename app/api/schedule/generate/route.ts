@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { calculateNextServiceDate, formatDateStr } from "@/lib/scheduling";
+import { syncVisitToCalendar } from "@/lib/google-calendar";
 
 export async function POST(request: Request) {
   try {
@@ -30,7 +31,7 @@ export async function POST(request: Request) {
 
     const { data: plans } = await supabase
       .from("service_plans")
-      .select("*, customer:customers(id, first_name, last_name)")
+      .select("*, customer:customers(id, first_name, last_name, address_line1, address_city, address_state, address_zip), service:services(name)")
       .eq("company_id", company.id)
       .eq("status", "active");
 
@@ -63,7 +64,7 @@ export async function POST(request: Request) {
         const key = `${plan.id}__${dateStr}`;
 
         if (dateStr >= todayStr && !existingSet.has(key)) {
-          await supabase.from("service_visits").insert({
+          const { data: visit } = await supabase.from("service_visits").insert({
             company_id: company.id,
             customer_id: plan.customer_id,
             service_plan_id: plan.id,
@@ -72,7 +73,22 @@ export async function POST(request: Request) {
             scheduled_date: dateStr,
             scheduled_time_slot: plan.preferred_time_slot ?? null,
             amount_charged: plan.price,
-          });
+          }).select("id").single();
+
+          if (visit && plan.customer) {
+            const c = Array.isArray(plan.customer) ? plan.customer[0] : plan.customer;
+            const s = Array.isArray(plan.service) ? plan.service?.[0] : plan.service;
+            syncVisitToCalendar(company.id, {
+              id: visit.id,
+              scheduled_date: dateStr,
+              scheduled_time_slot: plan.preferred_time_slot ?? null,
+              customer_name: `${c.first_name} ${c.last_name}`,
+              service_name: s?.name ?? "Service Visit",
+              address: `${c.address_line1}, ${c.address_city}, ${c.address_state} ${c.address_zip}`,
+              assigned_tech: plan.preferred_tech ?? null,
+            }).catch((err) => console.error("[schedule] Calendar sync failed:", err));
+          }
+
           existingSet.add(key);
           generated++;
         }

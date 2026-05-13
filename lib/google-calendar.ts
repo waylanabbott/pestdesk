@@ -1,5 +1,6 @@
 import { google, calendar_v3 } from "googleapis";
 import { createServiceClient } from "./supabase/server";
+import { signState } from "./oauth-state";
 
 interface CalendarToken {
   access_token: string;
@@ -34,7 +35,7 @@ export function getAuthUrl(companyId: string) {
       "https://www.googleapis.com/auth/calendar.readonly",
       "https://www.googleapis.com/auth/calendar.events",
     ],
-    state: companyId,
+    state: signState(companyId),
   });
 }
 

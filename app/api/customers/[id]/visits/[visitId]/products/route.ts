@@ -1,11 +1,39 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 
+async function getCompanyId(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string
+) {
+  const { data } = await supabase
+    .from("companies")
+    .select("id")
+    .eq("user_id", userId)
+    .single();
+  return data?.id ?? null;
+}
+
+async function verifyVisitOwnership(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  visitId: string,
+  customerId: string,
+  companyId: string
+) {
+  const { data } = await supabase
+    .from("service_visits")
+    .select("id")
+    .eq("id", visitId)
+    .eq("customer_id", customerId)
+    .eq("company_id", companyId)
+    .single();
+  return !!data;
+}
+
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string; visitId: string }> }
 ) {
-  const { visitId } = await params;
+  const { id: customerId, visitId } = await params;
   try {
     const supabase = await createClient();
     const {
@@ -14,6 +42,14 @@ export async function GET(
     } = await supabase.auth.getUser();
     if (authError || !user)
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+    const companyId = await getCompanyId(supabase, user.id);
+    if (!companyId)
+      return NextResponse.json({ error: "No company" }, { status: 400 });
+
+    const ownsVisit = await verifyVisitOwnership(supabase, visitId, customerId, companyId);
+    if (!ownsVisit)
+      return NextResponse.json({ error: "Not found" }, { status: 404 });
 
     const { data } = await supabase
       .from("visit_products")
@@ -31,7 +67,7 @@ export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string; visitId: string }> }
 ) {
-  const { visitId } = await params;
+  const { id: customerId, visitId } = await params;
   try {
     const supabase = await createClient();
     const {
@@ -40,6 +76,14 @@ export async function POST(
     } = await supabase.auth.getUser();
     if (authError || !user)
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+    const companyId = await getCompanyId(supabase, user.id);
+    if (!companyId)
+      return NextResponse.json({ error: "No company" }, { status: 400 });
+
+    const ownsVisit = await verifyVisitOwnership(supabase, visitId, customerId, companyId);
+    if (!ownsVisit)
+      return NextResponse.json({ error: "Not found" }, { status: 404 });
 
     const body = await request.json();
 

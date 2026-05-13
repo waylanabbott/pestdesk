@@ -234,8 +234,7 @@ Return ONLY valid JSON in this exact format, no other text:
     console.error("Scrape error:", err);
     return NextResponse.json(
       {
-        error:
-          err instanceof Error ? err.message : "Failed to scrape website",
+        error: "Failed to scrape website",
       },
       { status: 500 }
     );

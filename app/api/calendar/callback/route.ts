@@ -1,17 +1,25 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { exchangeCode, getPrimaryCalendarId } from "@/lib/google-calendar";
+import { verifyState } from "@/lib/oauth-state";
 
 export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl;
   const code = searchParams.get("code");
-  const state = searchParams.get("state"); // company ID
+  const rawState = searchParams.get("state");
 
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
 
-  if (!code || !state) {
+  if (!code || !rawState) {
     return NextResponse.redirect(
       `${appUrl}/setup/calendar?error=missing_params`
+    );
+  }
+
+  const companyId = verifyState(rawState);
+  if (!companyId) {
+    return NextResponse.redirect(
+      `${appUrl}/setup/calendar?error=invalid_state`
     );
   }
 
@@ -32,7 +40,7 @@ export async function GET(request: NextRequest) {
         google_calendar_token: tokens,
         google_calendar_id: calendarId,
       })
-      .eq("id", state);
+      .eq("id", companyId);
 
     if (error) {
       console.error("Failed to store calendar tokens:", error);

@@ -1,17 +1,25 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { exchangeGBPCode } from "@/lib/google-business";
+import { verifyState } from "@/lib/oauth-state";
 
 export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl;
   const code = searchParams.get("code");
-  const state = searchParams.get("state");
+  const rawState = searchParams.get("state");
 
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
 
-  if (!code || !state) {
+  if (!code || !rawState) {
     return NextResponse.redirect(
       `${appUrl}/setup/import?error=missing_params`
+    );
+  }
+
+  const companyId = verifyState(rawState);
+  if (!companyId) {
+    return NextResponse.redirect(
+      `${appUrl}/setup/import?error=invalid_state`
     );
   }
 
@@ -22,7 +30,7 @@ export async function GET(request: NextRequest) {
     const { error } = await supabase
       .from("companies")
       .update({ gbp_token: tokens })
-      .eq("id", state);
+      .eq("id", companyId);
 
     if (error) {
       console.error("Failed to store GBP tokens:", error);

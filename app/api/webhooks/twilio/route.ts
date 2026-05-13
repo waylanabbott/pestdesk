@@ -1,7 +1,30 @@
 import { NextRequest, NextResponse } from "next/server";
 import { handleInboundSms } from "@/lib/twilio";
+import twilio from "twilio";
+
+function emptyTwiml() {
+  return new NextResponse(
+    '<?xml version="1.0" encoding="UTF-8"?><Response></Response>',
+    { headers: { "Content-Type": "text/xml" } }
+  );
+}
 
 export async function POST(request: NextRequest) {
+  const authToken = process.env.TWILIO_AUTH_TOKEN;
+  if (authToken) {
+    const sig = request.headers.get("x-twilio-signature") ?? "";
+    const url = request.url;
+    const cloned = request.clone();
+    const formParams = await cloned.formData();
+    const params: Record<string, string> = {};
+    formParams.forEach((v, k) => { params[k] = String(v); });
+
+    const valid = twilio.validateRequest(authToken, sig, url, params);
+    if (!valid) {
+      return emptyTwiml();
+    }
+  }
+
   const formData = await request.formData();
   const from = formData.get("From") as string | null;
   const body = formData.get("Body") as string | null;

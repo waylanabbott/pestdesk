@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { bookSlot } from "@/lib/google-calendar";
 import { createServiceClient } from "@/lib/supabase/server";
+import { rateLimitAsync, getIp } from "@/lib/rate-limit";
 
 interface BookRequest {
   company_id: string;
@@ -16,6 +17,11 @@ interface BookRequest {
 }
 
 export async function POST(request: NextRequest) {
+  const { limited } = await rateLimitAsync("book", getIp(request), 10, 60 * 60 * 1000);
+  if (limited) {
+    return Response.json({ error: "Too many requests" }, { status: 429 });
+  }
+
   let body: BookRequest;
   try {
     body = await request.json();
@@ -33,6 +39,18 @@ export async function POST(request: NextRequest) {
   }
 
   try {
+    const supabase = createServiceClient();
+
+    const { data: lead } = await supabase
+      .from("leads")
+      .select("id")
+      .eq("id", lead_id)
+      .eq("company_id", company_id)
+      .single();
+
+    if (!lead) {
+      return Response.json({ error: "Invalid lead" }, { status: 403 });
+    }
     const eventId = await bookSlot(company_id, slot, {
       name: lead_details.name,
       phone: lead_details.phone,
@@ -50,7 +68,6 @@ export async function POST(request: NextRequest) {
     const durationMs = new Date(slot.end).getTime() - new Date(slot.start).getTime();
     const durationMinutes = Math.round(durationMs / 60000);
 
-    const supabase = createServiceClient();
     const { data: appointment, error } = await supabase
       .from("appointments")
       .insert({

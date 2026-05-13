@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
-import { isAdminEmail, IMPERSONATE_COOKIE } from "@/lib/admin";
-import { cookies } from "next/headers";
+import { isAdminEmail, getImpersonatedCompanyId } from "@/lib/admin";
 
 async function getCompanyId(
   supabase: Awaited<ReturnType<typeof createClient>>,
@@ -9,8 +8,7 @@ async function getCompanyId(
   email?: string
 ) {
   if (email && isAdminEmail(email)) {
-    const cookieStore = await cookies();
-    const impersonatingId = cookieStore.get(IMPERSONATE_COOKIE)?.value;
+    const impersonatingId = await getImpersonatedCompanyId();
     if (impersonatingId) return impersonatingId;
   }
 
@@ -84,7 +82,7 @@ export async function POST(request: Request) {
       .single();
 
     if (error)
-      return NextResponse.json({ error: error.message || "Insert failed" }, { status: 500 });
+      return NextResponse.json({ error: "Insert failed" }, { status: 500 });
 
     return NextResponse.json(data);
   } catch {

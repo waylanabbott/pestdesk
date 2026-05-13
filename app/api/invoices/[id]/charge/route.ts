@@ -95,7 +95,7 @@ export async function POST(
     } catch (err) {
       console.error("[invoice-charge] Payment failed:", err);
       return NextResponse.json(
-        { error: err instanceof Error ? err.message : "Payment failed" },
+        { error: "Payment failed" },
         { status: 402 }
       );
     }

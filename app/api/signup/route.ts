@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { sendWelcomeEmail } from "@/lib/resend";
-import { rateLimit, getIp } from "@/lib/rate-limit";
+import { rateLimitAsync, getIp } from "@/lib/rate-limit";
 
 function friendlyError(raw: string): string {
   if (raw.includes("companies_slug_key")) {
@@ -17,7 +17,7 @@ function friendlyError(raw: string): string {
 }
 
 export async function POST(request: NextRequest) {
-  const { limited } = rateLimit("signup", getIp(request), 5, 60 * 60 * 1000);
+  const { limited } = await rateLimitAsync("signup", getIp(request), 5, 60 * 60 * 1000);
   if (limited) {
     return NextResponse.json(
       { error: "Too many signup attempts. Please try again later." },

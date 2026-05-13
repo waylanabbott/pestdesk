@@ -2,39 +2,61 @@ import { NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { getQuote } from "@/lib/pricing";
 import { sendSms } from "@/lib/twilio";
-import { rateLimit, getIp } from "@/lib/rate-limit";
+import { rateLimitAsync, getIp } from "@/lib/rate-limit";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type",
-};
+const ALLOWED_ORIGINS = (process.env.QUOTE_CORS_ORIGINS ?? "")
+  .split(",")
+  .map((o) => o.trim())
+  .filter(Boolean);
 
-function json(data: unknown, status = 200) {
-  return NextResponse.json(data, { status, headers: corsHeaders });
+function getCorsHeaders(request: Request) {
+  const origin = request.headers.get("origin") ?? "";
+  const allowed =
+    ALLOWED_ORIGINS.length === 0 ||
+    ALLOWED_ORIGINS.includes(origin);
+  return {
+    "Access-Control-Allow-Origin": allowed ? origin : ALLOWED_ORIGINS[0] ?? "",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type",
+    Vary: "Origin",
+  };
 }
 
-export async function OPTIONS() {
-  return new NextResponse(null, { status: 204, headers: corsHeaders });
+function json(data: unknown, status = 200, request?: Request) {
+  const headers = request ? getCorsHeaders(request) : {};
+  return NextResponse.json(data, { status, headers });
+}
+
+export async function OPTIONS(request: Request) {
+  return new NextResponse(null, { status: 204, headers: getCorsHeaders(request) });
 }
 
 export async function POST(request: Request) {
   try {
-    const { limited } = rateLimit("quote", getIp(request), 5, 60 * 60 * 1000);
+    const { limited } = await rateLimitAsync("quote", getIp(request), 5, 60 * 60 * 1000);
     if (limited) {
-      return json({ error: "Too many requests. Please try again later." }, 429);
+      return json({ error: "Too many requests. Please try again later." }, 429, request);
     }
 
     const body = await request.json();
     const { company_id, name, email, phone, pest_type, home_size, details } = body;
 
     if (!company_id || !phone || !pest_type) {
-      return json({ error: "company_id, phone, and pest_type are required" }, 400);
+      return json({ error: "company_id, phone, and pest_type are required" }, 400, request);
     }
 
     // Normalize phone to E.164 for Twilio
     const digits = phone.replace(/\D/g, "");
+    if (digits.length < 10 || digits.length > 15) {
+      return json({ error: "Invalid phone number" }, 400, request);
+    }
     const e164Phone = digits.length === 10 ? `+1${digits}` : digits.startsWith("1") && digits.length === 11 ? `+${digits}` : `+${digits}`;
+
+    // Rate limit per phone number to prevent SMS spam relay
+    const { limited: phoneLimited } = await rateLimitAsync("quote-phone", e164Phone, 2, 60 * 60 * 1000);
+    if (phoneLimited) {
+      return json({ error: "Quote already sent to this number. Please check your texts or call us." }, 429, request);
+    }
 
     const supabase = createServiceClient();
 
@@ -45,7 +67,7 @@ export async function POST(request: Request) {
       .single();
 
     if (!company) {
-      return json({ error: "Company not found" }, 404);
+      return json({ error: "Company not found" }, 404, request);
     }
 
     const { data: lead } = await supabase
@@ -68,7 +90,7 @@ export async function POST(request: Request) {
       .single();
 
     if (!lead) {
-      return json({ error: "Failed to create lead" }, 500);
+      return json({ error: "Failed to create lead" }, 500, request);
     }
 
     const quote = await getQuote(company_id, pest_type);
@@ -107,12 +129,12 @@ export async function POST(request: Request) {
     const smsSid = await sendSms(e164Phone, smsBody);
 
     if (!smsSid) {
-      return json({ error: "We received your request but couldn't send the text. Please call us directly at 702-746-6612." }, 500);
+      return json({ error: "We received your request but couldn't send the text. Please call us directly at 702-746-6612." }, 500, request);
     }
 
-    return json({ success: true, lead_id: lead.id, quoted: !!quote });
+    return json({ success: true, lead_id: lead.id, quoted: !!quote }, 200, request);
   } catch (err) {
     console.error("[quote] Error:", err);
-    return json({ error: "Internal server error" }, 500);
+    return json({ error: "Internal server error" }, 500, request);
   }
 }

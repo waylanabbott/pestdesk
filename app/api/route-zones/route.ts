@@ -11,7 +11,7 @@ export async function GET() {
     .order("name");
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: "Operation failed" }, { status: 500 });
   }
 
   return NextResponse.json({
@@ -37,7 +37,7 @@ export async function POST(req: Request) {
       .eq("id", company.id);
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json({ error: "Operation failed" }, { status: 500 });
     }
     return NextResponse.json({ success: true });
   }
@@ -52,7 +52,7 @@ export async function POST(req: Request) {
     });
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json({ error: "Operation failed" }, { status: 500 });
     }
     return NextResponse.json({ success: true });
   }
@@ -70,7 +70,7 @@ export async function POST(req: Request) {
       .eq("company_id", company.id);
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json({ error: "Operation failed" }, { status: 500 });
     }
     return NextResponse.json({ success: true });
   }
@@ -83,7 +83,7 @@ export async function POST(req: Request) {
       .eq("company_id", company.id);
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json({ error: "Operation failed" }, { status: 500 });
     }
     return NextResponse.json({ success: true });
   }

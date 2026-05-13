@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { chat } from "@/lib/anthropic";
-import { rateLimit, getIp } from "@/lib/rate-limit";
+import { rateLimitAsync, getIp } from "@/lib/rate-limit";
 
 export async function POST(request: Request) {
   try {
-    const { limited } = rateLimit("chat", getIp(request), 30, 60 * 1000);
+    const { limited } = await rateLimitAsync("chat", getIp(request), 30, 60 * 1000);
     if (limited) {
       return NextResponse.json(
         { error: "Too many messages. Please wait a moment." },

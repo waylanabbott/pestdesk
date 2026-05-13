@@ -59,7 +59,7 @@ export async function POST(request: NextRequest) {
   } catch (err) {
     console.error("Stripe checkout error:", err);
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Billing error" },
+      { error: "Billing error" },
       { status: 500 }
     );
   }

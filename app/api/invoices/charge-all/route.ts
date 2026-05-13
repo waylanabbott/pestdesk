@@ -131,7 +131,7 @@ export async function POST() {
         customer_name: `${customer.first_name} ${customer.last_name}`,
         amount: balance,
         status: "failed",
-        error: err instanceof Error ? err.message : "Charge failed",
+        error: "Charge failed",
       });
     }
   }

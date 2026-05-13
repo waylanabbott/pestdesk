@@ -1,6 +1,17 @@
 import { createHmac, timingSafeEqual } from "crypto";
 
-const SECRET = process.env.OAUTH_STATE_SECRET || process.env.CRON_SECRET || "fallback-change-me";
+function getSecret(): string {
+  const s = process.env.OAUTH_STATE_SECRET || process.env.CRON_SECRET;
+  if (!s) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("OAUTH_STATE_SECRET must be set in production");
+    }
+    return "dev-only-fallback";
+  }
+  return s;
+}
+
+const SECRET = getSecret();
 
 export function signState(companyId: string): string {
   const sig = createHmac("sha256", SECRET).update(companyId).digest("hex").slice(0, 16);

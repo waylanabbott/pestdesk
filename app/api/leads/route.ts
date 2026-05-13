@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
+import { rateLimitAsync, getIp } from "@/lib/rate-limit";
 
 // GET: List leads for the authenticated user's company
 export async function GET() {
@@ -54,6 +55,14 @@ export async function GET() {
 // POST: Create a new lead (no auth — used by widget on first real user message)
 export async function POST(request: Request) {
   try {
+    const { limited } = await rateLimitAsync("leads", getIp(request), 20, 60 * 60 * 1000);
+    if (limited) {
+      return NextResponse.json(
+        { error: "Too many requests" },
+        { status: 429 }
+      );
+    }
+
     const body = await request.json();
     const { company_id, channel } = body;
 

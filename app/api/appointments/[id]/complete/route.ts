@@ -34,13 +34,23 @@ export async function PATCH(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  const { data: company } = await supabase
+    .from("companies")
+    .select("id")
+    .eq("user_id", user.id)
+    .single();
+  if (!company) {
+    return NextResponse.json({ error: "No company" }, { status: 400 });
+  }
+
   const serviceSupabase = createServiceClient();
 
-  // Load appointment
+  // Load appointment — verify it belongs to user's company
   const { data: appointment, error: apptError } = await serviceSupabase
     .from("appointments")
     .select("*")
     .eq("id", id)
+    .eq("company_id", company.id)
     .single();
 
   if (apptError || !appointment) {

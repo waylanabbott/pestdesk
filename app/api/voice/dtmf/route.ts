@@ -1,12 +1,28 @@
 import { NextRequest, NextResponse } from "next/server";
 import { generateTransferTwiml, generateFallbackTwiml } from "@/lib/twilio";
 import { createServiceClient } from "@/lib/supabase/server";
+import twilio from "twilio";
 
 export async function GET() {
   return NextResponse.json({ status: "ok" });
 }
 
 export async function POST(request: NextRequest) {
+  const authToken = process.env.TWILIO_AUTH_TOKEN;
+  if (authToken) {
+    const sig = request.headers.get("x-twilio-signature") ?? "";
+    const cloned = request.clone();
+    const formParams = await cloned.formData();
+    const params: Record<string, string> = {};
+    formParams.forEach((v, k) => { params[k] = String(v); });
+    if (!twilio.validateRequest(authToken, sig, request.url, params)) {
+      return new NextResponse(
+        '<?xml version="1.0" encoding="UTF-8"?><Response></Response>',
+        { headers: { "Content-Type": "text/xml" } }
+      );
+    }
+  }
+
   const formData = await request.formData();
   const digits = formData.get("Digits") as string | null;
   const companyId =

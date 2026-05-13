@@ -19,10 +19,20 @@ export async function PATCH(
     if (authError || !user)
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
+    const { data: company } = await supabase
+      .from("companies")
+      .select("id")
+      .eq("user_id", user.id)
+      .single();
+    if (!company)
+      return NextResponse.json({ error: "No company" }, { status: 400 });
+
     const { data: visit } = await supabase
       .from("service_visits")
       .select("*, service:services(name)")
       .eq("id", visitId)
+      .eq("customer_id", customerId)
+      .eq("company_id", company.id)
       .single();
 
     if (!visit)

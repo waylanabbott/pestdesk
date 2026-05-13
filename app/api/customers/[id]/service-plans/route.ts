@@ -27,6 +27,19 @@ export async function GET(
     if (authError || !user)
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
+    const companyId = await getCompanyId(supabase, user.id);
+    if (!companyId)
+      return NextResponse.json({ error: "No company" }, { status: 400 });
+
+    const { data: customer } = await supabase
+      .from("customers")
+      .select("id")
+      .eq("id", customerId)
+      .eq("company_id", companyId)
+      .single();
+    if (!customer)
+      return NextResponse.json({ error: "Not found" }, { status: 404 });
+
     const { data } = await supabase
       .from("service_plans")
       .select("*, service:services(name)")

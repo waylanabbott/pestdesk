@@ -10,7 +10,11 @@ const ADMIN_EMAILS = (process.env.ADMIN_EMAILS ?? "waylan@getdavid.ai,waylan.abb
 
 export const IMPERSONATE_COOKIE = "pestdesk_admin_company";
 
-const COOKIE_SECRET = process.env.OAUTH_STATE_SECRET || process.env.CRON_SECRET || "fallback-change-me";
+const COOKIE_SECRET = process.env.OAUTH_STATE_SECRET || process.env.CRON_SECRET || (
+  process.env.NODE_ENV === "production"
+    ? (() => { throw new Error("OAUTH_STATE_SECRET must be set in production"); })()
+    : "dev-only-fallback"
+);
 
 function signCookie(value: string): string {
   const sig = createHmac("sha256", COOKIE_SECRET).update(value).digest("hex").slice(0, 16);

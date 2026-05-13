@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 
+async function getCompanyId(supabase: Awaited<ReturnType<typeof createClient>>, userId: string) {
+  const { data } = await supabase.from("companies").select("id").eq("user_id", userId).single();
+  return data?.id ?? null;
+}
+
 export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -14,6 +19,10 @@ export async function PATCH(
     } = await supabase.auth.getUser();
     if (authError || !user)
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+    const companyId = await getCompanyId(supabase, user.id);
+    if (!companyId)
+      return NextResponse.json({ error: "No company" }, { status: 400 });
 
     const body = await request.json();
     const allowed = [
@@ -37,6 +46,7 @@ export async function PATCH(
       .from("routes")
       .update(updates)
       .eq("id", id)
+      .eq("company_id", companyId)
       .select()
       .single();
 

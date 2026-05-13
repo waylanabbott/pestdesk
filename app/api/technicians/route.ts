@@ -91,6 +91,10 @@ export async function DELETE(request: Request) {
     if (authError || !user)
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
+    const companyId = await getCompanyId(supabase, user.id);
+    if (!companyId)
+      return NextResponse.json({ error: "No company" }, { status: 400 });
+
     const { searchParams } = new URL(request.url);
     const id = searchParams.get("id");
     if (!id)
@@ -99,7 +103,8 @@ export async function DELETE(request: Request) {
     await supabase
       .from("technicians")
       .update({ active: false })
-      .eq("id", id);
+      .eq("id", id)
+      .eq("company_id", companyId);
 
     return NextResponse.json({ ok: true });
   } catch {

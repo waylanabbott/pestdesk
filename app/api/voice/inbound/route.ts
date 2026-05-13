@@ -1,12 +1,32 @@
 import { NextRequest, NextResponse } from "next/server";
 import { generateInboundTwiml, generateFallbackTwiml } from "@/lib/twilio";
 import { createServiceClient } from "@/lib/supabase/server";
+import twilio from "twilio";
+
+function twimlError(msg: string) {
+  return new NextResponse(
+    `<?xml version="1.0" encoding="UTF-8"?><Response><Say>${msg}</Say></Response>`,
+    { headers: { "Content-Type": "text/xml" } }
+  );
+}
 
 export async function GET() {
   return NextResponse.json({ status: "ok" });
 }
 
 export async function POST(request: NextRequest) {
+  const authToken = process.env.TWILIO_AUTH_TOKEN;
+  if (authToken) {
+    const sig = request.headers.get("x-twilio-signature") ?? "";
+    const cloned = request.clone();
+    const formParams = await cloned.formData();
+    const params: Record<string, string> = {};
+    formParams.forEach((v, k) => { params[k] = String(v); });
+    if (!twilio.validateRequest(authToken, sig, request.url, params)) {
+      return twimlError("Unauthorized");
+    }
+  }
+
   const formData = await request.formData();
   const to = formData.get("To") as string | null;
 

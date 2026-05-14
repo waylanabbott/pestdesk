@@ -1,32 +1,27 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/server";
+import { getAuthedCompanyId } from "@/lib/api-auth";
 import twilio from "twilio";
 
 export async function POST(request: NextRequest) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const auth = await getAuthedCompanyId();
+  if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const { phone_number } = await request.json();
 
-  const { company_id, phone_number } = await request.json();
-
-  if (!company_id || !phone_number) {
+  if (!phone_number) {
     return NextResponse.json(
-      { error: "company_id and phone_number required" },
+      { error: "phone_number required" },
       { status: 400 }
     );
   }
 
-  // Verify ownership
-  const { data: company } = await supabase
+  const db = createServiceClient();
+
+  const { data: company } = await db
     .from("companies")
     .select("id, twilio_phone_number")
-    .eq("id", company_id)
-    .eq("user_id", user.id)
+    .eq("id", auth.companyId)
     .single();
 
   if (!company) {
@@ -45,7 +40,6 @@ export async function POST(request: NextRequest) {
     process.env.TWILIO_AUTH_TOKEN!
   );
 
-  // Build the voice webhook URL
   const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://pestdesk.vercel.app";
   const voiceUrl = `${appUrl}/api/voice/inbound`;
 
@@ -54,18 +48,16 @@ export async function POST(request: NextRequest) {
       phoneNumber: phone_number,
       voiceUrl,
       voiceMethod: "POST",
-      friendlyName: `PestDesk - ${company_id.slice(0, 8)}`,
+      friendlyName: `PestDesk - ${auth.companyId.slice(0, 8)}`,
     });
 
-    // Save to company record
-    const { error } = await supabase
+    const { error } = await db
       .from("companies")
       .update({ twilio_phone_number: purchased.phoneNumber })
-      .eq("id", company_id);
+      .eq("id", auth.companyId);
 
     if (error) {
       console.error("[voice/numbers/purchase] DB update failed:", error);
-      // Number was purchased but DB failed — still return success with the number
     }
 
     return NextResponse.json({

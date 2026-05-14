@@ -27,6 +27,7 @@ import { LateFeeSection } from "./late-fee-section";
 import { FieldRoutesSection } from "./fieldroutes-section";
 import { BillingSection } from "./billing-section";
 import { DeleteAccountSection } from "./delete-account-section";
+import { VoiceAgentConfig } from "./voice-agent-section";
 
 export default async function SettingsPage() {
   const { supabase, company, admin } = await getCompanyForDashboard();
@@ -118,6 +119,14 @@ export default async function SettingsPage() {
         />
 
         <WidgetSection companyId={company.id} isAdmin={admin} />
+
+        <VoiceAgentConfig
+          companyId={company.id}
+          companyName={company.name ?? ""}
+          initialPhone={company.phone ?? ""}
+          initialTwilioNumber={company.twilio_phone_number ?? ""}
+          isAdmin={admin}
+        />
       </CollapsibleSection>
 
       <CollapsibleSection

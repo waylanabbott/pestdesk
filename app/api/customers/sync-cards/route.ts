@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createServiceClient } from "@/lib/supabase/server";
+import { getAuthedCompanyId } from "@/lib/api-auth";
+import { getImpersonatedCompanyId, isAdminEmail } from "@/lib/admin";
 import Stripe from "stripe";
 
 export async function POST() {
@@ -12,18 +14,22 @@ export async function POST() {
       );
     }
 
-    const supabase = await createClient();
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
-    if (authError || !user)
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const auth = await getAuthedCompanyId();
+    if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const { data: company } = await supabase
+    // Block admin impersonation for payment operations
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (user && isAdminEmail(user.email) && await getImpersonatedCompanyId()) {
+      return NextResponse.json({ error: "Payment operations are not available during admin impersonation" }, { status: 403 });
+    }
+
+    const svc = createServiceClient();
+
+    const { data: company } = await svc
       .from("companies")
       .select("id, stripe_connect_account_id")
-      .eq("user_id", user.id)
+      .eq("id", auth.companyId)
       .single();
 
     if (!company)
@@ -36,7 +42,7 @@ export async function POST() {
       );
     }
 
-    const { data: customers } = await supabase
+    const { data: customers } = await svc
       .from("customers")
       .select("id, stripe_customer_id")
       .eq("company_id", company.id)
@@ -61,7 +67,7 @@ export async function POST() {
         const pm = paymentMethods.data[0];
         const card = pm.card!;
 
-        await supabase
+        await svc
           .from("customers")
           .update({
             card_on_file: true,

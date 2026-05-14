@@ -1,21 +1,17 @@
 import { NextResponse } from "next/server";
-import { createClient, createServiceClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/server";
+import { getAuthedCompanyId } from "@/lib/api-auth";
 import { getAccountStatus } from "@/lib/stripe-connect";
 
 export async function GET() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const auth = await getAuthedCompanyId();
+  if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  const { data: company } = await supabase
+  const svc = createServiceClient();
+  const { data: company } = await svc
     .from("companies")
     .select("id, stripe_connect_account_id, stripe_connect_charges_enabled, stripe_connect_payouts_enabled")
-    .eq("user_id", user.id)
+    .eq("id", auth.companyId)
     .single();
 
   if (!company) {
@@ -37,8 +33,7 @@ export async function GET() {
     status.chargesEnabled !== company.stripe_connect_charges_enabled ||
     status.payoutsEnabled !== company.stripe_connect_payouts_enabled
   ) {
-    const service = createServiceClient();
-    await service
+    await svc
       .from("companies")
       .update({
         stripe_connect_charges_enabled: status.chargesEnabled,

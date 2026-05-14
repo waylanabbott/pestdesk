@@ -1,25 +1,20 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/server";
+import { getAuthedCompanyId } from "@/lib/api-auth";
 import {
   createExpressAccount,
   createAccountLink,
 } from "@/lib/stripe-connect";
 
 export async function POST() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const auth = await getAuthedCompanyId();
+  if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  const { data: company } = await supabase
+  const svc = createServiceClient();
+  const { data: company } = await svc
     .from("companies")
     .select("id, name, email, stripe_connect_account_id")
-    .eq("user_id", user.id)
+    .eq("id", auth.companyId)
     .single();
 
   if (!company) {
@@ -32,12 +27,11 @@ export async function POST() {
 
   if (!accountId) {
     accountId = await createExpressAccount({
-      email: company.email ?? user.email ?? "",
+      email: company.email ?? "",
       businessName: company.name ?? "Pest Control Co",
     });
 
-    const service = createServiceClient();
-    await service
+    await svc
       .from("companies")
       .update({ stripe_connect_account_id: accountId })
       .eq("id", company.id);

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/server";
+import { getAuthedCompanyId } from "@/lib/api-auth";
 import { autoSendContract } from "@/lib/contracts";
 
 export async function POST(
@@ -8,40 +9,29 @@ export async function POST(
 ) {
   const { id: leadId } = await params;
   try {
-    const supabase = await createClient();
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
-    if (authError || !user)
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const auth = await getAuthedCompanyId();
+    if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const { data: company } = await supabase
-      .from("companies")
-      .select("id")
-      .eq("user_id", user.id)
-      .single();
-    if (!company)
-      return NextResponse.json({ error: "No company" }, { status: 403 });
+    const svc = createServiceClient();
 
     const body = await request.json().catch(() => ({}));
     const templateId = body.template_id;
 
-    const { data: lead } = await supabase
+    const { data: lead } = await svc
       .from("leads")
       .select("*")
       .eq("id", leadId)
-      .eq("company_id", company.id)
+      .eq("company_id", auth.companyId)
       .single();
 
     if (!lead)
       return NextResponse.json({ error: "Lead not found" }, { status: 404 });
 
     let customerId: string | null = null;
-    const { data: existingCustomer } = await supabase
+    const { data: existingCustomer } = await svc
       .from("customers")
       .select("id")
-      .eq("company_id", company.id)
+      .eq("company_id", auth.companyId)
       .eq("lead_id", leadId)
       .maybeSingle();
 
@@ -49,10 +39,10 @@ export async function POST(
       customerId = existingCustomer.id;
     } else {
       const parts = (lead.homeowner_name || "Customer").split(" ");
-      const { data: newCustomer } = await supabase
+      const { data: newCustomer } = await svc
         .from("customers")
         .insert({
-          company_id: company.id,
+          company_id: auth.companyId,
           first_name: parts[0] || "Customer",
           last_name: parts.slice(1).join(" ") || "",
           email: lead.homeowner_email || null,
@@ -78,7 +68,7 @@ export async function POST(
 
     let serviceName = "";
     if (lead.quoted_service_id) {
-      const { data: service } = await supabase
+      const { data: service } = await svc
         .from("services")
         .select("name")
         .eq("id", lead.quoted_service_id)
@@ -87,7 +77,7 @@ export async function POST(
     }
 
     const result = await autoSendContract({
-      companyId: company.id,
+      companyId: auth.companyId,
       customerId,
       serviceName,
       customerPhone: lead.homeowner_phone,

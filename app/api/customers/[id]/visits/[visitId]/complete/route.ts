@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { createClient, createServiceClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/server";
+import { getAuthedCompanyId } from "@/lib/api-auth";
 import { chargeCustomer } from "@/lib/stripe-connect";
 import { sendReminderSms } from "@/lib/twilio";
 import { sendInvoiceEmail } from "@/lib/resend";
@@ -11,28 +12,17 @@ export async function PATCH(
 ) {
   const { id: customerId, visitId } = await params;
   try {
-    const supabase = await createClient();
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
-    if (authError || !user)
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const auth = await getAuthedCompanyId();
+    if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const { data: company } = await supabase
-      .from("companies")
-      .select("id")
-      .eq("user_id", user.id)
-      .single();
-    if (!company)
-      return NextResponse.json({ error: "No company" }, { status: 400 });
+    const svc = createServiceClient();
 
-    const { data: visit } = await supabase
+    const { data: visit } = await svc
       .from("service_visits")
       .select("*, service:services(name)")
       .eq("id", visitId)
       .eq("customer_id", customerId)
-      .eq("company_id", company.id)
+      .eq("company_id", auth.companyId)
       .single();
 
     if (!visit)
@@ -41,7 +31,7 @@ export async function PATCH(
     const body = await request.json();
     const now = new Date().toISOString();
 
-    await supabase
+    await svc
       .from("service_visits")
       .update({
         status: "completed",
@@ -51,7 +41,7 @@ export async function PATCH(
       })
       .eq("id", visitId);
 
-    const { data: customer } = await supabase
+    const { data: customer } = await svc
       .from("customers")
       .select("*, company:companies(name, phone, stripe_connect_account_id, logo_url, default_tax_rate)")
       .eq("id", customerId)
@@ -69,7 +59,7 @@ export async function PATCH(
     let chargeResult = null;
 
     if (visit.service_plan_id) {
-      const { data: plan } = await supabase
+      const { data: plan } = await svc
         .from("service_plans")
         .select("*")
         .eq("id", visit.service_plan_id)
@@ -93,7 +83,7 @@ export async function PATCH(
               connectedAccountId
             );
 
-            await supabase
+            await svc
               .from("service_visits")
               .update({
                 payment_status: "charged",
@@ -103,7 +93,7 @@ export async function PATCH(
               .eq("id", visitId);
           } catch (err) {
             console.error("[visit-complete] Charge failed:", err);
-            await supabase
+            await svc
               .from("service_visits")
               .update({ payment_status: "failed", amount_charged: plan.price })
               .eq("id", visitId);
@@ -113,7 +103,7 @@ export async function PATCH(
         const nextDate = calculateNextServiceDate(plan, visit.scheduled_date);
         const nextDateStr = formatDateStr(nextDate);
 
-        await supabase
+        await svc
           .from("service_plans")
           .update({
             last_service_date: visit.scheduled_date,
@@ -122,7 +112,7 @@ export async function PATCH(
           })
           .eq("id", plan.id);
 
-        await supabase.from("service_visits").insert({
+        await svc.from("service_visits").insert({
           company_id: visit.company_id,
           customer_id: customerId,
           service_plan_id: plan.id,
@@ -139,11 +129,10 @@ export async function PATCH(
     const serviceName = (visit.service as unknown as { name: string })?.name || "Pest Control Service";
     if (visit.company_id) {
       try {
-        const svc = createServiceClient();
         const { data: numResult } = await svc.rpc("next_invoice_number", { p_company_id: visit.company_id });
         const invoiceNumber = numResult || `INV-${Date.now()}`;
         const price = chargeResult
-          ? (visit.service_plan_id ? (await supabase.from("service_plans").select("price").eq("id", visit.service_plan_id).single()).data?.price : null) ?? 0
+          ? (visit.service_plan_id ? (await svc.from("service_plans").select("price").eq("id", visit.service_plan_id).single()).data?.price : null) ?? 0
           : amount ?? 0;
 
         if (price > 0) {
@@ -183,7 +172,7 @@ export async function PATCH(
               service_id: visit.service_id || null,
             });
 
-            await supabase
+            await svc
               .from("service_visits")
               .update({ invoice_sent: true })
               .eq("id", visitId);

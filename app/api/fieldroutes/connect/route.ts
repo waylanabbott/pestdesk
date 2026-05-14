@@ -1,20 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/server";
+import { getAuthedCompanyId } from "@/lib/api-auth";
 import { testConnection } from "@/lib/pestroutes";
 
 export async function POST(request: NextRequest) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const auth = await getAuthedCompanyId();
+  if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const { subdomain, api_key, api_token } = await request.json();
 
-  const { company_id, subdomain, api_key, api_token } = await request.json();
-
-  if (!company_id || !subdomain || !api_key || !api_token) {
+  if (!subdomain || !api_key || !api_token) {
     return NextResponse.json(
       { error: "All fields are required" },
       { status: 400 }
@@ -22,15 +17,15 @@ export async function POST(request: NextRequest) {
   }
 
   // Save credentials
-  const { error: updateError } = await supabase
+  const svc = createServiceClient();
+  const { error: updateError } = await svc
     .from("companies")
     .update({
       pestroutes_subdomain: subdomain,
       pestroutes_api_key: api_key,
       pestroutes_api_token: api_token,
     })
-    .eq("id", company_id)
-    .eq("user_id", user.id);
+    .eq("id", auth.companyId);
 
   if (updateError) {
     return NextResponse.json(

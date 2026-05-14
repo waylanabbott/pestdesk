@@ -1,21 +1,17 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/server";
+import { getAuthedCompanyId } from "@/lib/api-auth";
 import { createPortalSession } from "@/lib/stripe";
 
 export async function POST() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const auth = await getAuthedCompanyId();
+  if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  const { data: company } = await supabase
+  const svc = createServiceClient();
+  const { data: company } = await svc
     .from("companies")
     .select("stripe_customer_id")
-    .eq("user_id", user.id)
+    .eq("id", auth.companyId)
     .single();
 
   if (!company?.stripe_customer_id) {

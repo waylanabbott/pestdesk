@@ -1,12 +1,29 @@
 import { NextResponse } from "next/server";
-import { getCompanyForDashboard } from "@/lib/admin";
+import { createClient, createServiceClient } from "@/lib/supabase/server";
+import { getAuthedCompanyId } from "@/lib/api-auth";
+import { getImpersonatedCompanyId, isAdminEmail } from "@/lib/admin";
 import { chargeCustomer } from "@/lib/stripe-connect";
-import { createServiceClient } from "@/lib/supabase/server";
 
 export async function POST() {
-  const { company } = await getCompanyForDashboard();
+  const auth = await getAuthedCompanyId();
+  if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const connectedAccountId = company.stripe_connect_account_id;
+  // Block admin impersonation for payment operations
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (user && isAdminEmail(user.email) && await getImpersonatedCompanyId()) {
+    return NextResponse.json({ error: "Payment operations are not available during admin impersonation" }, { status: 403 });
+  }
+
+  const svc = createServiceClient();
+
+  const { data: company } = await svc
+    .from("companies")
+    .select("id, stripe_connect_account_id")
+    .eq("id", auth.companyId)
+    .single();
+
+  const connectedAccountId = company?.stripe_connect_account_id;
   if (!connectedAccountId) {
     return NextResponse.json(
       { error: "Connect Stripe in Settings to charge cards" },
@@ -14,14 +31,12 @@ export async function POST() {
     );
   }
 
-  const supabase = createServiceClient();
-
-  const { data: invoices } = await supabase
+  const { data: invoices } = await svc
     .from("invoices")
     .select(
       "id, customer_id, total, amount_paid, invoice_number, customer:customers(id, first_name, last_name, stripe_customer_id, card_on_file, card_exp_month, card_exp_year)"
     )
-    .eq("company_id", company.id)
+    .eq("company_id", auth.companyId)
     .in("status", ["sent", "overdue"]);
 
   if (!invoices?.length) {
@@ -102,7 +117,7 @@ export async function POST() {
         connectedAccountId
       );
 
-      await supabase
+      await svc
         .from("invoices")
         .update({
           status: "paid",

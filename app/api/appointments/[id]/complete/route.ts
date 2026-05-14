@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/server";
+import { getAuthedCompanyId } from "@/lib/api-auth";
 import { bookSlot } from "@/lib/google-calendar";
 import { sendSms } from "@/lib/twilio";
 import { Resend } from "resend";
@@ -25,23 +25,8 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  const { data: company } = await supabase
-    .from("companies")
-    .select("id")
-    .eq("user_id", user.id)
-    .single();
-  if (!company) {
-    return NextResponse.json({ error: "No company" }, { status: 400 });
-  }
+  const auth = await getAuthedCompanyId();
+  if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const serviceSupabase = createServiceClient();
 
@@ -50,7 +35,7 @@ export async function PATCH(
     .from("appointments")
     .select("*")
     .eq("id", id)
-    .eq("company_id", company.id)
+    .eq("company_id", auth.companyId)
     .single();
 
   if (apptError || !appointment) {

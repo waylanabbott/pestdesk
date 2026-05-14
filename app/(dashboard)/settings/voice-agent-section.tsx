@@ -296,8 +296,7 @@ export function VoiceAgentConfig({
                     <p className="text-sm text-destructive">{purchaseError}</p>
                   )}
                   <p className="text-xs text-muted-foreground">
-                    $1.15/mo per number + usage. Billed through your PestDesk
-                    plan.
+                    Included with your PestDesk plan.
                   </p>
                 </div>
               )}

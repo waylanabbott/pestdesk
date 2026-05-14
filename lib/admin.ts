@@ -10,14 +10,22 @@ const ADMIN_EMAILS = (process.env.ADMIN_EMAILS ?? "waylan@getdavid.ai,waylan.abb
 
 export const IMPERSONATE_COOKIE = "pestdesk_admin_company";
 
-const COOKIE_SECRET = process.env.OAUTH_STATE_SECRET || process.env.CRON_SECRET || (
-  process.env.NODE_ENV === "production"
-    ? (() => { throw new Error("OAUTH_STATE_SECRET must be set in production"); })()
-    : "dev-only-fallback"
-);
+let _cookieSecret: string | null = null;
+function getCookieSecret(): string {
+  if (_cookieSecret) return _cookieSecret;
+  const s = process.env.OAUTH_STATE_SECRET || process.env.CRON_SECRET;
+  if (!s) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("OAUTH_STATE_SECRET must be set in production");
+    }
+    return "dev-only-fallback";
+  }
+  _cookieSecret = s;
+  return s;
+}
 
 function signCookie(value: string): string {
-  const sig = createHmac("sha256", COOKIE_SECRET).update(value).digest("hex").slice(0, 16);
+  const sig = createHmac("sha256", getCookieSecret()).update(value).digest("hex").slice(0, 16);
   return `${value}.${sig}`;
 }
 
@@ -26,7 +34,7 @@ function verifyCookie(signed: string): string | null {
   if (dot === -1) return null;
   const value = signed.slice(0, dot);
   const sig = signed.slice(dot + 1);
-  const expected = createHmac("sha256", COOKIE_SECRET).update(value).digest("hex").slice(0, 16);
+  const expected = createHmac("sha256", getCookieSecret()).update(value).digest("hex").slice(0, 16);
   try {
     const sigBuf = Buffer.from(sig, "hex");
     const expectedBuf = Buffer.from(expected, "hex");

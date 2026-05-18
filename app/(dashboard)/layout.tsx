@@ -99,7 +99,7 @@ export default function DashboardLayout({
     }
 
     checkAuth();
-  }, [router]);
+  }, [router, pathname]);
 
   async function handleSignOut() {
     const supabase = createClient();

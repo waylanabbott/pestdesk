@@ -1,0 +1,172 @@
+name: Sync commits to Linear
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  create-linear-issue:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Create Linear issue from push
+        env:
+          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+        run: |
+          python3 - <<'PYEOF'
+          import json, os, subprocess, re, urllib.request, ssl, sys
+
+          def run(cmd):
+              return subprocess.check_output(cmd, shell=True, text=True).strip()
+
+          # --- Config (non-secret IDs only) ---
+          TEAM_ID = "cd1edeb9-11e0-4725-bbe4-deebbdfdd3e8"
+          PROJECT_ID = "1d2acbdb-26aa-4e94-a063-bf4278319c15"
+          ASSIGNEE_ID = "b0fda658-ee8d-4d16-a46a-a350eea4b6e9"
+          DONE_STATE = "b6e2f4d0-f7c1-4c2e-a07c-53c9dad4f6b3"
+
+          LABELS = {
+              "pestdesk":     "dfa119ed-f745-4b73-8fda-7d2e5f208eda",
+              "Feature":      "8f8af268-744a-4517-9f9c-f3aec64f6d09",
+              "Bug":          "ba6e906e-db4e-475d-b2b8-ef98c3054984",
+              "Improvement":  "39af8833-be1d-4b64-8166-474e50875bc2",
+              "auth":         "25eda2a1-425f-4b31-9576-6f5cf93b0677",
+              "chatbot":      "d3646bdb-8de0-4491-989f-79d522c2d05c",
+              "voice-agent":  "8a41d0ea-271c-44e1-b710-25a9782a1b2d",
+              "invoicing":    "8915d389-2f25-448e-a9e7-a9f249361921",
+              "analytics":    "3889e649-9750-4d35-adce-cec1436f420b",
+              "admin":        "ef720a11-ab81-4603-8615-c1a5bbc246f2",
+              "onboarding":   "153c5ed9-323d-4c04-a9b3-1ed382a138e6",
+              "integrations": "8dcb2af8-d88e-44e4-839a-5d35c03dcf11",
+              "ui/ux":        "38f48e5f-225a-49ac-bfbc-9ffa705de9c5",
+              "database":     "3376b5c0-be5d-4742-bded-31b5eed17bf3",
+              "api":          "cfe45f55-9e8f-407c-bdf4-65fcbc40010d",
+              "sms":          "3dbff3cd-ff81-441b-81b8-4caa40d6e8c4",
+              "leads":        "deb0baf7-b4f4-4a6c-b9e9-887f5a9e7857",
+          }
+
+          # --- Gather commit data ---
+          api_key = os.environ.get("LINEAR_API_KEY", "")
+          if not api_key:
+              print("LINEAR_API_KEY secret not set — skipping")
+              sys.exit(0)
+
+          sha = os.environ.get("GITHUB_SHA", run("git rev-parse HEAD"))
+          short_sha = sha[:7]
+          commit_msg = run(f"git log -1 --pretty=%B {sha}")
+          commit_author = run(f"git log -1 --pretty=%an {sha}")
+          repo = os.environ.get("GITHUB_REPOSITORY", "waylanabbott/pestdesk")
+          ref = os.environ.get("GITHUB_REF_NAME", "main")
+          commit_url = f"https://github.com/{repo}/commit/{sha}"
+
+          # Skip tags
+          if "[skip-linear]" in commit_msg.lower():
+              print("Skipping — [skip-linear] found")
+              sys.exit(0)
+
+          # Files changed
+          try:
+              files_changed = run("git diff --name-only HEAD~1 HEAD").splitlines()
+          except subprocess.CalledProcessError:
+              files_changed = run("git diff --name-only HEAD").splitlines()
+          file_count = len(files_changed)
+          files_str = "\n".join(files_changed[:30])
+          if file_count > 30:
+              files_str += f"\n\n...and {file_count - 30} more files"
+
+          # --- Auto-detect labels ---
+          title = commit_msg.splitlines()[0] if commit_msg else "Untitled commit"
+          label_ids = [LABELS["pestdesk"]]
+
+          # Type detection
+          first_line = title.lower()
+          if re.match(r"^(fix|bug|hotfix|patch)", first_line):
+              label_ids.append(LABELS["Bug"])
+          elif re.match(r"^(refactor|improve|cleanup|chore|update|optimize)", first_line):
+              label_ids.append(LABELS["Improvement"])
+          else:
+              label_ids.append(LABELS["Feature"])
+
+          # Domain detection from file paths
+          files_blob = "\n".join(files_changed).lower()
+          domain_rules = {
+              "auth":         r"auth|login|signup|password",
+              "chatbot":      r"chat|widget|embed",
+              "voice-agent":  r"voice|twilio|deepgram|elevenlabs",
+              "invoicing":    r"invoice|billing|stripe|pay",
+              "analytics":    r"analytics|chart|metric",
+              "admin":        r"admin|impersonat",
+              "onboarding":   r"setup|wizard|onboard",
+              "integrations": r"calendar|fieldroutes|pestroutes|gbp|google-business|stripe-connect",
+              "database":     r"migration|\.sql",
+              "api":          r"api/",
+              "sms":          r"sms|remind",
+              "leads":        r"lead",
+              "ui/ux":        r"component|page\.tsx|ui/",
+          }
+          for domain, pattern in domain_rules.items():
+              if re.search(pattern, files_blob):
+                  label_ids.append(LABELS[domain])
+
+          # Deduplicate
+          label_ids = list(dict.fromkeys(label_ids))
+
+          # --- Build description (safe — json.dumps handles escaping) ---
+          body_lines = commit_msg.splitlines()[1:]
+          body = "\n".join(body_lines).strip()
+
+          desc = f"## Commit [`{short_sha}`]({commit_url})\n\n"
+          desc += f"**Author:** {commit_author}\n**Branch:** {ref}\n\n"
+          if body:
+              desc += f"## Details\n{body}\n\n"
+          desc += f"## Files changed ({file_count})\n```\n{files_str}\n```"
+
+          # --- Create issue via GraphQL (json.dumps ensures safe escaping) ---
+          query = """mutation($input: IssueCreateInput!) {
+              issueCreate(input: $input) {
+                  success
+                  issue { identifier url }
+              }
+          }"""
+
+          variables = {
+              "input": {
+                  "title": title[:200],
+                  "description": desc[:10000],
+                  "teamId": TEAM_ID,
+                  "assigneeId": ASSIGNEE_ID,
+                  "stateId": DONE_STATE,
+                  "projectId": PROJECT_ID,
+                  "labelIds": label_ids,
+                  "priority": 3,
+              }
+          }
+
+          payload = json.dumps({"query": query, "variables": variables}).encode("utf-8")
+
+          req = urllib.request.Request(
+              "https://api.linear.app/graphql",
+              data=payload,
+              headers={
+                  "Content-Type": "application/json",
+                  "Authorization": api_key,
+              },
+          )
+
+          ctx = ssl.create_default_context()
+          resp = urllib.request.urlopen(req, context=ctx)
+          result = json.loads(resp.read())
+
+          if result.get("data", {}).get("issueCreate", {}).get("success"):
+              issue = result["data"]["issueCreate"]["issue"]
+              print(f"Created {issue['identifier']}: {issue['url']}")
+          else:
+              print(f"Failed: {json.dumps(result)}")
+              sys.exit(1)
+          PYEOF

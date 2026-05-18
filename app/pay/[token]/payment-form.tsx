@@ -57,7 +57,7 @@ function CheckoutForm({ amount }: { amount: number }) {
     <form onSubmit={handleSubmit} className="space-y-4">
       <PaymentElement />
       {error && (
-        <p className="text-sm text-red-600">{error}</p>
+        <p role="alert" className="text-sm text-red-600">{error}</p>
       )}
       <button
         type="submit"
@@ -66,7 +66,7 @@ function CheckoutForm({ amount }: { amount: number }) {
       >
         {processing ? (
           <span className="flex items-center justify-center gap-2">
-            <Loader2 className="size-4 animate-spin" />
+            <Loader2 className="size-4 motion-safe:animate-spin" />
             Processing...
           </span>
         ) : (
@@ -131,7 +131,7 @@ export function PaymentForm({
   if (!clientSecret) {
     return (
       <div className="space-y-3">
-        {error && <p className="text-sm text-red-600">{error}</p>}
+        {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
         <button
           onClick={initPayment}
           disabled={loading}
@@ -139,7 +139,7 @@ export function PaymentForm({
         >
           {loading ? (
             <span className="flex items-center justify-center gap-2">
-              <Loader2 className="size-4 animate-spin" />
+              <Loader2 className="size-4 motion-safe:animate-spin" />
               Loading...
             </span>
           ) : (

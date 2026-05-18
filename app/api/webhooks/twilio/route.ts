@@ -11,18 +11,21 @@ function emptyTwiml() {
 
 export async function POST(request: NextRequest) {
   const authToken = process.env.TWILIO_AUTH_TOKEN;
-  if (authToken) {
-    const sig = request.headers.get("x-twilio-signature") ?? "";
-    const url = request.url;
-    const cloned = request.clone();
-    const formParams = await cloned.formData();
-    const params: Record<string, string> = {};
-    formParams.forEach((v, k) => { params[k] = String(v); });
+  if (!authToken) {
+    console.error("TWILIO_AUTH_TOKEN not set — rejecting webhook");
+    return new NextResponse("Webhook validation not configured", { status: 500 });
+  }
 
-    const valid = twilio.validateRequest(authToken, sig, url, params);
-    if (!valid) {
-      return emptyTwiml();
-    }
+  const sig = request.headers.get("x-twilio-signature") ?? "";
+  const url = request.url;
+  const cloned = request.clone();
+  const formParams = await cloned.formData();
+  const params: Record<string, string> = {};
+  formParams.forEach((v, k) => { params[k] = String(v); });
+
+  const valid = twilio.validateRequest(authToken, sig, url, params);
+  if (!valid) {
+    return emptyTwiml();
   }
 
   const formData = await request.formData();

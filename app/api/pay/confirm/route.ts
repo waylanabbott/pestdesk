@@ -1,9 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { retrievePaymentIntent } from "@/lib/stripe-connect";
+import { rateLimitAsync, getIp } from "@/lib/rate-limit";
 
 export async function POST(request: NextRequest) {
   try {
+    const ip = getIp(request);
+    const { limited } = await rateLimitAsync("pay-confirm", ip, 10, 60_000);
+    if (limited) {
+      return NextResponse.json(
+        { error: "Too many requests. Please try again later." },
+        { status: 429 }
+      );
+    }
+
     const { paymentToken } = await request.json();
     if (!paymentToken) {
       return NextResponse.json(

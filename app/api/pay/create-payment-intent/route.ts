@@ -1,9 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { createPaymentIntent } from "@/lib/stripe-connect";
+import { rateLimitAsync, getIp } from "@/lib/rate-limit";
 
 export async function POST(request: NextRequest) {
   try {
+    const ip = getIp(request);
+    const { limited } = await rateLimitAsync("pay", ip, 5, 60_000);
+    if (limited) {
+      return NextResponse.json(
+        { error: "Too many requests. Please try again later." },
+        { status: 429 }
+      );
+    }
+
     const { paymentToken } = await request.json();
     if (!paymentToken) {
       return NextResponse.json(
@@ -66,7 +76,6 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       clientSecret: pi.client_secret,
-      connectedAccountId,
     });
   } catch {
     return NextResponse.json(

@@ -114,7 +114,7 @@ export function SigningForm({ agreementId, signingToken }: SigningFormProps) {
         </label>
 
         {error && (
-          <p className="text-sm text-red-600">{error}</p>
+          <p role="alert" className="text-sm text-red-600">{error}</p>
         )}
 
         <button
@@ -123,7 +123,7 @@ export function SigningForm({ agreementId, signingToken }: SigningFormProps) {
           className="w-full rounded-lg bg-green-600 px-4 py-3 text-sm font-semibold text-white shadow-sm hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
         >
           {signing ? (
-            <Loader2 className="size-4 animate-spin" />
+            <Loader2 className="size-4 motion-safe:animate-spin" />
           ) : (
             <CheckCircle2 className="size-4" />
           )}

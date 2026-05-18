@@ -110,7 +110,7 @@ export default function DashboardLayout({
   if (!authChecked) {
     return (
       <div className="flex min-h-screen items-center justify-center">
-        <div className="size-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+        <div className="size-6 motion-safe:animate-spin rounded-full border-2 border-primary border-t-transparent" role="status" aria-label="Loading" />
       </div>
     );
   }
@@ -137,6 +137,7 @@ export default function DashboardLayout({
             PestDesk
           </span>
           <button
+            aria-label="Close navigation menu"
             className="ml-auto lg:hidden"
             onClick={() => setSidebarOpen(false)}
           >
@@ -229,10 +230,10 @@ export default function DashboardLayout({
       </aside>
 
       {/* Main content */}
-      <div className="flex flex-1 flex-col">
+      <div id="main-content" className="flex flex-1 flex-col">
         {/* Mobile header */}
         <header className="flex h-14 items-center border-b px-4 lg:hidden">
-          <button onClick={() => setSidebarOpen(true)}>
+          <button aria-label="Open navigation menu" onClick={() => setSidebarOpen(true)}>
             <Menu className="size-5" />
           </button>
           <div className="ml-3 flex items-center gap-2">

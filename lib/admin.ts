@@ -13,19 +13,19 @@ export const IMPERSONATE_COOKIE = "pestdesk_admin_company";
 let _cookieSecret: string | null = null;
 function getCookieSecret(): string {
   if (_cookieSecret) return _cookieSecret;
-  const s = process.env.OAUTH_STATE_SECRET || process.env.CRON_SECRET;
+  const s = process.env.ADMIN_COOKIE_SECRET;
   if (!s) {
     if (process.env.NODE_ENV === "production") {
-      throw new Error("OAUTH_STATE_SECRET must be set in production");
+      throw new Error("ADMIN_COOKIE_SECRET must be set in production");
     }
-    return "dev-only-fallback";
+    return "dev-only-admin-fallback";
   }
   _cookieSecret = s;
   return s;
 }
 
 function signCookie(value: string): string {
-  const sig = createHmac("sha256", getCookieSecret()).update(value).digest("hex").slice(0, 16);
+  const sig = createHmac("sha256", getCookieSecret()).update(value).digest("hex").slice(0, 32);
   return `${value}.${sig}`;
 }
 
@@ -34,7 +34,7 @@ function verifyCookie(signed: string): string | null {
   if (dot === -1) return null;
   const value = signed.slice(0, dot);
   const sig = signed.slice(dot + 1);
-  const expected = createHmac("sha256", getCookieSecret()).update(value).digest("hex").slice(0, 16);
+  const expected = createHmac("sha256", getCookieSecret()).update(value).digest("hex").slice(0, 32);
   try {
     const sigBuf = Buffer.from(sig, "hex");
     const expectedBuf = Buffer.from(expected, "hex");

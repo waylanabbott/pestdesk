@@ -1,4 +1,4 @@
-const MIN_LENGTH = 10;
+const MIN_LENGTH = 12;
 
 export function validatePassword(password: string): { valid: boolean; error?: string } {
   if (password.length < MIN_LENGTH) {

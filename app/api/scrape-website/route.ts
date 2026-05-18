@@ -202,7 +202,16 @@ Return ONLY valid JSON in this exact format, no other text:
       );
     }
 
-    const extracted = JSON.parse(jsonMatch[0]);
+    const rawExtracted = JSON.parse(jsonMatch[0]);
+
+    const ALLOWED_FIELDS = new Set([
+      "services", "phone", "company_name", "company_context",
+      "address", "service_area", "hours",
+    ]);
+    const extracted: Record<string, unknown> = {};
+    for (const key of Object.keys(rawExtracted)) {
+      if (ALLOWED_FIELDS.has(key)) extracted[key] = rawExtracted[key];
+    }
 
     // Fetch current company data to detect conflicts
     const { data: currentCompany } = await supabase
@@ -211,15 +220,17 @@ Return ONLY valid JSON in this exact format, no other text:
       .eq("id", company_id)
       .single();
 
-    const incomingServiceArea = extracted.service_area?.length > 0
-      ? extracted.service_area.join(", ")
+    const serviceArea = extracted.service_area as string[] | undefined;
+    const incomingServiceArea = serviceArea && serviceArea.length > 0
+      ? serviceArea.join(", ")
       : null;
 
     let incomingStart: string | null = null;
     let incomingEnd: string | null = null;
-    if (extracted.hours?.length > 0) {
-      const opens = extracted.hours.map((h: { open: string }) => h.open).sort();
-      const closes = extracted.hours.map((h: { close: string }) => h.close).sort();
+    const hours = extracted.hours as { open: string; close: string }[] | undefined;
+    if (hours && hours.length > 0) {
+      const opens = hours.map((h) => h.open).sort();
+      const closes = hours.map((h) => h.close).sort();
       incomingStart = opens[0];
       incomingEnd = closes[closes.length - 1];
     }
@@ -233,7 +244,7 @@ Return ONLY valid JSON in this exact format, no other text:
       changes.push({ field, label, current, incoming, conflict, db_field: dbField });
     }
 
-    addChange("company_context", "Business Info", currentCompany?.company_context ?? null, extracted.company_context ?? null, "company_context");
+    addChange("company_context", "Business Info", currentCompany?.company_context ?? null, (extracted.company_context as string) ?? null, "company_context");
     addChange("service_area", "Service Area", currentCompany?.service_area ?? null, incomingServiceArea, "service_area");
     addChange("service_start_time", "Service Start", currentCompany?.service_start_time ?? null, incomingStart, "service_start_time");
     addChange("service_end_time", "Service End", currentCompany?.service_end_time ?? null, incomingEnd, "service_end_time");

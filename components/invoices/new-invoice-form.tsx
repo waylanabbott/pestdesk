@@ -8,7 +8,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
-import { ArrowLeft, Plus, Trash2, MapPin, Mail, Phone, ChevronDown, ChevronRight, X } from "lucide-react";
+import { Plus, Trash2, MapPin, Mail, Phone, ChevronDown, ChevronRight, X } from "lucide-react";
+import {
+  Select as ShadSelect,
+  SelectContent as ShadSelectContent,
+  SelectItem as ShadSelectItem,
+  SelectTrigger as ShadSelectTrigger,
+  SelectValue as ShadSelectValue,
+} from "@/components/ui/select";
 import { COMMON_CHEMICALS, type Chemical as ChemicalType } from "@/lib/types";
 
 interface ServicePlan {
@@ -331,19 +338,19 @@ export function NewInvoiceForm({
     }
   }
 
-  const selectClass =
-    "flex h-9 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50";
-
   return (
     <div className="mx-auto max-w-3xl">
-      <div className="mb-6 flex items-center gap-3">
-        <Link href="/invoices" className="text-muted-foreground hover:text-foreground">
-          <ArrowLeft className="size-5" />
-        </Link>
-        <h1 className="text-xl font-semibold">New Invoice</h1>
+      <div className="mb-6">
+        <nav className="mb-2 flex items-center gap-1.5 text-sm text-muted-foreground">
+          <Link href="/invoices" className="hover:text-foreground transition-colors">Invoices</Link>
+          <ChevronRight className="size-3.5" />
+          <span className="font-medium text-foreground">New Invoice</span>
+        </nav>
+        <h1 className="text-2xl font-semibold tracking-tight">New Invoice</h1>
+        <p className="text-sm text-muted-foreground">Create and send an invoice to a customer</p>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-6">
+      <form onSubmit={handleSubmit} className="space-y-4">
         <Card>
           <CardHeader>
             <CardTitle className="text-sm">Customer & Details</CardTitle>
@@ -352,19 +359,19 @@ export function NewInvoiceForm({
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <Label>Customer *</Label>
-                <select
-                  value={customerId}
-                  onChange={(e) => handleCustomerChange(e.target.value)}
-                  className={selectClass}
-                >
-                  <option value="">Select customer...</option>
-                  {customers.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.first_name} {c.last_name}
-                      {c.phone ? ` — ${c.phone}` : ""}
-                    </option>
-                  ))}
-                </select>
+                <ShadSelect value={customerId || undefined} onValueChange={(v) => v && handleCustomerChange(v)}>
+                  <ShadSelectTrigger className="w-full">
+                    <ShadSelectValue placeholder="Select customer..." />
+                  </ShadSelectTrigger>
+                  <ShadSelectContent>
+                    {customers.map((c) => (
+                      <ShadSelectItem key={c.id} value={c.id}>
+                        {c.first_name} {c.last_name}
+                        {c.phone ? ` — ${c.phone}` : ""}
+                      </ShadSelectItem>
+                    ))}
+                  </ShadSelectContent>
+                </ShadSelect>
               </div>
               <div>
                 <Label>Due Date</Label>
@@ -434,20 +441,18 @@ export function NewInvoiceForm({
               <div key={i} className="grid gap-3 rounded-lg border p-3 sm:grid-cols-12">
                 <div className="sm:col-span-3">
                   <Label className="text-xs">Service</Label>
-                  <select
-                    value={li.service_id}
-                    onChange={(e) => {
-                      if (e.target.value) handleServiceSelect(i, e.target.value);
-                    }}
-                    className={`${selectClass} h-9`}
-                  >
-                    <option value="">Pick service...</option>
-                    {services.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}{s.base_price ? ` ($${s.base_price})` : ""}
-                      </option>
-                    ))}
-                  </select>
+                  <ShadSelect value={li.service_id || undefined} onValueChange={(v) => v && handleServiceSelect(i, v)}>
+                    <ShadSelectTrigger className="h-9 w-full">
+                      <ShadSelectValue placeholder="Pick service..." />
+                    </ShadSelectTrigger>
+                    <ShadSelectContent>
+                      {services.map((s) => (
+                        <ShadSelectItem key={s.id} value={s.id}>
+                          {s.name}{s.base_price ? ` ($${s.base_price})` : ""}
+                        </ShadSelectItem>
+                      ))}
+                    </ShadSelectContent>
+                  </ShadSelect>
                 </div>
                 <div className="sm:col-span-4">
                   <Label className="text-xs">Description *</Label>
@@ -635,23 +640,26 @@ export function NewInvoiceForm({
                   );
                 })}
                 <div className="flex gap-2">
-                  <select
-                    className={`${selectClass} h-8 flex-1 text-xs`}
+                  <ShadSelect
                     value=""
-                    onChange={(e) => {
-                      const preset = COMMON_CHEMICALS.find((c) => c.name === e.target.value);
+                    onValueChange={(v) => {
+                      const preset = COMMON_CHEMICALS.find((c) => c.name === v);
                       if (!preset) return;
                       if (additionalInfo.chemicals.some((c) => c.name === preset.name)) return;
                       setAdditionalInfo((prev) => ({ ...prev, chemicals: [...prev.chemicals, { ...preset }] }));
                     }}
                   >
-                    <option value="">Select a product...</option>
-                    {COMMON_CHEMICALS
-                      .filter((cc) => !additionalInfo.chemicals.some((c) => c.name === cc.name))
-                      .map((cc) => (
-                        <option key={cc.name} value={cc.name}>{cc.name}</option>
-                      ))}
-                  </select>
+                    <ShadSelectTrigger className="h-8 flex-1 text-xs">
+                      <ShadSelectValue placeholder="Select a product..." />
+                    </ShadSelectTrigger>
+                    <ShadSelectContent>
+                      {COMMON_CHEMICALS
+                        .filter((cc) => !additionalInfo.chemicals.some((c) => c.name === cc.name))
+                        .map((cc) => (
+                          <ShadSelectItem key={cc.name} value={cc.name}>{cc.name}</ShadSelectItem>
+                        ))}
+                    </ShadSelectContent>
+                  </ShadSelect>
                   <Button
                     type="button"
                     variant="outline"

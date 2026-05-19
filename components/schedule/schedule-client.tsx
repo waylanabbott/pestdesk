@@ -789,14 +789,14 @@ export function ScheduleClient({
   /* ── Render ──────────────────────────────────────────────────────── */
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Header */}
       <div>
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">Schedule</h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Track and manage your technicians&apos; service visits.
+            <h1 className="text-2xl font-semibold tracking-tight">Schedule</h1>
+            <p className="text-sm text-muted-foreground">
+              Track and manage your technicians&apos; service visits
             </p>
           </div>
           <div className="flex items-center gap-2">

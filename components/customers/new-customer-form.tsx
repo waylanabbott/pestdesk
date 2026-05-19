@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -88,9 +90,17 @@ export function NewCustomerForm({
 
   return (
     <div className="mx-auto max-w-2xl">
-      <h1 className="mb-6 text-xl font-semibold">Add Customer</h1>
+      <div className="mb-6">
+        <nav className="mb-2 flex items-center gap-1.5 text-sm text-muted-foreground">
+          <Link href="/customers" className="hover:text-foreground transition-colors">Customers</Link>
+          <ChevronRight className="size-3.5" />
+          <span className="font-medium text-foreground">New Customer</span>
+        </nav>
+        <h1 className="text-2xl font-semibold tracking-tight">Add Customer</h1>
+        <p className="text-sm text-muted-foreground">Fill in the details to create a new customer record</p>
+      </div>
 
-      <form onSubmit={handleSubmit} className="space-y-6">
+      <form onSubmit={handleSubmit} className="space-y-4">
         {availableLeads.length > 0 && (
           <Card>
             <CardHeader>

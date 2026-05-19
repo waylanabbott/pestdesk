@@ -96,20 +96,13 @@ export function LeadListClient({ leads: initialLeads, companyId }: LeadListClien
         {TABS.map((tab) => (
           <TabsContent key={tab.value} value={tab.value}>
             {filtered.length === 0 ? (
-              <div className="flex flex-col items-center justify-center gap-3 py-16 text-center">
-                <MessageSquareOff className="size-10 text-muted-foreground/50" />
-                <div className="flex flex-col gap-1">
-                  <p className="text-sm font-medium text-muted-foreground">
-                    {leads.length === 0
-                      ? "No leads yet"
-                      : "No matching leads"}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {leads.length === 0
-                      ? "Share your widget to start receiving leads."
-                      : "Try adjusting your search or filter."}
-                  </p>
-                </div>
+              <div className="flex flex-col items-center justify-center gap-2 py-8 text-center">
+                <MessageSquareOff className="size-8 text-muted-foreground/40" />
+                <p className="text-sm text-muted-foreground">
+                  {leads.length === 0
+                    ? "No leads yet — share your widget to start receiving leads."
+                    : "No matching leads. Try adjusting your search or filter."}
+                </p>
               </div>
             ) : (
               <div className="flex flex-col gap-2">

@@ -90,7 +90,7 @@ export function InvoiceListClient({ invoices }: { invoices: Invoice[] }) {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Invoices</h1>
@@ -184,11 +184,11 @@ export function InvoiceListClient({ invoices }: { invoices: Invoice[] }) {
       {/* Invoice table */}
       {filtered.length === 0 ? (
         <Card>
-          <CardContent className="py-12 text-center">
-            <FileText className="mx-auto mb-3 size-8 text-muted-foreground/50" />
+          <CardContent className="py-8 text-center">
+            <FileText className="mx-auto mb-2 size-8 text-muted-foreground/40" />
             <p className="text-sm text-muted-foreground">
               {activeTab === "all"
-                ? "No invoices yet. Create one or use batch invoice to generate from completed visits."
+                ? "No invoices yet — create one or use batch invoice to generate from completed visits."
                 : `No ${activeTab} invoices.`}
             </p>
           </CardContent>

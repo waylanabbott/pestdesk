@@ -284,7 +284,7 @@ export default async function DashboardPage() {
   const leadsTrend = prior > 0 ? Math.round(((recent - prior) / prior) * 100) : recent > 0 ? 100 : 0;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <Suspense>
         <UpgradeToast />
       </Suspense>
@@ -449,134 +449,26 @@ export default async function DashboardPage() {
         <WorkStatusChart data={workStatusData} />
       </div>
 
-      {/* Past due customers */}
-      {pastDueCustomers.length > 0 && (
-        <Card>
-          <CardHeader className="pb-3">
-            <div className="flex items-center justify-between">
-              <CardTitle className="text-base">Past Due Customers</CardTitle>
-              <Link
-                href="/customers?filter=past_due"
-                className="text-xs font-medium text-primary hover:underline"
-              >
-                View all
-              </Link>
+      {/* Today's visits — always visible */}
+      <Card>
+        <CardHeader className="pb-3">
+          <div className="flex items-center justify-between">
+            <CardTitle className="text-base">Today&apos;s Visits</CardTitle>
+            <Link
+              href="/schedule"
+              className="text-xs font-medium text-primary hover:underline"
+            >
+              View schedule
+            </Link>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {(todayVisits ?? []).length === 0 ? (
+            <div className="flex items-center gap-3 rounded-lg border border-dashed p-3 text-sm text-muted-foreground">
+              <CalendarCheck className="size-4 shrink-0" />
+              No visits scheduled for today
             </div>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-2">
-              {pastDueCustomers.map((c) => {
-                const daysOverdue = Math.floor(
-                  (Date.now() - new Date(c.oldestDue).getTime()) / 86400000
-                );
-                return (
-                  <Link
-                    key={c.id}
-                    href={`/customers/${c.id}`}
-                    className="flex items-center justify-between rounded-lg border border-red-100 bg-red-50/50 p-3 transition-colors hover:bg-red-50"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="size-2 rounded-full bg-red-500" />
-                      <div>
-                        <p className="text-sm font-medium">{c.name}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {c.count} invoice{c.count > 1 ? "s" : ""} · {daysOverdue} day{daysOverdue !== 1 ? "s" : ""} overdue
-                        </p>
-                      </div>
-                    </div>
-                    <span className="text-sm font-semibold text-red-600">
-                      ${c.totalOwed.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                    </span>
-                  </Link>
-                );
-              })}
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Expiring cards */}
-      {expiringCards.length > 0 && (
-        <Card>
-          <CardHeader className="pb-3">
-            <div className="flex items-center justify-between">
-              <CardTitle className="text-base">
-                Expiring Cards
-                <Badge variant="secondary" className="ml-2 text-[10px] bg-amber-100 text-amber-800">
-                  {expiringCards.length}
-                </Badge>
-              </CardTitle>
-              <Link
-                href="/customers"
-                className="text-xs font-medium text-primary hover:underline"
-              >
-                View customers
-              </Link>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-2">
-              {expiringCards.slice(0, 5).map((c) => {
-                const isExpired =
-                  (c.card_exp_year as number) < currentYear ||
-                  ((c.card_exp_year as number) === currentYear &&
-                    (c.card_exp_month as number) < currentMonth);
-                return (
-                  <Link
-                    key={c.id}
-                    href={`/customers/${c.id}`}
-                    className={`flex items-center justify-between rounded-lg border p-3 transition-colors hover:bg-muted/50 ${
-                      isExpired
-                        ? "border-red-100 bg-red-50/50"
-                        : "border-amber-100 bg-amber-50/50"
-                    }`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <CreditCard
-                        className={`size-4 ${isExpired ? "text-red-500" : "text-amber-500"}`}
-                      />
-                      <div>
-                        <p className="text-sm font-medium">
-                          {c.first_name} {c.last_name}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {c.card_brand ?? "Card"} ****{c.card_last4 ?? "????"}
-                        </p>
-                      </div>
-                    </div>
-                    <Badge
-                      variant="secondary"
-                      className={`text-[10px] ${
-                        isExpired
-                          ? "bg-red-100 text-red-800"
-                          : "bg-amber-100 text-amber-800"
-                      }`}
-                    >
-                      {isExpired ? "Expired" : `Exp ${c.card_exp_month}/${c.card_exp_year}`}
-                    </Badge>
-                  </Link>
-                );
-              })}
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Today's visits */}
-      {(todayVisits ?? []).length > 0 && (
-        <Card>
-          <CardHeader className="pb-3">
-            <div className="flex items-center justify-between">
-              <CardTitle className="text-base">Today&apos;s Visits</CardTitle>
-              <Link
-                href="/schedule"
-                className="text-xs font-medium text-primary hover:underline"
-              >
-                View schedule
-              </Link>
-            </div>
-          </CardHeader>
-          <CardContent>
+          ) : (
             <div className="space-y-2">
               {(todayVisits ?? []).map((v: Record<string, unknown>) => {
                 const cust = (Array.isArray(v.customer) ? v.customer[0] : v.customer) as { first_name: string; last_name: string; address_line1: string } | null;
@@ -608,9 +500,142 @@ export default async function DashboardPage() {
                 );
               })}
             </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Past due & Expiring cards — side by side */}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card>
+          <CardHeader className="pb-3">
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-base">
+                Past Due
+                {pastDueCount > 0 && (
+                  <Badge variant="secondary" className="ml-2 text-[10px] bg-red-100 text-red-800">
+                    {pastDueCount}
+                  </Badge>
+                )}
+              </CardTitle>
+              <Link
+                href="/customers?filter=past_due"
+                className="text-xs font-medium text-primary hover:underline"
+              >
+                View all
+              </Link>
+            </div>
+          </CardHeader>
+          <CardContent>
+            {pastDueCustomers.length === 0 ? (
+              <div className="flex items-center gap-3 rounded-lg border border-dashed border-green-200 bg-green-50/30 p-3 text-sm text-green-700">
+                <AlertTriangle className="size-4 shrink-0" />
+                All clear — no past due accounts
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {pastDueCustomers.map((c) => {
+                  const daysOverdue = Math.floor(
+                    (Date.now() - new Date(c.oldestDue).getTime()) / 86400000
+                  );
+                  return (
+                    <Link
+                      key={c.id}
+                      href={`/customers/${c.id}`}
+                      className="flex items-center justify-between rounded-lg border border-red-100 bg-red-50/50 p-3 transition-colors hover:bg-red-50"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="size-2 rounded-full bg-red-500" />
+                        <div>
+                          <p className="text-sm font-medium">{c.name}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {c.count} invoice{c.count > 1 ? "s" : ""} · {daysOverdue} day{daysOverdue !== 1 ? "s" : ""} overdue
+                          </p>
+                        </div>
+                      </div>
+                      <span className="text-sm font-semibold text-red-600">
+                        ${c.totalOwed.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </span>
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
           </CardContent>
         </Card>
-      )}
+
+        <Card>
+          <CardHeader className="pb-3">
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-base">
+                Expiring Cards
+                {expiringCards.length > 0 && (
+                  <Badge variant="secondary" className="ml-2 text-[10px] bg-amber-100 text-amber-800">
+                    {expiringCards.length}
+                  </Badge>
+                )}
+              </CardTitle>
+              <Link
+                href="/customers"
+                className="text-xs font-medium text-primary hover:underline"
+              >
+                View customers
+              </Link>
+            </div>
+          </CardHeader>
+          <CardContent>
+            {expiringCards.length === 0 ? (
+              <div className="flex items-center gap-3 rounded-lg border border-dashed border-green-200 bg-green-50/30 p-3 text-sm text-green-700">
+                <CreditCard className="size-4 shrink-0" />
+                All cards are current
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {expiringCards.slice(0, 5).map((c) => {
+                  const isExpired =
+                    (c.card_exp_year as number) < currentYear ||
+                    ((c.card_exp_year as number) === currentYear &&
+                      (c.card_exp_month as number) < currentMonth);
+                  return (
+                    <Link
+                      key={c.id}
+                      href={`/customers/${c.id}`}
+                      className={`flex items-center justify-between rounded-lg border p-3 transition-colors hover:bg-muted/50 ${
+                        isExpired
+                          ? "border-red-100 bg-red-50/50"
+                          : "border-amber-100 bg-amber-50/50"
+                      }`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <CreditCard
+                          className={`size-4 ${isExpired ? "text-red-500" : "text-amber-500"}`}
+                        />
+                        <div>
+                          <p className="text-sm font-medium">
+                            {c.first_name} {c.last_name}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {c.card_brand ?? "Card"} ****{c.card_last4 ?? "????"}
+                          </p>
+                        </div>
+                      </div>
+                      <Badge
+                        variant="secondary"
+                        className={`text-[10px] ${
+                          isExpired
+                            ? "bg-red-100 text-red-800"
+                            : "bg-amber-100 text-amber-800"
+                        }`}
+                      >
+                        {isExpired ? "Expired" : `Exp ${c.card_exp_month}/${c.card_exp_year}`}
+                      </Badge>
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
 
       {/* Recent leads table */}
       <Card>

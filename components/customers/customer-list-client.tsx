@@ -169,17 +169,12 @@ export function CustomerListClient({
         {STATUS_TABS.map((tab) => (
           <TabsContent key={tab.value} value={tab.value}>
             {filtered.length === 0 ? (
-              <div className="flex flex-col items-center justify-center gap-3 py-16 text-center">
-                <UsersRound className="size-10 text-muted-foreground/50" />
-                <p className="text-sm font-medium text-muted-foreground">
+              <div className="flex flex-col items-center justify-center gap-2 py-8 text-center">
+                <UsersRound className="size-8 text-muted-foreground/40" />
+                <p className="text-sm text-muted-foreground">
                   {customers.length === 0
-                    ? "No customers yet"
-                    : "No matching customers"}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {customers.length === 0
-                    ? "Add your first customer or convert a booked lead."
-                    : "Try adjusting your search or filter."}
+                    ? "No customers yet — add one or convert a booked lead."
+                    : "No matching customers. Try adjusting your search or filter."}
                 </p>
               </div>
             ) : (

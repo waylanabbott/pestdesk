@@ -245,17 +245,15 @@ export default function DashboardLayout({
         </header>
 
         {impersonating && (
-          <div className="flex items-center justify-between bg-amber-500 px-4 py-2 text-sm font-medium text-black">
-            <div className="flex items-center gap-2">
-              <ShieldAlert className="size-4" />
-              <span>
+          <div className="flex items-center justify-between border-b border-primary/20 bg-primary/5 px-4 py-1.5 text-sm">
+            <div className="flex items-center gap-2 text-primary">
+              <ShieldAlert className="size-3.5" />
+              <span className="font-medium">
                 Viewing as <strong>{impersonating.name}</strong>
               </span>
             </div>
-            <Button
-              size="sm"
-              variant="secondary"
-              className="h-7 text-xs"
+            <button
+              className="rounded-md px-2.5 py-1 text-xs font-medium text-primary hover:bg-primary/10 transition-colors"
               onClick={async () => {
                 await fetch("/api/admin/impersonate", {
                   method: "POST",
@@ -268,7 +266,7 @@ export default function DashboardLayout({
               }}
             >
               Exit
-            </Button>
+            </button>
           </div>
         )}
 

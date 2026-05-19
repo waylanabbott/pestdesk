@@ -17,6 +17,7 @@ import {
   XCircle,
   Plus,
   Layers,
+  Receipt,
 } from "lucide-react";
 
 interface CustomerRef {
@@ -183,16 +184,57 @@ export function InvoiceListClient({ invoices }: { invoices: Invoice[] }) {
 
       {/* Invoice table */}
       {filtered.length === 0 ? (
-        <Card>
-          <CardContent className="py-8 text-center">
-            <FileText className="mx-auto mb-2 size-8 text-muted-foreground/40" />
-            <p className="text-sm text-muted-foreground">
-              {activeTab === "all"
-                ? "No invoices yet — create one or use batch invoice to generate from completed visits."
-                : `No ${activeTab} invoices.`}
-            </p>
-          </CardContent>
-        </Card>
+        activeTab === "all" && invoices.length === 0 ? (
+          <Card className="border-dashed">
+            <CardContent className="py-10">
+              <div className="mx-auto max-w-sm text-center">
+                <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-full bg-primary/10">
+                  <Receipt className="size-6 text-primary" />
+                </div>
+                <h3 className="text-base font-semibold">No invoices yet</h3>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Create your first invoice or batch-generate from completed service visits.
+                </p>
+                <div className="mt-6 grid gap-3 sm:grid-cols-2">
+                  <Link
+                    href="/invoices/new"
+                    className="flex items-center gap-2.5 rounded-lg border bg-card p-3 text-left text-sm transition-colors hover:bg-muted/50"
+                  >
+                    <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary/10">
+                      <Plus className="size-4 text-primary" />
+                    </div>
+                    <div>
+                      <p className="font-medium">New invoice</p>
+                      <p className="text-xs text-muted-foreground">Create manually</p>
+                    </div>
+                  </Link>
+                  <button
+                    onClick={handleBatch}
+                    disabled={batching}
+                    className="flex items-center gap-2.5 rounded-lg border bg-card p-3 text-left text-sm transition-colors hover:bg-muted/50 disabled:opacity-50"
+                  >
+                    <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary/10">
+                      <Layers className="size-4 text-primary" />
+                    </div>
+                    <div>
+                      <p className="font-medium">{batching ? "Creating..." : "Batch invoice"}</p>
+                      <p className="text-xs text-muted-foreground">From completed visits</p>
+                    </div>
+                  </button>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        ) : (
+          <Card>
+            <CardContent className="py-8 text-center">
+              <FileText className="mx-auto mb-2 size-8 text-muted-foreground/40" />
+              <p className="text-sm text-muted-foreground">
+                No {activeTab === "all" ? "" : `${activeTab} `}invoices.
+              </p>
+            </CardContent>
+          </Card>
+        )
       ) : (
         <Card>
           <CardContent className="p-0">

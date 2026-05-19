@@ -1,8 +1,10 @@
 "use client";
 
 import { useState, useMemo, useEffect, useCallback } from "react";
-import { Search, MessageSquareOff } from "lucide-react";
+import Link from "next/link";
+import { Search, MessageSquareOff, MessageSquare, Code, Globe } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { LeadCard, type Lead } from "@/components/leads/LeadCard";
 import { createClient } from "@/lib/supabase/client";
@@ -96,14 +98,54 @@ export function LeadListClient({ leads: initialLeads, companyId }: LeadListClien
         {TABS.map((tab) => (
           <TabsContent key={tab.value} value={tab.value}>
             {filtered.length === 0 ? (
-              <div className="flex flex-col items-center justify-center gap-2 py-8 text-center">
-                <MessageSquareOff className="size-8 text-muted-foreground/40" />
-                <p className="text-sm text-muted-foreground">
-                  {leads.length === 0
-                    ? "No leads yet — share your widget to start receiving leads."
-                    : "No matching leads. Try adjusting your search or filter."}
-                </p>
-              </div>
+              leads.length === 0 ? (
+                <Card className="border-dashed">
+                  <CardContent className="py-10">
+                    <div className="mx-auto max-w-sm text-center">
+                      <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-full bg-primary/10">
+                        <MessageSquare className="size-6 text-primary" />
+                      </div>
+                      <h3 className="text-base font-semibold">No leads yet</h3>
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        Set up your chat widget and embed it on your website to start capturing leads automatically.
+                      </p>
+                      <div className="mt-6 grid gap-3 sm:grid-cols-2">
+                        <Link
+                          href="/settings"
+                          className="flex items-center gap-2.5 rounded-lg border bg-card p-3 text-left text-sm transition-colors hover:bg-muted/50"
+                        >
+                          <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary/10">
+                            <Code className="size-4 text-primary" />
+                          </div>
+                          <div>
+                            <p className="font-medium">Get embed code</p>
+                            <p className="text-xs text-muted-foreground">Add widget to your site</p>
+                          </div>
+                        </Link>
+                        <Link
+                          href="/setup/widget"
+                          className="flex items-center gap-2.5 rounded-lg border bg-card p-3 text-left text-sm transition-colors hover:bg-muted/50"
+                        >
+                          <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary/10">
+                            <Globe className="size-4 text-primary" />
+                          </div>
+                          <div>
+                            <p className="font-medium">Customize widget</p>
+                            <p className="text-xs text-muted-foreground">Colors, greeting, style</p>
+                          </div>
+                        </Link>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              ) : (
+                <div className="flex flex-col items-center justify-center gap-2 py-8 text-center">
+                  <MessageSquareOff className="size-8 text-muted-foreground/40" />
+                  <p className="text-sm text-muted-foreground">
+                    No matching leads. Try adjusting your search or filter.
+                  </p>
+                </div>
+              )
             ) : (
               <div className="flex flex-col gap-2">
                 {filtered.map((lead) => (

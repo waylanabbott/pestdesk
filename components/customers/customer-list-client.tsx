@@ -11,6 +11,8 @@ import {
   CreditCard,
   UsersRound,
   Trash2,
+  UserPlus,
+  ArrowRightLeft,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -169,14 +171,54 @@ export function CustomerListClient({
         {STATUS_TABS.map((tab) => (
           <TabsContent key={tab.value} value={tab.value}>
             {filtered.length === 0 ? (
-              <div className="flex flex-col items-center justify-center gap-2 py-8 text-center">
-                <UsersRound className="size-8 text-muted-foreground/40" />
-                <p className="text-sm text-muted-foreground">
-                  {customers.length === 0
-                    ? "No customers yet — add one or convert a booked lead."
-                    : "No matching customers. Try adjusting your search or filter."}
-                </p>
-              </div>
+              customers.length === 0 ? (
+                <Card className="border-dashed">
+                  <CardContent className="py-10">
+                    <div className="mx-auto max-w-sm text-center">
+                      <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-full bg-primary/10">
+                        <UsersRound className="size-6 text-primary" />
+                      </div>
+                      <h3 className="text-base font-semibold">No customers yet</h3>
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        Add your first customer manually or convert a booked lead.
+                      </p>
+                      <div className="mt-6 grid gap-3 sm:grid-cols-2">
+                        <Link
+                          href="/customers/new"
+                          className="flex items-center gap-2.5 rounded-lg border bg-card p-3 text-left text-sm transition-colors hover:bg-muted/50"
+                        >
+                          <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary/10">
+                            <UserPlus className="size-4 text-primary" />
+                          </div>
+                          <div>
+                            <p className="font-medium">Add customer</p>
+                            <p className="text-xs text-muted-foreground">Create manually</p>
+                          </div>
+                        </Link>
+                        <Link
+                          href="/leads"
+                          className="flex items-center gap-2.5 rounded-lg border bg-card p-3 text-left text-sm transition-colors hover:bg-muted/50"
+                        >
+                          <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary/10">
+                            <ArrowRightLeft className="size-4 text-primary" />
+                          </div>
+                          <div>
+                            <p className="font-medium">Convert a lead</p>
+                            <p className="text-xs text-muted-foreground">From booked leads</p>
+                          </div>
+                        </Link>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              ) : (
+                <div className="flex flex-col items-center justify-center gap-2 py-8 text-center">
+                  <UsersRound className="size-8 text-muted-foreground/40" />
+                  <p className="text-sm text-muted-foreground">
+                    No matching customers. Try adjusting your search or filter.
+                  </p>
+                </div>
+              )
             ) : (
               <div className="flex flex-col gap-2">
                 {filtered.map((c) => {

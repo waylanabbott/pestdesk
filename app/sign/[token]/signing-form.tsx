@@ -45,15 +45,15 @@ export function SigningForm({ agreementId, signingToken }: SigningFormProps) {
 
   if (signed) {
     return (
-      <div className="rounded-xl bg-white p-8 shadow-sm text-center">
-        <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-full bg-green-100">
-          <CheckCircle2 className="size-8 text-green-600" />
+      <div className="rounded-xl bg-card p-8 shadow-sm text-center">
+        <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-full bg-primary/10">
+          <CheckCircle2 className="size-8 text-primary" />
         </div>
         <h2 className="text-xl font-semibold">Agreement Signed</h2>
-        <p className="mt-2 text-gray-600">
+        <p className="mt-2 text-muted-foreground">
           Thank you, {name}. Your signed agreement has been recorded.
         </p>
-        <p className="mt-1 text-sm text-gray-500">
+        <p className="mt-1 text-sm text-muted-foreground">
           {new Date().toLocaleString("en-US", {
             month: "long",
             day: "numeric",
@@ -67,9 +67,9 @@ export function SigningForm({ agreementId, signingToken }: SigningFormProps) {
   }
 
   return (
-    <div className="rounded-xl bg-white p-6 shadow-sm sm:p-8">
+    <div className="rounded-xl bg-card p-6 shadow-sm sm:p-8">
       <h2 className="text-lg font-semibold">Sign Agreement</h2>
-      <p className="mt-1 text-sm text-gray-600">
+      <p className="mt-1 text-sm text-muted-foreground">
         Type your full name below to sign this agreement electronically.
       </p>
 
@@ -77,7 +77,7 @@ export function SigningForm({ agreementId, signingToken }: SigningFormProps) {
         <div>
           <label
             htmlFor="sig-name"
-            className="block text-sm font-medium text-gray-700"
+            className="block text-sm font-medium text-foreground"
           >
             Full Legal Name
           </label>
@@ -86,13 +86,13 @@ export function SigningForm({ agreementId, signingToken }: SigningFormProps) {
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 text-lg shadow-sm focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
+            className="mt-1 block w-full rounded-lg border border-border px-3 py-2 text-lg shadow-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
             placeholder="John Smith"
           />
           {name.trim() && (
             <p
-              className="mt-2 text-2xl italic text-gray-800"
-              style={{ fontFamily: "'Brush Script MT', cursive" }}
+              className="mt-2 text-2xl italic text-foreground"
+              style={{ fontFamily: "var(--font-signature), cursive" }}
             >
               {name}
             </p>
@@ -104,9 +104,9 @@ export function SigningForm({ agreementId, signingToken }: SigningFormProps) {
             type="checkbox"
             checked={agreed}
             onChange={(e) => setAgreed(e.target.checked)}
-            className="mt-0.5 size-4 rounded border-gray-300 text-green-600 focus:ring-green-500"
+            className="mt-0.5 size-4 rounded border-border text-primary focus:ring-primary"
           />
-          <span className="text-sm text-gray-700">
+          <span className="text-sm text-foreground">
             I have read and agree to the terms of this service agreement. I
             understand that typing my name above constitutes a legally binding
             electronic signature.
@@ -120,7 +120,7 @@ export function SigningForm({ agreementId, signingToken }: SigningFormProps) {
         <button
           onClick={handleSign}
           disabled={signing || !name.trim() || !agreed}
-          className="w-full rounded-lg bg-green-600 px-4 py-3 text-sm font-semibold text-white shadow-sm hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+          className="w-full rounded-lg bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground shadow-sm hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
         >
           {signing ? (
             <Loader2 className="size-4 motion-safe:animate-spin" />
@@ -130,7 +130,7 @@ export function SigningForm({ agreementId, signingToken }: SigningFormProps) {
           Sign Agreement
         </button>
 
-        <p className="text-center text-xs text-gray-500">
+        <p className="text-center text-xs text-muted-foreground">
           Your signature, IP address, and timestamp will be recorded for
           verification purposes.
         </p>

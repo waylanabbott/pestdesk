@@ -31,25 +31,30 @@ export default async function PayPage({
   const isPaid = invoice.status === "paid" || amountDue <= 0;
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-muted/40">
       <div className="mx-auto max-w-lg px-4 py-8">
         <div className="mb-6 text-center">
-          <h1 className="text-lg font-semibold text-gray-900">
+          <div className="mx-auto mb-3 flex size-12 items-center justify-center rounded-full bg-primary/10">
+            <span className="text-lg font-bold text-primary">
+              {company.name.charAt(0).toUpperCase()}
+            </span>
+          </div>
+          <h1 className="text-lg font-semibold text-foreground">
             {company.name}
           </h1>
           {company.phone && (
-            <p className="text-sm text-gray-500">{company.phone}</p>
+            <p className="text-sm text-muted-foreground">{company.phone}</p>
           )}
         </div>
 
-        <div className="rounded-lg border bg-white shadow-sm">
+        <div className="rounded-lg border border-border bg-card shadow-sm">
           <div className="border-b px-6 py-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-gray-500">
+                <p className="text-sm text-muted-foreground">
                   Invoice {invoice.invoice_number}
                 </p>
-                <p className="text-sm text-gray-500">
+                <p className="text-sm text-muted-foreground">
                   {customer.first_name} {customer.last_name}
                 </p>
               </div>
@@ -57,7 +62,7 @@ export default async function PayPage({
                 <p className="text-2xl font-bold">
                   ${amountDue.toFixed(2)}
                 </p>
-                <p className="text-xs text-gray-500">
+                <p className="text-xs text-muted-foreground">
                   {isPaid ? "Paid" : "Amount Due"}
                 </p>
               </div>
@@ -70,7 +75,7 @@ export default async function PayPage({
                 key={i}
                 className="flex items-center justify-between text-sm"
               >
-                <span className="text-gray-700">{item.description}</span>
+                <span className="text-foreground">{item.description}</span>
                 <span className="font-medium">
                   ${(item.unit_price * item.quantity).toFixed(2)}
                 </span>
@@ -78,12 +83,12 @@ export default async function PayPage({
             ))}
 
             <div className="border-t pt-2 mt-2 space-y-1">
-              <div className="flex justify-between text-sm text-gray-500">
+              <div className="flex justify-between text-sm text-muted-foreground">
                 <span>Subtotal</span>
                 <span>${invoice.subtotal.toFixed(2)}</span>
               </div>
               {invoice.tax_amount > 0 && (
-                <div className="flex justify-between text-sm text-gray-500">
+                <div className="flex justify-between text-sm text-muted-foreground">
                   <span>
                     Tax ({(invoice.tax_rate * 100).toFixed(1)}%)
                   </span>
@@ -95,7 +100,7 @@ export default async function PayPage({
                 <span>${invoice.total.toFixed(2)}</span>
               </div>
               {invoice.amount_paid > 0 && (
-                <div className="flex justify-between text-sm text-green-600">
+                <div className="flex justify-between text-sm text-primary">
                   <span>Paid</span>
                   <span>-${invoice.amount_paid.toFixed(2)}</span>
                 </div>
@@ -105,10 +110,10 @@ export default async function PayPage({
 
           <div className="border-t px-6 py-4">
             {isPaid ? (
-              <div className="flex flex-col items-center gap-2 py-4 text-green-600">
+              <div className="flex flex-col items-center gap-2 py-4 text-primary">
                 <CheckCircle2 className="size-8" />
                 <p className="font-medium">Payment Received</p>
-                <p className="text-sm text-gray-500">
+                <p className="text-sm text-muted-foreground">
                   Thank you for your payment!
                 </p>
               </div>
@@ -123,7 +128,7 @@ export default async function PayPage({
           </div>
         </div>
 
-        <p className="mt-4 text-center text-xs text-gray-400">
+        <p className="mt-4 text-center text-xs text-muted-foreground">
           Powered by PestDesk
         </p>
       </div>

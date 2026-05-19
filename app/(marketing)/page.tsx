@@ -19,7 +19,7 @@ export default async function LandingPage() {
     <>
       {/* Hero */}
       <section className="relative overflow-hidden">
-        <div className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-green-50 via-background to-background" />
+        <div className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-primary/5 via-background to-background" />
         <div className="mx-auto max-w-5xl px-4 pb-20 pt-24 text-center sm:pb-28 sm:pt-32">
           <Badge variant="secondary" className="mb-6 text-sm font-normal">
             Built for pest control companies
@@ -27,7 +27,7 @@ export default async function LandingPage() {
           <h1 className="text-4xl font-bold tracking-tight sm:text-5xl lg:text-6xl">
             Your AI front desk.
             <br />
-            <span className="text-green-600">Always on. Always booking.</span>
+            <span className="text-primary">Always on. Always booking.</span>
           </h1>
           <p className="mx-auto mt-6 max-w-2xl text-lg text-muted-foreground">
             PestDesk answers your website visitors and phone calls with AI —
@@ -123,7 +123,7 @@ export default async function LandingPage() {
               },
             ].map((item) => (
               <div key={item.step} className="text-center">
-                <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-green-600 text-sm font-bold text-white">
+                <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground">
                   {item.step}
                 </div>
                 <h3 className="mt-4 font-semibold">{item.title}</h3>
@@ -201,7 +201,7 @@ export default async function LandingPage() {
             ].map((feature) => (
               <Card key={feature.title} className="border bg-background">
                 <CardContent className="pt-6">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-green-100 text-green-700">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
                     {feature.icon}
                   </div>
                   <h3 className="mt-4 font-semibold">{feature.title}</h3>
@@ -253,11 +253,11 @@ export default async function LandingPage() {
                 </p>
               </CardContent>
             </Card>
-            <Card className="text-left border-green-600 shadow-md">
+            <Card className="text-left border-primary shadow-md">
               <CardContent className="pt-6">
                 <div className="flex items-center justify-between">
                   <p className="text-sm font-medium text-muted-foreground">Pro</p>
-                  <Badge className="bg-green-600 text-white hover:bg-green-700">Popular</Badge>
+                  <Badge>Popular</Badge>
                 </div>
                 <p className="mt-1 text-3xl font-bold">
                   $199<span className="text-base font-normal text-muted-foreground">/mo</span>

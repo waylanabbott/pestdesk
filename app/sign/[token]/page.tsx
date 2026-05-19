@@ -20,7 +20,7 @@ export default async function SignPage({
 
   if (!agreement) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-gray-50">
+      <div className="flex min-h-screen items-center justify-center bg-muted/40">
         <div className="text-center">
           <h1 className="text-2xl font-semibold">Agreement Not Found</h1>
           <p className="mt-2 text-muted-foreground">
@@ -37,11 +37,11 @@ export default async function SignPage({
 
   if (agreement.status === "signed") {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-gray-50">
-        <div className="mx-auto max-w-lg rounded-xl bg-white p-8 shadow-sm text-center">
-          <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-full bg-green-100">
+      <div className="flex min-h-screen items-center justify-center bg-muted/40">
+        <div className="mx-auto max-w-lg rounded-xl bg-card p-8 shadow-sm text-center">
+          <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-full bg-primary/10">
             <svg
-              className="size-8 text-green-600"
+              className="size-8 text-primary"
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
@@ -70,9 +70,22 @@ export default async function SignPage({
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 py-8">
+    <div className="min-h-screen bg-muted/40 py-8">
       <div className="mx-auto max-w-3xl px-4">
         <div className="mb-6 text-center">
+          {company?.logo_url ? (
+            <img
+              src={company.logo_url}
+              alt={company.name}
+              className="mx-auto mb-3 size-12 rounded-full bg-white object-contain p-1 ring-1 ring-border"
+            />
+          ) : company?.name ? (
+            <div className="mx-auto mb-3 flex size-12 items-center justify-center rounded-full bg-primary/10">
+              <span className="text-lg font-bold text-primary">
+                {company.name.charAt(0).toUpperCase()}
+              </span>
+            </div>
+          ) : null}
           {company?.name && (
             <h2 className="text-lg font-medium text-muted-foreground">
               {company.name}
@@ -81,7 +94,7 @@ export default async function SignPage({
           <h1 className="text-2xl font-semibold">{agreement.title}</h1>
         </div>
 
-        <div className="rounded-xl bg-white p-6 shadow-sm sm:p-8">
+        <div className="rounded-xl bg-card p-6 shadow-sm sm:p-8">
           <SafeHtml
             html={agreement.body_html}
             className="prose prose-sm max-w-none whitespace-pre-wrap"

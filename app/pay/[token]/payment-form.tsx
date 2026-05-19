@@ -45,10 +45,10 @@ function CheckoutForm({ amount }: { amount: number }) {
 
   if (paid) {
     return (
-      <div className="flex flex-col items-center gap-2 py-4 text-green-600">
+      <div className="flex flex-col items-center gap-2 py-4 text-primary">
         <CheckCircle2 className="size-8" />
         <p className="font-medium">Payment Successful!</p>
-        <p className="text-sm text-gray-500">Thank you for your payment.</p>
+        <p className="text-sm text-muted-foreground">Thank you for your payment.</p>
       </div>
     );
   }
@@ -62,7 +62,7 @@ function CheckoutForm({ amount }: { amount: number }) {
       <button
         type="submit"
         disabled={processing || !stripe}
-        className="w-full rounded-md bg-black px-4 py-3 text-sm font-medium text-white hover:bg-gray-800 disabled:opacity-50"
+        className="w-full rounded-md bg-primary px-4 py-3 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
       >
         {processing ? (
           <span className="flex items-center justify-center gap-2">
@@ -121,7 +121,7 @@ export function PaymentForm({
 
   if (!stripePromise) {
     return (
-      <p className="text-sm text-gray-500 text-center py-4">
+      <p className="text-sm text-muted-foreground text-center py-4">
         Online payments are not available at this time. Please contact{" "}
         {companyName} directly.
       </p>
@@ -135,7 +135,7 @@ export function PaymentForm({
         <button
           onClick={initPayment}
           disabled={loading}
-          className="w-full rounded-md bg-black px-4 py-3 text-sm font-medium text-white hover:bg-gray-800 disabled:opacity-50"
+          className="w-full rounded-md bg-primary px-4 py-3 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
         >
           {loading ? (
             <span className="flex items-center justify-center gap-2">

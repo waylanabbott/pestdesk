@@ -38,12 +38,17 @@ export default async function PortalPage({
     .reduce((sum, inv) => sum + (inv.total - (inv.amount_paid ?? 0)), 0);
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-muted/40">
       <div className="mx-auto max-w-2xl px-4 py-8">
         <div className="mb-6 text-center">
-          <h1 className="text-lg font-semibold text-gray-900">{company.name}</h1>
+          <div className="mx-auto mb-3 flex size-12 items-center justify-center rounded-full bg-primary/10">
+            <span className="text-lg font-bold text-primary">
+              {company.name.charAt(0).toUpperCase()}
+            </span>
+          </div>
+          <h1 className="text-lg font-semibold text-foreground">{company.name}</h1>
           {company.phone && (
-            <p className="text-sm text-gray-500">{company.phone}</p>
+            <p className="text-sm text-muted-foreground">{company.phone}</p>
           )}
         </div>
 
@@ -76,7 +81,7 @@ export default async function PortalPage({
           stripeEnabled={!!company.stripe_connect_account_id && company.stripe_connect_charges_enabled}
         />
 
-        <p className="mt-6 text-center text-xs text-gray-400">
+        <p className="mt-6 text-center text-xs text-muted-foreground">
           Powered by PestDesk
         </p>
       </div>

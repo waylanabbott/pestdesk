@@ -51,8 +51,8 @@ export function LeadsChart({ data }: { data: LeadsByDay[] }) {
             <AreaChart data={data}>
               <defs>
                 <linearGradient id="leadGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#22c55e" stopOpacity={0.3} />
-                  <stop offset="100%" stopColor="#22c55e" stopOpacity={0} />
+                  <stop offset="0%" stopColor="#2D8B52" stopOpacity={0.3} />
+                  <stop offset="100%" stopColor="#2D8B52" stopOpacity={0} />
                 </linearGradient>
               </defs>
               <CartesianGrid
@@ -84,7 +84,7 @@ export function LeadsChart({ data }: { data: LeadsByDay[] }) {
               <Area
                 type="monotone"
                 dataKey="count"
-                stroke="#22c55e"
+                stroke="#2D8B52"
                 strokeWidth={2}
                 fill="url(#leadGrad)"
                 name="Leads"

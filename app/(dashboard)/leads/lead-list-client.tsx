@@ -62,11 +62,11 @@ export function LeadListClient({ leads: initialLeads, companyId }: LeadListClien
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-semibold">Leads</h1>
-        <span className="text-xs text-muted-foreground">
-          {leads.length} total
-        </span>
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">Leads</h1>
+        <p className="text-sm text-muted-foreground">
+          {leads.length} total leads across all stages
+        </p>
       </div>
 
       <div className="relative">

@@ -15,7 +15,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
-  ArrowLeft,
+  ChevronRight,
   Send,
   CreditCard,
   Trash2,
@@ -183,25 +183,27 @@ export function InvoiceDetailClient({
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
+      {/* Breadcrumb */}
+      <nav className="flex items-center gap-1.5 text-sm text-muted-foreground">
+        <Link href="/invoices" className="hover:text-foreground transition-colors">Invoices</Link>
+        <ChevronRight className="size-3.5" />
+        <span className="font-medium text-foreground">{invoice.invoice_number}</span>
+      </nav>
+
       {/* Header */}
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <Link href="/invoices" className="text-muted-foreground hover:text-foreground">
-            <ArrowLeft className="size-5" />
-          </Link>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-2xl font-semibold">{invoice.invoice_number}</h1>
-              <Badge className={cfg.color}>{cfg.label}</Badge>
-            </div>
-            <p className="text-sm text-muted-foreground">
-              Created {new Date(invoice.created_at).toLocaleDateString("en-US", {
-                month: "long",
-                day: "numeric",
-                year: "numeric",
-              })}
-            </p>
+        <div>
+          <div className="flex items-center gap-2">
+            <h1 className="text-2xl font-semibold tracking-tight">{invoice.invoice_number}</h1>
+            <Badge className={cfg.color}>{cfg.label}</Badge>
           </div>
+          <p className="text-sm text-muted-foreground">
+            Created {new Date(invoice.created_at).toLocaleDateString("en-US", {
+              month: "long",
+              day: "numeric",
+              year: "numeric",
+            })}
+          </p>
         </div>
 
         <div className="flex items-center gap-2">

@@ -127,18 +127,20 @@ export default function DashboardLayout({
 
       {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r bg-background transition-transform lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r bg-card transition-transform lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        <div className="flex h-14 items-center gap-2 px-4">
-          <Bug className="size-5 text-primary" />
-          <span className="text-lg font-semibold tracking-tight">
+        <div className="flex h-14 items-center gap-2.5 px-5">
+          <div className="flex size-8 items-center justify-center rounded-lg bg-primary">
+            <Bug className="size-4 text-primary-foreground" />
+          </div>
+          <span className="text-lg font-bold tracking-tight">
             PestDesk
           </span>
           <button
             aria-label="Close navigation menu"
-            className="ml-auto lg:hidden"
+            className="ml-auto rounded-md p-1 hover:bg-muted lg:hidden"
             onClick={() => setSidebarOpen(false)}
           >
             <X className="size-5" />
@@ -146,33 +148,32 @@ export default function DashboardLayout({
         </div>
 
         {companyName && (
-          <>
-            <Separator />
-            <div className="flex items-center gap-3 px-4 py-3">
-              {logoUrl ? (
-                <img
-                  src={logoUrl}
-                  alt={companyName}
-                  className="size-9 shrink-0 rounded-full bg-white object-contain p-1 ring-1 ring-border"
-                />
-              ) : (
-                <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary">
-                  {companyName.charAt(0).toUpperCase()}
-                </div>
-              )}
-              <div className="min-w-0">
-                <p className="truncate text-sm font-medium">{companyName}</p>
-                {impersonating && (
-                  <p className="truncate text-xs text-foreground">Viewing as client</p>
-                )}
+          <div className="mx-3 mt-1 mb-2 flex items-center gap-3 rounded-lg bg-muted/60 px-3 py-2.5">
+            {logoUrl ? (
+              <img
+                src={logoUrl}
+                alt={companyName}
+                className="size-8 shrink-0 rounded-lg bg-white object-contain p-0.5 ring-1 ring-border"
+              />
+            ) : (
+              <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-xs font-bold text-primary">
+                {companyName.charAt(0).toUpperCase()}
               </div>
+            )}
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold">{companyName}</p>
+              {impersonating ? (
+                <p className="truncate text-[11px] text-muted-foreground">Viewing as client</p>
+              ) : (
+                <p className="truncate text-[11px] text-muted-foreground">Business account</p>
+              )}
             </div>
-          </>
+          </div>
         )}
 
-        <Separator />
+        <Separator className="mx-3" />
 
-        <nav className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-4">
+        <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-3 py-3">
           {navItems.map((item) => {
             const isActive = pathname.startsWith(item.href);
             return (
@@ -180,13 +181,13 @@ export default function DashboardLayout({
                 key={item.href}
                 href={item.href}
                 onClick={() => setSidebarOpen(false)}
-                className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                className={`group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-all ${
                   isActive
-                    ? "bg-primary/10 text-primary"
+                    ? "bg-primary text-primary-foreground shadow-sm"
                     : "text-muted-foreground hover:bg-muted hover:text-foreground"
                 }`}
               >
-                <item.icon className="size-4" />
+                <item.icon className={`size-4 ${isActive ? "" : "group-hover:text-foreground"}`} />
                 {item.label}
               </Link>
             );
@@ -201,13 +202,13 @@ export default function DashboardLayout({
                     key={item.href}
                     href={item.href}
                     onClick={() => setSidebarOpen(false)}
-                    className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                    className={`group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-all ${
                       isActive
-                        ? "bg-primary/10 text-primary"
+                        ? "bg-primary text-primary-foreground shadow-sm"
                         : "text-muted-foreground hover:bg-muted hover:text-foreground"
                     }`}
                   >
-                    <item.icon className="size-4" />
+                    <item.icon className={`size-4 ${isActive ? "" : "group-hover:text-foreground"}`} />
                     {item.label}
                   </Link>
                 );
@@ -216,11 +217,12 @@ export default function DashboardLayout({
           )}
         </nav>
 
-        <div className="mt-auto border-t px-3 py-4">
+        <div className="mt-auto px-3 py-3">
+          <Separator className="mb-3" />
           <Button
             variant="ghost"
             size="sm"
-            className="w-full justify-start gap-3 text-muted-foreground"
+            className="w-full justify-start gap-3 text-muted-foreground hover:text-foreground"
             onClick={handleSignOut}
           >
             <LogOut className="size-4" />
@@ -270,7 +272,7 @@ export default function DashboardLayout({
           </div>
         )}
 
-        <main className="flex-1 overflow-y-auto p-4 lg:p-6">{children}</main>
+        <main className="flex-1 overflow-y-auto bg-muted/30 p-4 lg:p-6">{children}</main>
       </div>
     </div>
   );

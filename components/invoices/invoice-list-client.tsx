@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import {
   FileText,
   Send,
@@ -119,7 +120,7 @@ export function InvoiceListClient({ invoices }: { invoices: Invoice[] }) {
 
       {/* Summary cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card className="relative overflow-hidden">
+        <Card className="relative overflow-hidden transition-shadow hover:shadow-md">
           <div className="absolute inset-y-0 left-0 w-1 bg-blue-500" />
           <CardHeader className="flex flex-row items-center justify-between pb-1">
             <CardTitle className="text-sm font-medium text-muted-foreground">Outstanding</CardTitle>
@@ -130,7 +131,7 @@ export function InvoiceListClient({ invoices }: { invoices: Invoice[] }) {
           </CardContent>
         </Card>
 
-        <Card className="relative overflow-hidden">
+        <Card className="relative overflow-hidden transition-shadow hover:shadow-md">
           <div className="absolute inset-y-0 left-0 w-1 bg-green-500" />
           <CardHeader className="flex flex-row items-center justify-between pb-1">
             <CardTitle className="text-sm font-medium text-muted-foreground">Collected</CardTitle>
@@ -141,7 +142,7 @@ export function InvoiceListClient({ invoices }: { invoices: Invoice[] }) {
           </CardContent>
         </Card>
 
-        <Card className="relative overflow-hidden">
+        <Card className="relative overflow-hidden transition-shadow hover:shadow-md">
           <div className="absolute inset-y-0 left-0 w-1 bg-gray-400" />
           <CardHeader className="flex flex-row items-center justify-between pb-1">
             <CardTitle className="text-sm font-medium text-muted-foreground">Drafts</CardTitle>
@@ -152,7 +153,7 @@ export function InvoiceListClient({ invoices }: { invoices: Invoice[] }) {
           </CardContent>
         </Card>
 
-        <Card className="relative overflow-hidden">
+        <Card className="relative overflow-hidden transition-shadow hover:shadow-md">
           <div className="absolute inset-y-0 left-0 w-1 bg-red-500" />
           <CardHeader className="flex flex-row items-center justify-between pb-1">
             <CardTitle className="text-sm font-medium text-muted-foreground">Overdue</CardTitle>
@@ -165,26 +166,20 @@ export function InvoiceListClient({ invoices }: { invoices: Invoice[] }) {
       </div>
 
       {/* Tab filters */}
-      <div className="flex gap-1 rounded-lg border bg-muted/50 p-1">
-        {tabs.map((tab) => (
-          <button
-            key={tab}
-            onClick={() => setActiveTab(tab)}
-            className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
-              activeTab === tab
-                ? "bg-background text-foreground shadow-sm"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            {tab.charAt(0).toUpperCase() + tab.slice(1)}
-            {tab !== "all" && (
-              <span className="ml-1.5 text-xs text-muted-foreground">
-                {invoices.filter((i) => i.status === tab).length}
-              </span>
-            )}
-          </button>
-        ))}
-      </div>
+      <Tabs value={activeTab} onValueChange={setActiveTab}>
+        <TabsList variant="line">
+          {tabs.map((tab) => (
+            <TabsTrigger key={tab} value={tab}>
+              {tab.charAt(0).toUpperCase() + tab.slice(1)}
+              {tab !== "all" && (
+                <span className="ml-1.5 text-xs text-muted-foreground">
+                  {invoices.filter((i) => i.status === tab).length}
+                </span>
+              )}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
 
       {/* Invoice table */}
       {filtered.length === 0 ? (
@@ -204,7 +199,7 @@ export function InvoiceListClient({ invoices }: { invoices: Invoice[] }) {
             <div className="overflow-x-auto">
               <table className="w-full">
                 <thead>
-                  <tr className="border-b text-left text-xs font-medium text-muted-foreground">
+                  <tr className="border-b text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">
                     <th className="px-4 py-3">Invoice</th>
                     <th className="px-4 py-3">Customer</th>
                     <th className="px-4 py-3">Status</th>

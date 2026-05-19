@@ -126,10 +126,15 @@ export function CustomerListClient({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-xl font-semibold">Customers</h1>
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Customers</h1>
+          <p className="text-sm text-muted-foreground">
+            Manage your customer base and service plans
+          </p>
+        </div>
         <Link href="/customers/new">
-          <Button size="sm">
-            <Plus className="mr-1.5 size-4" />
+          <Button size="sm" className="gap-1.5">
+            <Plus className="size-4" />
             Add Customer
           </Button>
         </Link>
@@ -182,7 +187,7 @@ export function CustomerListClient({
                 {filtered.map((c) => {
                   const plan = activePlan(c);
                   return (
-                    <Card key={c.id} className="transition-colors hover:bg-muted/50">
+                    <Card key={c.id} className="transition-all hover:bg-muted/50 hover:shadow-sm">
                       <CardContent className="flex items-center justify-between gap-4">
                         <Link href={`/customers/${c.id}`} className="flex flex-col gap-1 min-w-0 flex-1 cursor-pointer">
                           <div className="flex items-center gap-2">

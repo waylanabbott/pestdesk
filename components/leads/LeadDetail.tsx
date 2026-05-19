@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useCallback } from "react";
+import Link from "next/link";
 import {
   User,
   Phone,
@@ -17,6 +18,7 @@ import {
   Send,
   Loader2,
   CheckCircle2,
+  ChevronRight,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -144,6 +146,13 @@ export function LeadDetail({ lead, messages, appointments }: LeadDetailProps) {
 
   return (
     <div className="flex flex-col gap-6">
+      {/* Breadcrumb */}
+      <nav className="flex items-center gap-1.5 text-sm text-muted-foreground">
+        <Link href="/leads" className="hover:text-foreground transition-colors">Leads</Link>
+        <ChevronRight className="size-3.5" />
+        <span className="font-medium text-foreground">{lead.homeowner_name || "Lead"}</span>
+      </nav>
+
       {/* Lead Info */}
       <Card>
         <CardHeader>

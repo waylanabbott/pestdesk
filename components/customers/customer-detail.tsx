@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  ArrowLeft,
+  ChevronRight,
   Save,
   Plus,
   CreditCard,
@@ -310,13 +310,14 @@ export function CustomerDetail({
 
   return (
     <div className="space-y-6">
+      <nav className="flex items-center gap-1.5 text-sm text-muted-foreground">
+        <Link href="/customers" className="hover:text-foreground transition-colors">Customers</Link>
+        <ChevronRight className="size-3.5" />
+        <span className="font-medium text-foreground">{customer.first_name} {customer.last_name}</span>
+      </nav>
+
       <div className="flex items-center gap-3">
-        <Link href="/customers">
-          <Button variant="ghost" size="sm">
-            <ArrowLeft className="mr-1 size-4" /> Back
-          </Button>
-        </Link>
-        <h1 className="text-xl font-semibold">
+        <h1 className="text-2xl font-semibold tracking-tight">
           {customer.first_name} {customer.last_name}
         </h1>
         <Badge className={statusColor(customer.status)}>

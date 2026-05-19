@@ -311,7 +311,7 @@ export default async function DashboardPage() {
 
       {/* Stat cards — 2 rows of 3 */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <Card className="relative overflow-hidden">
+        <Card className="relative overflow-hidden transition-shadow hover:shadow-md">
           <div className="absolute inset-y-0 left-0 w-1 bg-indigo-500" />
           <CardHeader className="flex flex-row items-center justify-between pb-1">
             <CardTitle className="text-sm font-medium text-muted-foreground">
@@ -335,7 +335,7 @@ export default async function DashboardPage() {
           </CardContent>
         </Card>
 
-        <Card className="relative overflow-hidden">
+        <Card className="relative overflow-hidden transition-shadow hover:shadow-md">
           <div className="absolute inset-y-0 left-0 w-1 bg-green-500" />
           <CardHeader className="flex flex-row items-center justify-between pb-1">
             <CardTitle className="text-sm font-medium text-muted-foreground">
@@ -356,7 +356,7 @@ export default async function DashboardPage() {
           </CardContent>
         </Card>
 
-        <Card className="relative overflow-hidden">
+        <Card className="relative overflow-hidden transition-shadow hover:shadow-md">
           <div className="absolute inset-y-0 left-0 w-1 bg-red-500" />
           <CardHeader className="flex flex-row items-center justify-between pb-1">
             <CardTitle className="text-sm font-medium text-muted-foreground">
@@ -379,7 +379,7 @@ export default async function DashboardPage() {
           </CardContent>
         </Card>
 
-        <Card className="relative overflow-hidden">
+        <Card className="relative overflow-hidden transition-shadow hover:shadow-md">
           <div className="absolute inset-y-0 left-0 w-1 bg-amber-500" />
           <CardHeader className="flex flex-row items-center justify-between pb-1">
             <CardTitle className="text-sm font-medium text-muted-foreground">
@@ -400,7 +400,7 @@ export default async function DashboardPage() {
           </CardContent>
         </Card>
 
-        <Card className="relative overflow-hidden">
+        <Card className="relative overflow-hidden transition-shadow hover:shadow-md">
           <div className="absolute inset-y-0 left-0 w-1 bg-violet-500" />
           <CardHeader className="flex flex-row items-center justify-between pb-1">
             <CardTitle className="text-sm font-medium text-muted-foreground">
@@ -418,7 +418,7 @@ export default async function DashboardPage() {
           </CardContent>
         </Card>
 
-        <Card className="relative overflow-hidden">
+        <Card className="relative overflow-hidden transition-shadow hover:shadow-md">
           <div className="absolute inset-y-0 left-0 w-1 bg-rose-500" />
           <CardHeader className="flex flex-row items-center justify-between pb-1">
             <CardTitle className="text-sm font-medium text-muted-foreground">

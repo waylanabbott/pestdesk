@@ -2,6 +2,7 @@
 
 import { useState, useCallback } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   User,
   Phone,
@@ -19,12 +20,15 @@ import {
   Loader2,
   CheckCircle2,
   ChevronRight,
+  CalendarPlus,
+  MessageSquare,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectTrigger,
@@ -34,6 +38,7 @@ import {
 } from "@/components/ui/select";
 import { ChatMessage } from "@/components/chat/ChatMessage";
 import { LeadStatusBadge } from "./LeadStatusBadge";
+import { cn } from "@/lib/utils";
 import type { Lead } from "./LeadCard";
 
 interface Message {
@@ -71,28 +76,92 @@ const STATUSES = [
   { value: "lost", label: "Lost" },
 ];
 
-function InfoRow({
+const TIME_STARTS = ["7:00 AM", "8:00 AM", "9:00 AM", "10:00 AM", "11:00 AM", "12:00 PM", "1:00 PM", "2:00 PM", "3:00 PM", "4:00 PM", "5:00 PM"];
+const TIME_ENDS = ["8:00 AM", "9:00 AM", "10:00 AM", "11:00 AM", "12:00 PM", "1:00 PM", "2:00 PM", "3:00 PM", "4:00 PM", "5:00 PM", "6:00 PM"];
+
+const initialsColors = [
+  "bg-blue-100 text-blue-700 ring-blue-200",
+  "bg-purple-100 text-purple-700 ring-purple-200",
+  "bg-green-100 text-green-700 ring-green-200",
+  "bg-orange-100 text-orange-700 ring-orange-200",
+  "bg-pink-100 text-pink-700 ring-pink-200",
+  "bg-cyan-100 text-cyan-700 ring-cyan-200",
+];
+
+function getInitials(name: string | null): string {
+  if (!name) return "?";
+  const parts = name.trim().split(/\s+/);
+  if (parts.length >= 2) return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  return parts[0][0]?.toUpperCase() ?? "?";
+}
+
+function getInitialsColor(name: string | null): string {
+  if (!name) return initialsColors[0];
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash);
+  return initialsColors[Math.abs(hash) % initialsColors.length];
+}
+
+function timeAgo(dateStr: string): string {
+  const now = Date.now();
+  const then = new Date(dateStr).getTime();
+  const seconds = Math.floor((now - then) / 1000);
+  if (seconds < 60) return "just now";
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days}d ago`;
+  return new Date(dateStr).toLocaleDateString();
+}
+
+function InfoItem({
   icon: Icon,
   label,
   value,
+  href,
 }: {
   icon: React.ComponentType<{ className?: string }>;
   label: string;
   value: string | null | undefined;
+  href?: string;
 }) {
   if (!value) return null;
+  const content = href ? (
+    <a href={href} className="font-medium text-primary hover:underline">{value}</a>
+  ) : (
+    <span className="font-medium">{value}</span>
+  );
+
   return (
-    <div className="flex items-center gap-2 text-sm">
-      <Icon className="size-4 shrink-0 text-muted-foreground" />
-      <span className="text-muted-foreground">{label}:</span>
-      <span className="font-medium">{value}</span>
+    <div className="flex items-start gap-2.5 text-sm">
+      <div className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md bg-muted/70">
+        <Icon className="size-3.5 text-muted-foreground" />
+      </div>
+      <div className="flex flex-col">
+        <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground/70">{label}</span>
+        {content}
+      </div>
     </div>
   );
 }
 
 export function LeadDetail({ lead, messages, appointments }: LeadDetailProps) {
+  const router = useRouter();
   const [status, setStatus] = useState(lead.status);
   const [updating, setUpdating] = useState(false);
+
+  const [bookingDate, setBookingDate] = useState("");
+  const [bookingTimeStart, setBookingTimeStart] = useState("9:00 AM");
+  const [bookingTimeEnd, setBookingTimeEnd] = useState("11:00 AM");
+  const [converting, setConverting] = useState(false);
+  const [convertResult, setConvertResult] = useState<{
+    success: boolean;
+    customer_id?: string;
+    error?: string;
+  } | null>(null);
+
   const [sendingContract, setSendingContract] = useState(false);
   const [contractResult, setContractResult] = useState<{
     sent: boolean;
@@ -122,6 +191,35 @@ export function LeadDetail({ lead, messages, appointments }: LeadDetailProps) {
     [lead.id]
   );
 
+  async function handleConvertAndBook() {
+    if (!bookingDate) return;
+    setConverting(true);
+    setConvertResult(null);
+    try {
+      const timeSlot = `${bookingTimeStart} - ${bookingTimeEnd}`;
+      const res = await fetch(`/api/leads/${lead.id}/convert-and-book`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          scheduled_date: bookingDate,
+          scheduled_time_slot: timeSlot,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setConvertResult({ success: true, customer_id: data.customer_id });
+        setStatus("booked");
+        router.refresh();
+      } else {
+        setConvertResult({ success: false, error: data.error });
+      }
+    } catch {
+      setConvertResult({ success: false, error: "Failed to convert" });
+    } finally {
+      setConverting(false);
+    }
+  }
+
   async function handleSendContract() {
     setSendingContract(true);
     setContractResult(null);
@@ -144,263 +242,422 @@ export function LeadDetail({ lead, messages, appointments }: LeadDetailProps) {
     }
   }
 
+  const lastMessage = messages.length > 0 ? messages[messages.length - 1] : null;
+
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       {/* Breadcrumb */}
       <nav className="flex items-center gap-1.5 text-sm text-muted-foreground">
-        <Link href="/leads" className="hover:text-foreground transition-colors">Leads</Link>
+        <Link href="/leads" className="hover:text-foreground transition-colors">
+          Leads
+        </Link>
         <ChevronRight className="size-3.5" />
-        <span className="font-medium text-foreground">{lead.homeowner_name || "Lead"}</span>
+        <span className="font-medium text-foreground">
+          {lead.homeowner_name || "Lead"}
+        </span>
       </nav>
 
-      {/* Lead Info */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <CardTitle className="flex items-center gap-2">
+      {/* Header — avatar, name, status, meta */}
+      <div className="flex items-start gap-4">
+        <div
+          className={cn(
+            "flex size-14 shrink-0 items-center justify-center rounded-full text-lg font-bold ring-2",
+            getInitialsColor(lead.homeowner_name)
+          )}
+        >
+          {getInitials(lead.homeowner_name)}
+        </div>
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-3 flex-wrap">
+            <h1 className="text-xl font-semibold tracking-tight">
               {lead.homeowner_name || "Unknown Lead"}
-              <LeadStatusBadge status={status} />
-            </CardTitle>
-
-            <Select
-              value={status}
-              onValueChange={handleStatusChange}
-              disabled={updating}
-            >
-              <SelectTrigger className="w-[160px]">
-                <SelectValue placeholder="Change status">
-                  {STATUSES.find((s) => s.value === status)?.label ?? status}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {STATUSES.map((s) => (
-                  <SelectItem key={s.value} value={s.value}>
-                    {s.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </CardHeader>
-
-        <CardContent>
-          <div className="grid gap-2 sm:grid-cols-2">
-            <InfoRow icon={User} label="Name" value={lead.homeowner_name} />
-            <InfoRow icon={Phone} label="Phone" value={lead.homeowner_phone} />
-            <InfoRow icon={Mail} label="Email" value={lead.homeowner_email} />
-            <InfoRow icon={MapPin} label="Address" value={lead.address} />
-            <InfoRow icon={Bug} label="Pest" value={lead.pest_type} />
-            <InfoRow
-              icon={AlertTriangle}
-              label="Severity"
-              value={lead.severity}
-            />
-            <InfoRow
-              icon={DollarSign}
-              label="Quoted"
-              value={
-                lead.quoted_price != null ? `$${lead.quoted_price}` : null
-              }
-            />
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Booking Info */}
-      {lead.booked_at && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Booking</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex flex-col gap-2">
-              <InfoRow
-                icon={CalendarDays}
-                label="Booked"
-                value={new Date(lead.booked_at).toLocaleDateString("en-US", {
-                  weekday: "short",
-                  month: "short",
-                  day: "numeric",
-                  year: "numeric",
-                  hour: "numeric",
-                  minute: "2-digit",
-                })}
-              />
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Send Contract */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <CardTitle className="flex items-center gap-2">
-              <FileText className="size-4" />
-              Service Agreement
-            </CardTitle>
-            {contractResult?.sent ? (
-              <Badge className="bg-green-100 text-green-800 gap-1">
-                <CheckCircle2 className="size-3" />
-                Sent via {contractResult.method}
+            </h1>
+            <LeadStatusBadge status={status} />
+            {lead.quoted_price != null && (
+              <Badge variant="secondary" className="bg-green-50 text-green-700 border-green-200 gap-1 dark:bg-green-900/20 dark:text-green-400">
+                <DollarSign className="size-3" />
+                {lead.quoted_price}
               </Badge>
-            ) : (
-              <Button
-                size="sm"
-                onClick={handleSendContract}
-                disabled={sendingContract}
-              >
-                {sendingContract ? (
-                  <Loader2 className="mr-1.5 size-3 animate-spin" />
-                ) : (
-                  <Send className="mr-1.5 size-3" />
-                )}
-                Send Contract
-              </Button>
             )}
           </div>
-        </CardHeader>
-        <CardContent>
-          {contractResult?.error ? (
-            <p className="text-sm text-red-600">{contractResult.error}</p>
-          ) : contractResult?.sent ? (
-            <p className="text-sm text-muted-foreground">
-              {contractResult.template && (
-                <span className="font-medium text-foreground">{contractResult.template}</span>
-              )}{" "}
-              sent for signature
-              {contractResult.method === "sms"
-                ? " via text message"
-                : contractResult.method === "email"
-                  ? " via email"
-                  : " via text and email"}
-              . You&apos;ll see the signed agreement in the customer&apos;s profile.
-            </p>
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              Send your default contract template for this lead to review and
-              sign electronically
-              {lead.homeowner_phone ? " via text" : ""}
-              {lead.homeowner_phone && lead.homeowner_email ? " and" : ""}
-              {lead.homeowner_email ? " email" : ""}.
-            </p>
-          )}
-        </CardContent>
-      </Card>
+          <div className="mt-1 flex items-center gap-3 text-sm text-muted-foreground flex-wrap">
+            {lead.pest_type && <span className="capitalize">{lead.pest_type}</span>}
+            {lead.pest_type && <span className="text-muted-foreground/30">·</span>}
+            <span>{new Date(lead.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</span>
+            <span className="text-muted-foreground/30">·</span>
+            <span className="flex items-center gap-1">
+              <MessageSquare className="size-3" />
+              {messages.length} messages
+            </span>
+            {lastMessage && (
+              <>
+                <span className="text-muted-foreground/30">·</span>
+                <span>Last activity {timeAgo(lastMessage.created_at)}</span>
+              </>
+            )}
+          </div>
+        </div>
+        <Select
+          value={status}
+          onValueChange={handleStatusChange}
+          disabled={updating}
+        >
+          <SelectTrigger className="w-[150px] shrink-0">
+            <SelectValue>
+              {STATUSES.find((s) => s.value === status)?.label ?? status}
+            </SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            {STATUSES.map((s) => (
+              <SelectItem key={s.value} value={s.value}>
+                {s.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
 
-      {/* Summary */}
-      {lead.summary && (
-        <Card>
-          <CardHeader>
-            <CardTitle>AI Summary</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-sm text-muted-foreground leading-relaxed">
-              {lead.summary}
-            </p>
-          </CardContent>
-        </Card>
-      )}
+      {/* Two-column layout */}
+      <div className="grid gap-4 lg:grid-cols-5">
+        {/* Left column — info + actions */}
+        <div className="flex flex-col gap-4 lg:col-span-2">
+          {/* Contact & details */}
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
+                Contact Details
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-3">
+              <InfoItem icon={Phone} label="Phone" value={lead.homeowner_phone} href={lead.homeowner_phone ? `tel:${lead.homeowner_phone}` : undefined} />
+              <InfoItem icon={Mail} label="Email" value={lead.homeowner_email} href={lead.homeowner_email ? `mailto:${lead.homeowner_email}` : undefined} />
+              <InfoItem icon={MapPin} label="Address" value={lead.address} />
+              <InfoItem icon={Bug} label="Pest Type" value={lead.pest_type} />
+              <InfoItem icon={AlertTriangle} label="Severity" value={lead.severity} />
+            </CardContent>
+          </Card>
 
-      {/* Service History */}
-      {appointments && appointments.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Service History</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-3">
-              {appointments.map((appt) => {
-                const date = new Date(appt.scheduled_at);
-                const formatted = date.toLocaleDateString("en-US", {
-                  weekday: "short",
-                  month: "short",
-                  day: "numeric",
-                  year: "numeric",
-                });
-                const time = date.toLocaleTimeString("en-US", {
-                  hour: "numeric",
-                  minute: "2-digit",
-                  hour12: true,
-                });
-
-                return (
-                  <div
-                    key={appt.id}
-                    className="flex items-center justify-between rounded-lg border p-3"
-                  >
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <p className="text-sm font-medium">
-                          {formatted} at {time}
-                        </p>
-                        {appt.is_recurring && (
-                          <Badge variant="secondary" className="gap-1 text-xs">
-                            <Repeat className="size-3" />
-                            {appt.recurring_interval?.replace("_", "-")}
-                          </Badge>
-                        )}
-                        {appt.auto_scheduled && (
-                          <Badge variant="secondary" className="gap-1 text-xs text-blue-600">
-                            <Sparkles className="size-3" />
-                            auto-scheduled
-                          </Badge>
-                        )}
-                      </div>
-                      <p className="text-xs text-muted-foreground">
-                        {appt.duration_minutes} min &middot; {appt.address}
-                      </p>
-                    </div>
-                    <Badge
-                      variant="secondary"
-                      className={
-                        appt.status === "completed"
-                          ? "bg-green-100 text-green-800"
-                          : appt.status === "cancelled"
-                            ? "bg-red-100 text-red-800"
-                            : "bg-blue-100 text-blue-800"
-                      }
-                    >
-                      {appt.status}
-                    </Badge>
+          {/* Convert & Schedule */}
+          {status !== "booked" && !convertResult?.success && (
+            <Card className="border-primary/20">
+              <CardHeader className="pb-3">
+                <CardTitle className="flex items-center gap-2 text-sm">
+                  <CalendarPlus className="size-4 text-primary" />
+                  Schedule Visit
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="flex flex-col gap-3">
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                      Date
+                    </label>
+                    <Input
+                      type="date"
+                      value={bookingDate}
+                      onChange={(e) => setBookingDate(e.target.value)}
+                      min={new Date().toISOString().split("T")[0]}
+                    />
                   </div>
-                );
-              })}
-            </div>
-          </CardContent>
-        </Card>
-      )}
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                        Start
+                      </label>
+                      <Select value={bookingTimeStart} onValueChange={(v) => v && setBookingTimeStart(v)}>
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {TIME_STARTS.map((t) => (
+                            <SelectItem key={t} value={t}>{t}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                        End
+                      </label>
+                      <Select value={bookingTimeEnd} onValueChange={(v) => v && setBookingTimeEnd(v)}>
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {TIME_ENDS.map((t) => (
+                            <SelectItem key={t} value={t}>{t}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                  {convertResult?.error && (
+                    <p className="text-sm text-red-600">{convertResult.error}</p>
+                  )}
+                  <Button
+                    onClick={handleConvertAndBook}
+                    disabled={converting || !bookingDate}
+                    className="w-full"
+                  >
+                    {converting ? (
+                      <Loader2 className="mr-1.5 size-4 animate-spin" />
+                    ) : (
+                      <CalendarPlus className="mr-1.5 size-4" />
+                    )}
+                    Convert &amp; Schedule
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          )}
 
-      {/* Conversation Replay */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Conversation</CardTitle>
-        </CardHeader>
-        <Separator />
-        <CardContent className="p-0">
-          {messages.length === 0 ? (
-            <p className="p-4 text-sm text-muted-foreground">
-              No messages yet.
-            </p>
-          ) : (
-            <ScrollArea className="max-h-[500px] overflow-y-auto">
-              <div className="flex flex-col gap-3 p-4">
-                {messages.map((msg) => (
-                  <ChatMessage
-                    key={msg.id}
-                    role={msg.role}
-                    content={msg.content}
-                    timestamp={new Date(msg.created_at).toLocaleTimeString([], {
+          {convertResult?.success && (
+            <Card className="border-green-200 bg-green-50 dark:bg-green-900/10">
+              <CardContent className="flex items-center gap-2 py-4">
+                <CheckCircle2 className="size-5 text-green-600 shrink-0" />
+                <p className="text-sm font-medium text-green-800 dark:text-green-400">
+                  Converted &amp; scheduled for {bookingDate}
+                </p>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Booking Info */}
+          {lead.booked_at && !convertResult?.success && (
+            <Card className="border-green-200 bg-green-50/50 dark:bg-green-900/10">
+              <CardContent className="flex items-center gap-2 py-4">
+                <CalendarDays className="size-5 text-green-600 shrink-0" />
+                <div>
+                  <p className="text-sm font-medium text-green-800 dark:text-green-400">
+                    Booked
+                  </p>
+                  <p className="text-xs text-green-700/70 dark:text-green-400/70">
+                    {new Date(lead.booked_at).toLocaleDateString("en-US", {
+                      weekday: "short",
+                      month: "short",
+                      day: "numeric",
+                      year: "numeric",
                       hour: "numeric",
                       minute: "2-digit",
                     })}
-                  />
-                ))}
-              </div>
-            </ScrollArea>
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
           )}
-        </CardContent>
-      </Card>
+
+          {/* Service Agreement */}
+          <Card>
+            <CardHeader className="pb-3">
+              <div className="flex items-center justify-between">
+                <CardTitle className="flex items-center gap-2 text-sm">
+                  <FileText className="size-4 text-muted-foreground" />
+                  Service Agreement
+                </CardTitle>
+                {contractResult?.sent ? (
+                  <Badge className="bg-green-100 text-green-800 gap-1">
+                    <CheckCircle2 className="size-3" />
+                    Sent
+                  </Badge>
+                ) : (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={handleSendContract}
+                    disabled={sendingContract}
+                  >
+                    {sendingContract ? (
+                      <Loader2 className="mr-1 size-3 animate-spin" />
+                    ) : (
+                      <Send className="mr-1 size-3" />
+                    )}
+                    Send
+                  </Button>
+                )}
+              </div>
+            </CardHeader>
+            <CardContent>
+              {contractResult?.error ? (
+                <p className="text-sm text-red-600">{contractResult.error}</p>
+              ) : contractResult?.sent ? (
+                <p className="text-xs text-muted-foreground">
+                  {contractResult.template && (
+                    <span className="font-medium text-foreground">{contractResult.template}</span>
+                  )}{" "}
+                  sent for signature
+                  {contractResult.method === "sms"
+                    ? " via text"
+                    : contractResult.method === "email"
+                      ? " via email"
+                      : " via text and email"}
+                </p>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  Send contract for e-signature
+                  {lead.homeowner_phone ? " via text" : ""}
+                  {lead.homeowner_phone && lead.homeowner_email ? " and" : ""}
+                  {lead.homeowner_email ? " email" : ""}
+                </p>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* AI Summary */}
+          {lead.summary && (
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="flex items-center gap-2 text-sm">
+                  <Sparkles className="size-4 text-primary" />
+                  AI Summary
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  {lead.summary}
+                </p>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Service History */}
+          {appointments && appointments.length > 0 && (
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
+                  Service History
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-2">
+                  {appointments.map((appt) => {
+                    const date = new Date(appt.scheduled_at);
+                    return (
+                      <div
+                        key={appt.id}
+                        className="flex items-center justify-between rounded-lg border p-2.5"
+                      >
+                        <div className="space-y-0.5">
+                          <div className="flex items-center gap-2">
+                            <p className="text-sm font-medium">
+                              {date.toLocaleDateString("en-US", {
+                                weekday: "short",
+                                month: "short",
+                                day: "numeric",
+                              })}
+                              {" at "}
+                              {date.toLocaleTimeString("en-US", {
+                                hour: "numeric",
+                                minute: "2-digit",
+                                hour12: true,
+                              })}
+                            </p>
+                            {appt.is_recurring && (
+                              <Badge variant="secondary" className="gap-1 text-[10px] px-1.5 py-0">
+                                <Repeat className="size-2.5" />
+                                {appt.recurring_interval?.replace("_", "-")}
+                              </Badge>
+                            )}
+                            {appt.auto_scheduled && (
+                              <Badge variant="secondary" className="gap-1 text-[10px] px-1.5 py-0 text-blue-600">
+                                <Sparkles className="size-2.5" />
+                                AI
+                              </Badge>
+                            )}
+                          </div>
+                          <p className="text-[11px] text-muted-foreground">
+                            {appt.duration_minutes}min · {appt.address}
+                          </p>
+                        </div>
+                        <Badge
+                          variant="secondary"
+                          className={cn(
+                            "text-[10px]",
+                            appt.status === "completed"
+                              ? "bg-green-100 text-green-800"
+                              : appt.status === "cancelled"
+                                ? "bg-red-100 text-red-800"
+                                : "bg-blue-100 text-blue-800"
+                          )}
+                        >
+                          {appt.status}
+                        </Badge>
+                      </div>
+                    );
+                  })}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+        </div>
+
+        {/* Right column — conversation */}
+        <div className="lg:col-span-3">
+          <Card className="sticky top-4">
+            <CardHeader className="pb-3">
+              <div className="flex items-center justify-between">
+                <CardTitle className="flex items-center gap-2 text-sm font-semibold text-muted-foreground uppercase tracking-wider">
+                  <MessageSquare className="size-4" />
+                  Conversation
+                </CardTitle>
+                {messages.length > 0 && (
+                  <span className="text-xs text-muted-foreground">
+                    {messages.length} messages
+                  </span>
+                )}
+              </div>
+            </CardHeader>
+            <Separator />
+            <CardContent className="p-0">
+              {messages.length === 0 ? (
+                <div className="flex flex-col items-center justify-center gap-2 py-12 text-center">
+                  <div className="flex size-10 items-center justify-center rounded-full bg-muted">
+                    <MessageSquare className="size-5 text-muted-foreground/50" />
+                  </div>
+                  <p className="text-sm text-muted-foreground">
+                    No messages yet
+                  </p>
+                </div>
+              ) : (
+                <ScrollArea className="max-h-[600px] overflow-y-auto">
+                  <div className="flex flex-col gap-3 p-4">
+                    {messages.map((msg, i) => {
+                      const showDate =
+                        i === 0 ||
+                        new Date(msg.created_at).toDateString() !==
+                          new Date(messages[i - 1].created_at).toDateString();
+                      return (
+                        <div key={msg.id}>
+                          {showDate && (
+                            <div className="flex items-center gap-2 my-2">
+                              <div className="h-px flex-1 bg-border" />
+                              <span className="text-[10px] font-medium text-muted-foreground/60 uppercase tracking-wider">
+                                {new Date(msg.created_at).toLocaleDateString("en-US", {
+                                  weekday: "short",
+                                  month: "short",
+                                  day: "numeric",
+                                })}
+                              </span>
+                              <div className="h-px flex-1 bg-border" />
+                            </div>
+                          )}
+                          <ChatMessage
+                            role={msg.role}
+                            content={msg.content}
+                            timestamp={new Date(msg.created_at).toLocaleTimeString([], {
+                              hour: "numeric",
+                              minute: "2-digit",
+                            })}
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                </ScrollArea>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      </div>
     </div>
   );
 }

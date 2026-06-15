@@ -50,19 +50,10 @@ export default async function LeadDetailPage({
     .order("scheduled_at", { ascending: true });
 
   return (
-    <div className="flex flex-col gap-4">
-      <Link href="/leads">
-        <Button variant="ghost" size="sm">
-          <ArrowLeft className="size-4" />
-          Back to Leads
-        </Button>
-      </Link>
-
-      <LeadDetail
-        lead={lead}
-        messages={messages ?? []}
-        appointments={appointments ?? []}
-      />
-    </div>
+    <LeadDetail
+      lead={lead}
+      messages={messages ?? []}
+      appointments={appointments ?? []}
+    />
   );
 }

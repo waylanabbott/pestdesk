@@ -62,7 +62,7 @@ export async function POST(request: Request) {
 
     const { data: company } = await supabase
       .from("companies")
-      .select("id, name, company_context")
+      .select("id, name, phone, company_context")
       .eq("id", company_id)
       .single();
 
@@ -112,7 +112,7 @@ export async function POST(request: Request) {
         `${quote.service.name}: ${priceLine}\n\n` +
         `Includes a full inspection, EPA-approved treatment, and satisfaction guarantee. ` +
         `Family-owned with a 5-star rating on Google.\n\n` +
-        `Ready to schedule? Reply here or call 702-746-6612`;
+        `Ready to schedule? Reply here or call ${company.phone || "us"}`;
 
       await supabase
         .from("leads")
@@ -123,13 +123,13 @@ export async function POST(request: Request) {
         `Hi${name ? ` ${name}` : ""}, this is ${company.name}. ` +
         `Thanks for reaching out about your ${pest_type.toLowerCase()} issue. ` +
         `We'd like to get a few more details to give you an accurate quote. ` +
-        `Give us a call at 702-746-6612 or reply here and a team member will follow up shortly.`;
+        `Give us a call at ${company.phone || "us"} or reply here and a team member will follow up shortly.`;
     }
 
     const smsSid = await sendSms(e164Phone, smsBody);
 
     if (!smsSid) {
-      return json({ error: "We received your request but couldn't send the text. Please call us directly at 702-746-6612." }, 500, request);
+      return json({ error: `We received your request but couldn't send the text. Please call us directly at ${company.phone || "our office"}.` }, 500, request);
     }
 
     return json({ success: true, lead_id: lead.id, quoted: !!quote }, 200, request);

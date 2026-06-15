@@ -45,9 +45,9 @@ export async function POST(
       .eq("id", auth.companyId)
       .single();
 
-    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || process.env.VERCEL_URL
+    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || (process.env.VERCEL_URL
       ? `https://${process.env.VERCEL_URL}`
-      : "http://localhost:3000";
+      : "http://localhost:3000");
     const signingUrl = `${baseUrl}/sign/${agreement.signing_token}`;
 
     const emailRes = await fetch("https://api.resend.com/emails", {

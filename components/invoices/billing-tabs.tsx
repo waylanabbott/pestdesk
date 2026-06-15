@@ -88,7 +88,11 @@ export function AutoPayTab() {
     setCharging(true);
     setChargeResults(null);
     try {
-      const res = await fetch("/api/invoices/charge-all", { method: "POST" });
+      const res = await fetch("/api/invoices/charge-all", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ confirm: true }),
+      });
       const data = await res.json();
 
       if (!res.ok) {

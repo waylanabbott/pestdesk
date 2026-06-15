@@ -25,10 +25,10 @@ export async function POST(request: Request) {
 
     const supabase = createServiceClient();
 
-    // Load company
+    // Load company — only fields needed for AI prompt context
     const { data: company, error: companyError } = await supabase
       .from("companies")
-      .select("*")
+      .select("id, name, phone, email, ai_name, ai_greeting, ai_sign_off, handoff_mode, company_context, service_area, service_pitch, timezone")
       .eq("id", company_id)
       .single();
 

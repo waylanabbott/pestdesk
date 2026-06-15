@@ -21,6 +21,7 @@ import {
   Route,
   Receipt,
   FileText,
+  BarChart3,
 } from "lucide-react";
 
 const navItems = [
@@ -31,6 +32,7 @@ const navItems = [
   { href: "/contracts", label: "Contracts", icon: FileText },
   { href: "/schedule", label: "Schedule", icon: Calendar },
   { href: "/routes", label: "Routes", icon: Route },
+  { href: "/analytics", label: "Analytics", icon: BarChart3 },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 

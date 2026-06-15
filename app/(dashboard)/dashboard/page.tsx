@@ -207,12 +207,6 @@ export default async function DashboardPage() {
 
   // Past due customers
   const today = new Date().toISOString().split("T")[0];
-  await supabase
-    .from("invoices")
-    .update({ status: "overdue", updated_at: new Date().toISOString() })
-    .eq("company_id", company.id)
-    .eq("status", "sent")
-    .lt("due_date", today);
 
   const { data: pastDueRaw } = await supabase
     .from("invoices")

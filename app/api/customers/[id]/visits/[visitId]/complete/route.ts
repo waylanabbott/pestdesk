@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { getAuthedCompanyId } from "@/lib/api-auth";
 import { chargeCustomer } from "@/lib/stripe-connect";
-import { sendReminderSms } from "@/lib/twilio";
 import { sendInvoiceEmail } from "@/lib/resend";
 import { calculateNextServiceDate, formatDateStr } from "@/lib/scheduling";
 
@@ -225,20 +224,6 @@ export async function PATCH(
         }
       } catch (err) {
         console.error("[visit-complete] Auto-invoice failed:", err);
-      }
-    }
-
-    if (customer?.phone) {
-      try {
-        await sendReminderSms(customer.phone, {
-          companyName: companyData?.name || "Your pest control company",
-          serviceName:
-            (visit.service as unknown as { name: string })?.name ||
-            "pest control",
-          scheduledAt: now,
-        });
-      } catch (err) {
-        console.error("[visit-complete] SMS failed:", err);
       }
     }
 

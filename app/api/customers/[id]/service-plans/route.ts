@@ -44,6 +44,16 @@ export async function POST(
     if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const db = createServiceClient();
+
+    const { data: customer } = await db
+      .from("customers")
+      .select("id")
+      .eq("id", customerId)
+      .eq("company_id", auth.companyId)
+      .single();
+    if (!customer)
+      return NextResponse.json({ error: "Customer not found" }, { status: 404 });
+
     const body = await request.json();
 
     const { data, error } = await db

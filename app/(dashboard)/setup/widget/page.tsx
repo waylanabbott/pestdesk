@@ -1,5 +1,6 @@
 import { SetupWizard } from "@/components/setup/SetupWizard";
 import { WidgetCodeBlock } from "./WidgetCodeBlock";
+import { CompleteSetupButton } from "./CompleteSetupButton";
 import { SetupBackButton, SetupBottomNav } from "@/components/setup/SetupNav";
 import { getCompanyForDashboard } from "@/lib/admin";
 
@@ -33,6 +34,8 @@ export default async function SetupWidgetPage() {
             Your chat widget will be set up by the PestDesk team. You&apos;ll be notified once it&apos;s live on your site.
           </div>
         )}
+
+        {!editing && <CompleteSetupButton companyId={company.id} />}
 
         <SetupBottomNav
           editing={editing}

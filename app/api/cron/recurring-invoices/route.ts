@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { sendInvoiceEmail } from "@/lib/resend";
+import { chargeCustomer } from "@/lib/stripe-connect";
 
 export async function GET(request: NextRequest) {
   const cronSecret = process.env.CRON_SECRET;
@@ -79,15 +80,46 @@ export async function GET(request: NextRequest) {
       service_id: plan.service_id,
     });
 
-    const nextDate = advanceDate(plan.next_service_date, plan.interval);
     await supabase
       .from("service_plans")
       .update({
         last_invoiced_date: today,
-        next_service_date: nextDate,
         updated_at: now,
       })
       .eq("id", plan.id);
+
+    // Auto-charge if enabled and customer has a card on file
+    if (
+      plan.auto_charge &&
+      customer.stripe_customer_id &&
+      customer.card_on_file &&
+      company.stripe_connect_account_id &&
+      total > 0
+    ) {
+      try {
+        const chargeResult = await chargeCustomer(
+          customer.stripe_customer_id,
+          total,
+          `Invoice ${invoiceNumber} — recurring ${service.name} service`,
+          company.stripe_connect_account_id
+        );
+
+        await supabase
+          .from("invoices")
+          .update({
+            status: "paid",
+            amount_paid: total,
+            payment_method: "card",
+            paid_at: now,
+            stripe_payment_intent_id: chargeResult.id,
+            updated_at: now,
+          })
+          .eq("id", invoice.id);
+      } catch (err) {
+        console.error("[recurring-invoices] Auto-charge failed:", err);
+        // Invoice stays as "sent" so the customer can pay manually
+      }
+    }
 
     if (customer.email) {
       const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://pestdesk.vercel.app";
@@ -124,26 +156,3 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({ created });
 }
 
-function advanceDate(dateStr: string, interval: string): string {
-  const d = new Date(dateStr + "T00:00:00");
-  switch (interval) {
-    case "monthly":
-      d.setMonth(d.getMonth() + 1);
-      break;
-    case "bi_monthly":
-      d.setMonth(d.getMonth() + 2);
-      break;
-    case "quarterly":
-      d.setMonth(d.getMonth() + 3);
-      break;
-    case "semi_annual":
-      d.setMonth(d.getMonth() + 6);
-      break;
-    case "annual":
-      d.setFullYear(d.getFullYear() + 1);
-      break;
-    default:
-      d.setMonth(d.getMonth() + 1);
-  }
-  return d.toISOString().split("T")[0];
-}

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { isAdminEmail, getImpersonatedCompanyId } from "@/lib/admin";
+import { getStripe } from "@/lib/stripe";
 
 export async function DELETE() {
   const supabase = await createClient();
@@ -18,12 +19,10 @@ export async function DELETE() {
   let companyId: string;
 
   if (admin) {
-    // Admin can delete the impersonated company
     const impersonatingId = await getImpersonatedCompanyId();
     if (impersonatingId) {
       companyId = impersonatingId;
     } else {
-      // Admin deleting their own company
       const { data: company } = await svc
         .from("companies")
         .select("id")
@@ -35,7 +34,6 @@ export async function DELETE() {
       companyId = company.id;
     }
   } else {
-    // Regular user deletes their own company
     const { data: company } = await svc
       .from("companies")
       .select("id")
@@ -47,6 +45,28 @@ export async function DELETE() {
     companyId = company.id;
   }
 
+  // Fetch company record before deletion for cleanup
+  const { data: companyRecord } = await svc
+    .from("companies")
+    .select("user_id, stripe_customer_id, stripe_subscription_id")
+    .eq("id", companyId)
+    .single();
+
+  // Cancel Stripe subscription and delete customer
+  if (companyRecord?.stripe_subscription_id || companyRecord?.stripe_customer_id) {
+    try {
+      const stripe = getStripe();
+      if (companyRecord.stripe_subscription_id) {
+        await stripe.subscriptions.cancel(companyRecord.stripe_subscription_id);
+      }
+      if (companyRecord.stripe_customer_id) {
+        await stripe.customers.del(companyRecord.stripe_customer_id);
+      }
+    } catch (err) {
+      console.error("[account-delete] Stripe cleanup failed:", err);
+    }
+  }
+
   // Delete in dependency order — children first
   await svc.from("messages").delete().eq("company_id", companyId);
   await svc.from("invoice_line_items").delete().in(
@@ -54,6 +74,8 @@ export async function DELETE() {
     (await svc.from("invoices").select("id").eq("company_id", companyId)).data?.map((i) => i.id) ?? []
   );
   await svc.from("invoices").delete().eq("company_id", companyId);
+  await svc.from("service_agreements").delete().eq("company_id", companyId);
+  await svc.from("contract_templates").delete().eq("company_id", companyId);
   await svc.from("service_visits").delete().eq("company_id", companyId);
   await svc.from("service_plans").delete().eq("company_id", companyId);
   await svc.from("appointments").delete().eq("company_id", companyId);
@@ -63,6 +85,15 @@ export async function DELETE() {
   await svc.from("services").delete().eq("company_id", companyId);
   await svc.from("technicians").delete().eq("company_id", companyId);
   await svc.from("companies").delete().eq("id", companyId);
+
+  // Delete the auth user so the email can be reused
+  if (companyRecord?.user_id) {
+    try {
+      await svc.auth.admin.deleteUser(companyRecord.user_id);
+    } catch (err) {
+      console.error("[account-delete] Auth user cleanup failed:", err);
+    }
+  }
 
   if (!admin) {
     await supabase.auth.signOut();

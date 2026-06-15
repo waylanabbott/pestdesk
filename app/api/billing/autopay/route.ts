@@ -1,8 +1,12 @@
 import { NextResponse } from "next/server";
-import { getCompanyForDashboard } from "@/lib/admin";
+import { createServiceClient } from "@/lib/supabase/server";
+import { getAuthedCompanyId } from "@/lib/api-auth";
 
 export async function GET() {
-  const { supabase, company } = await getCompanyForDashboard();
+  const auth = await getAuthedCompanyId();
+  if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const supabase = createServiceClient();
+  const company = { id: auth.companyId };
 
   // Get customers with autopay plans and outstanding balances
   const { data: customers } = await supabase

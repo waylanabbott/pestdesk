@@ -4,7 +4,7 @@ import { getAuthedCompanyId } from "@/lib/api-auth";
 import { getImpersonatedCompanyId, isAdminEmail } from "@/lib/admin";
 import { chargeCustomer } from "@/lib/stripe-connect";
 
-export async function POST() {
+export async function POST(request: Request) {
   const auth = await getAuthedCompanyId();
   if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
@@ -14,6 +14,12 @@ export async function POST() {
   if (user && isAdminEmail(user.email) && await getImpersonatedCompanyId()) {
     return NextResponse.json({ error: "Payment operations are not available during admin impersonation" }, { status: 403 });
   }
+
+  const body = await request.json().catch(() => ({}));
+  if (!body.confirm) {
+    return NextResponse.json({ error: "Requires { confirm: true } to proceed" }, { status: 400 });
+  }
+  const limit = typeof body.limit === "number" ? body.limit : 50;
 
   const svc = createServiceClient();
 
@@ -37,7 +43,8 @@ export async function POST() {
       "id, customer_id, total, amount_paid, invoice_number, customer:customers(id, first_name, last_name, stripe_customer_id, card_on_file, card_exp_month, card_exp_year)"
     )
     .eq("company_id", auth.companyId)
-    .in("status", ["sent", "overdue"]);
+    .in("status", ["sent", "overdue"])
+    .limit(limit);
 
   if (!invoices?.length) {
     return NextResponse.json({

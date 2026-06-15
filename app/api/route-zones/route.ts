@@ -1,14 +1,16 @@
 import { NextResponse } from "next/server";
-import { getCompanyForDashboard } from "@/lib/admin";
+import { createServiceClient } from "@/lib/supabase/server";
+import { getAuthedCompanyId } from "@/lib/api-auth";
 
 export async function GET() {
-  const { supabase, company } = await getCompanyForDashboard();
+  const auth = await getAuthedCompanyId();
+  if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const supabase = createServiceClient();
 
-  const { data: zones, error } = await supabase
-    .from("route_zones")
-    .select("*")
-    .eq("company_id", company.id)
-    .order("name");
+  const [{ data: zones, error }, { data: company }] = await Promise.all([
+    supabase.from("route_zones").select("*").eq("company_id", auth.companyId).order("name"),
+    supabase.from("companies").select("service_start_time, service_end_time, appointment_window_minutes").eq("id", auth.companyId).single(),
+  ]);
 
   if (error) {
     return NextResponse.json({ error: "Operation failed" }, { status: 500 });
@@ -16,14 +18,17 @@ export async function GET() {
 
   return NextResponse.json({
     zones: zones ?? [],
-    service_start_time: company.service_start_time ?? "08:00",
-    service_end_time: company.service_end_time ?? "17:00",
-    appointment_window_minutes: company.appointment_window_minutes ?? 120,
+    service_start_time: company?.service_start_time ?? "08:00",
+    service_end_time: company?.service_end_time ?? "17:00",
+    appointment_window_minutes: company?.appointment_window_minutes ?? 120,
   });
 }
 
 export async function POST(req: Request) {
-  const { supabase, company } = await getCompanyForDashboard();
+  const auth = await getAuthedCompanyId();
+  if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const supabase = createServiceClient();
+  const company = { id: auth.companyId };
   const body = await req.json();
 
   if (body.type === "update_hours") {

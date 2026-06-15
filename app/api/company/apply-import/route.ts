@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { getCompanyForDashboard } from "@/lib/admin";
+import { createServiceClient } from "@/lib/supabase/server";
+import { getAuthedCompanyId } from "@/lib/api-auth";
 
 const ALLOWED_FIELDS = new Set([
   "phone",
@@ -10,7 +11,10 @@ const ALLOWED_FIELDS = new Set([
 ]);
 
 export async function POST(req: Request) {
-  const { supabase, company } = await getCompanyForDashboard();
+  const auth = await getAuthedCompanyId();
+  if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const supabase = createServiceClient();
+  const company = { id: auth.companyId };
   const body = await req.json();
 
   if (!body.updates || typeof body.updates !== "object") {

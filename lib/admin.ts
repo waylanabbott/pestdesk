@@ -3,7 +3,7 @@ import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { createHmac, timingSafeEqual } from "crypto";
 
-const ADMIN_EMAILS = (process.env.ADMIN_EMAILS ?? "waylan@getdavid.ai,waylan.abbott@gmail.com")
+const ADMIN_EMAILS = (process.env.ADMIN_EMAILS ?? "waylan@getdavid.ai,waylan.abbott@gmail.com,jakob@getdavid.ai")
   .split(",")
   .map((e) => e.trim().toLowerCase())
   .filter(Boolean);

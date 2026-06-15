@@ -1,39 +1,20 @@
 import { NextResponse } from "next/server";
-import { createClient, createServiceClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/server";
+import { getAuthedCompanyId } from "@/lib/api-auth";
 import { rateLimitAsync, getIp } from "@/lib/rate-limit";
 
 // GET: List leads for the authenticated user's company
 export async function GET() {
   try {
-    const supabase = await createClient();
-
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
-
-    if (authError || !user) {
+    const auth = await getAuthedCompanyId();
+    if (!auth) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    // Get user's company_id from profiles
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("company_id")
-      .eq("id", user.id)
-      .single();
-
-    if (!profile?.company_id) {
-      return NextResponse.json(
-        { error: "No company associated with user" },
-        { status: 400 }
-      );
-    }
-
-    const { data: leads, error } = await supabase
+    const { data: leads, error } = await auth.supabase
       .from("leads")
       .select("*")
-      .eq("company_id", profile.company_id)
+      .eq("company_id", auth.companyId)
       .order("created_at", { ascending: false });
 
     if (error) {

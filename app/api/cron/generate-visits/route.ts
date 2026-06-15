@@ -3,13 +3,6 @@ import { createServiceClient } from "@/lib/supabase/server";
 import { sendReminderSms } from "@/lib/twilio";
 import { syncVisitToCalendar } from "@/lib/google-calendar";
 
-const INTERVAL_DAYS: Record<string, number> = {
-  monthly: 30,
-  quarterly: 90,
-  semi_annual: 180,
-  annual: 365,
-};
-
 export async function GET(request: NextRequest) {
   const cronSecret = process.env.CRON_SECRET;
   const authHeader = request.headers.get("authorization");
@@ -74,18 +67,6 @@ export async function GET(request: NextRequest) {
           assigned_tech: plan.preferred_tech ?? null,
         }).catch((err) => console.error("[generate-visits] Calendar sync failed:", err));
       }
-
-      const days = INTERVAL_DAYS[plan.interval] ?? 30;
-      const nextDate = new Date(plan.next_service_date);
-      nextDate.setDate(nextDate.getDate() + days);
-
-      await supabase
-        .from("service_plans")
-        .update({
-          next_service_date: nextDate.toISOString().split("T")[0],
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", plan.id);
 
       const visitDate = new Date(plan.next_service_date);
       const tomorrow = new Date();

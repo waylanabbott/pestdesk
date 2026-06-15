@@ -5,8 +5,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 
 const PLAN_NAMES: Record<string, string> = {
-  widget: "Widget",
-  full_site: "Full Site",
+  starter: "Starter",
+  pro: "Pro",
+  business: "Business",
 };
 
 export function UpgradeToast() {

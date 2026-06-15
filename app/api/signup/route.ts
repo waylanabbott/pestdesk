@@ -86,7 +86,11 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  sendWelcomeEmail({ name, email }).catch(() => {});
+  try {
+    await sendWelcomeEmail({ name, email });
+  } catch (err) {
+    console.error("[signup] Welcome email failed:", err);
+  }
 
   return NextResponse.json({ ok: true });
 }

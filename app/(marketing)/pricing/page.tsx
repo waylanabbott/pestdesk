@@ -116,7 +116,7 @@ export default function PricingPage() {
                   </li>
                 ))}
               </ul>
-              <a href="/signup" className="mt-6 block">
+              <a href={`/signup?plan=${plan.key}`} className="mt-6 block">
                 <Button
                   className="w-full"
                   variant={plan.popular ? "default" : "outline"}

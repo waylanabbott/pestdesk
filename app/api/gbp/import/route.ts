@@ -1,9 +1,18 @@
 import { NextResponse } from "next/server";
-import { getCompanyForDashboard } from "@/lib/admin";
+import { createServiceClient } from "@/lib/supabase/server";
+import { getAuthedCompanyId } from "@/lib/api-auth";
 import { fetchBusinessProfile } from "@/lib/google-business";
 
 export async function POST() {
-  const { supabase, company } = await getCompanyForDashboard();
+  const auth = await getAuthedCompanyId();
+  if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const supabase = createServiceClient();
+  const { data: company } = await supabase
+    .from("companies")
+    .select("id, phone, service_area, service_start_time, service_end_time, company_context, website_url")
+    .eq("id", auth.companyId)
+    .single();
+  if (!company) return NextResponse.json({ error: "Company not found" }, { status: 404 });
 
   // Fetch the profile and return it for review
   const profile = await fetchBusinessProfile(company.id);

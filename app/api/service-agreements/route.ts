@@ -65,6 +65,7 @@ export async function POST(request: Request) {
           .from("customers")
           .select("*")
           .eq("id", body.customer_id)
+          .eq("company_id", auth.companyId)
           .single(),
         db
           .from("companies")

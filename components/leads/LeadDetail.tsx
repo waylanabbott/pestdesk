@@ -22,6 +22,7 @@ import {
   ChevronRight,
   CalendarPlus,
   MessageSquare,
+  PhoneForwarded,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -316,6 +317,38 @@ export function LeadDetail({ lead, messages, appointments }: LeadDetailProps) {
           </SelectContent>
         </Select>
       </div>
+
+      {/* Handoff alert */}
+      {status === "handed_off" && (
+        <Card className="border-orange-200 bg-orange-50 dark:bg-orange-900/10">
+          <CardContent className="flex items-start gap-3 py-4">
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-orange-100 dark:bg-orange-900/30">
+              <PhoneForwarded className="size-4 text-orange-600" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-semibold text-orange-800 dark:text-orange-400">
+                Handed off — needs follow-up
+              </p>
+              <p className="mt-0.5 text-sm text-orange-700/80 dark:text-orange-400/70">
+                {lead.summary
+                  ? lead.summary.startsWith("[Handoff:")
+                    ? lead.summary.replace(/^\[Handoff:[^\]]*\]\s*/, "")
+                    : lead.summary
+                  : "The AI transferred this lead to a human. Review the conversation and reach out."}
+              </p>
+              {lead.homeowner_phone && (
+                <a
+                  href={`tel:${lead.homeowner_phone}`}
+                  className="mt-2 inline-flex items-center gap-1.5 rounded-md bg-orange-100 px-3 py-1.5 text-sm font-medium text-orange-800 transition-colors hover:bg-orange-200 dark:bg-orange-900/30 dark:text-orange-400"
+                >
+                  <Phone className="size-3.5" />
+                  Call {lead.homeowner_name || "customer"}
+                </a>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Two-column layout */}
       <div className="grid gap-4 lg:grid-cols-5">

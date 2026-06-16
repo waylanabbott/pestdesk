@@ -159,6 +159,7 @@ RULES:
 - Always refer to yourself as ${aiName}, never as "AI" or "assistant" or "chatbot".
 - Always collect name, phone, and address (with zip code) before booking.
 - If the homeowner seems upset or the situation is urgent, offer to connect them with a human representative immediately.
+- When handing off, ALWAYS include any customer info you collected (name, phone, address, pest type) in the request_handoff call. This ensures the lead record is complete even if update_lead_info wasn't called earlier.
 - Be empathetic about pest problems — homeowners are often stressed.
 - Do not discuss topics unrelated to pest control services.
 - Use the update_lead_info tool to save information as you collect it — don't wait until the end.
@@ -217,7 +218,8 @@ const tools: Anthropic.Tool[] = [
   },
   {
     name: "request_handoff",
-    description: "Hand off the conversation to a human representative",
+    description:
+      "Hand off the conversation to a human representative. Include any customer info collected so far — it will be saved to the lead automatically.",
     input_schema: {
       type: "object" as const,
       properties: {
@@ -228,6 +230,26 @@ const tools: Anthropic.Tool[] = [
         summary: {
           type: "string",
           description: "Summary of the conversation so far",
+        },
+        homeowner_name: {
+          type: "string",
+          description: "Customer name if collected",
+        },
+        homeowner_phone: {
+          type: "string",
+          description: "Customer phone if collected",
+        },
+        homeowner_email: {
+          type: "string",
+          description: "Customer email if collected",
+        },
+        address: {
+          type: "string",
+          description: "Service address if collected",
+        },
+        pest_type: {
+          type: "string",
+          description: "Pest type if identified",
         },
       },
       required: ["reason", "summary"],
@@ -500,10 +522,20 @@ async function executeTool(
       const reason = input.reason as string;
       const summary = input.summary as string;
 
-      // Update lead
+      const leadUpdate: Record<string, unknown> = {
+        status: "handed_off",
+        summary: `[Handoff: ${reason}] ${summary}`,
+        updated_at: new Date().toISOString(),
+      };
+      if (input.homeowner_name) leadUpdate.homeowner_name = input.homeowner_name;
+      if (input.homeowner_phone) leadUpdate.homeowner_phone = input.homeowner_phone;
+      if (input.homeowner_email) leadUpdate.homeowner_email = input.homeowner_email;
+      if (input.address) leadUpdate.address = input.address;
+      if (input.pest_type) leadUpdate.pest_type = input.pest_type;
+
       await supabase
         .from("leads")
-        .update({ status: "handed_off", summary })
+        .update(leadUpdate)
         .eq("id", leadId);
 
       // Load full lead for email

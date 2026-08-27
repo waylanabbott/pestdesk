@@ -172,7 +172,7 @@ export async function PATCH(
   }
 }
 
-// DELETE: Remove a lead and its messages
+// DELETE: Archive a lead (soft-delete)
 export async function DELETE(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -183,7 +183,6 @@ export async function DELETE(
     const auth = await getAuthedCompanyId();
     if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    // Use service client for the actual delete to bypass RLS
     const svc = createServiceClient();
 
     const { data: lead } = await svc
@@ -196,22 +195,22 @@ export async function DELETE(
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    await svc.from("messages").delete().eq("lead_id", id);
-    await svc.from("appointments").delete().eq("lead_id", id);
-    await svc.from("customers").update({ lead_id: null }).eq("lead_id", id);
-    const { error } = await svc.from("leads").delete().eq("id", id);
+    const { error } = await svc
+      .from("leads")
+      .update({ status: "archived", updated_at: new Date().toISOString() })
+      .eq("id", id);
 
     if (error) {
-      console.error("Failed to delete lead:", error);
+      console.error("Failed to archive lead:", error);
       return NextResponse.json(
-        { error: "Failed to delete lead" },
+        { error: "Failed to archive lead" },
         { status: 500 }
       );
     }
 
-    return NextResponse.json({ deleted: true });
+    return NextResponse.json({ archived: true });
   } catch (err) {
-    console.error("Delete error:", err);
+    console.error("Archive error:", err);
     return NextResponse.json(
       { error: "Internal server error" },
       { status: 500 }

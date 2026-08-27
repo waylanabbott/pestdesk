@@ -37,6 +37,18 @@ const statusStyles: Record<string, { bg: string; dot: string }> = {
     bg: "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400",
     dot: "bg-red-500",
   },
+  unqualified: {
+    bg: "bg-gray-100 text-gray-800 dark:bg-gray-900/30 dark:text-gray-400",
+    dot: "bg-gray-500",
+  },
+  tracking: {
+    bg: "bg-slate-100 text-slate-800 dark:bg-slate-900/30 dark:text-slate-400",
+    dot: "bg-slate-400",
+  },
+  archived: {
+    bg: "bg-gray-100 text-gray-500 dark:bg-gray-900/30 dark:text-gray-500",
+    dot: "bg-gray-400",
+  },
 };
 
 const statusLabels: Record<string, string> = {
@@ -47,6 +59,9 @@ const statusLabels: Record<string, string> = {
   sales_call: "Sales Call",
   handed_off: "Handed Off",
   lost: "Lost",
+  unqualified: "Unqualified",
+  tracking: "Tracking",
+  archived: "Archived",
 };
 
 export function LeadStatusBadge({ status, size = "default" }: LeadStatusBadgeProps) {

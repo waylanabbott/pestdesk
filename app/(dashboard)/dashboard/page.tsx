@@ -31,7 +31,7 @@ export default async function DashboardPage() {
     .from("leads")
     .select("*", { count: "exact", head: true })
     .eq("company_id", company.id)
-    .not("status", "in", '("unqualified","tracking")');
+    .not("status", "in", '("unqualified","archived")');
 
   const { count: bookedCount } = await supabase
     .from("leads")
@@ -46,7 +46,7 @@ export default async function DashboardPage() {
     .from("leads")
     .select("*", { count: "exact", head: true })
     .eq("company_id", company.id)
-    .neq("status", "tracking")
+    .neq("status", "archived")
     .gte("created_at", sevenDaysAgo.toISOString());
 
   const fourteenDaysAgo = new Date();
@@ -55,7 +55,7 @@ export default async function DashboardPage() {
     .from("leads")
     .select("*", { count: "exact", head: true })
     .eq("company_id", company.id)
-    .neq("status", "tracking")
+    .neq("status", "archived")
     .gte("created_at", fourteenDaysAgo.toISOString())
     .lt("created_at", sevenDaysAgo.toISOString());
 
@@ -98,7 +98,7 @@ export default async function DashboardPage() {
     .from("leads")
     .select("created_at")
     .eq("company_id", company.id)
-    .neq("status", "tracking")
+    .neq("status", "archived")
     .gte("created_at", thirtyDaysAgo.toISOString())
     .order("created_at");
 
@@ -115,8 +115,9 @@ export default async function DashboardPage() {
   }
 
   // Pipeline stage counts
-  const stages = ["new", "qualified", "quoted", "booked"] as const;
+  const stages = ["tracking", "new", "qualified", "quoted", "booked"] as const;
   const stageColors: Record<string, string> = {
+    tracking: "#94a3b8",
     new: "#6366f1",
     qualified: "#f59e0b",
     quoted: "#3b82f6",
@@ -244,7 +245,7 @@ export default async function DashboardPage() {
     .from("leads")
     .select("*")
     .eq("company_id", company.id)
-    .neq("status", "tracking")
+    .neq("status", "archived")
     .order("created_at", { ascending: false })
     .limit(10);
 

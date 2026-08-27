@@ -22,6 +22,8 @@ const TABS = [
   { value: "sales_call", label: "Sales Call" },
   { value: "booked", label: "Booked" },
   { value: "handed_off", label: "Handed Off" },
+  { value: "tracking", label: "Tracking" },
+  { value: "unqualified", label: "Unqualified" },
 ];
 
 export function LeadListClient({ leads: initialLeads, companyId }: LeadListClientProps) {
@@ -35,7 +37,7 @@ export function LeadListClient({ leads: initialLeads, companyId }: LeadListClien
       .from("leads")
       .select("*")
       .eq("company_id", companyId)
-      .not("status", "in", '("tracking","unqualified")')
+      .neq("status", "archived")
       .order("created_at", { ascending: false });
 
     if (data) setLeads(data);
@@ -49,6 +51,7 @@ export function LeadListClient({ leads: initialLeads, companyId }: LeadListClien
   const filtered = useMemo(() => {
     const query = search.toLowerCase();
     return leads.filter((lead) => {
+      if (activeTab === "all" && (lead.status === "unqualified" || lead.status === "tracking")) return false;
       if (activeTab !== "all" && lead.status !== activeTab) return false;
 
       if (query) {
@@ -68,7 +71,7 @@ export function LeadListClient({ leads: initialLeads, companyId }: LeadListClien
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Leads</h1>
           <p className="text-sm text-muted-foreground">
-            {leads.length} total · {leads.filter((l) => l.status === "new").length} new
+            {leads.length} total · {leads.filter((l) => l.status === "new").length} new · {leads.filter((l) => l.status === "tracking").length} tracking
           </p>
         </div>
       </div>

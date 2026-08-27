@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { MessageSquare, Phone, Mail, Globe, Trash2, ThumbsDown } from "lucide-react";
+import { MessageSquare, Phone, Mail, Globe, Trash2, ThumbsDown, ThumbsUp } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
@@ -42,6 +42,7 @@ interface LeadCardProps {
 
 const channelIcons: Record<string, React.ReactNode> = {
   chat: <MessageSquare className="size-3.5" />,
+  voice: <Phone className="size-3.5" />,
   sms: <Phone className="size-3.5" />,
   email: <Mail className="size-3.5" />,
   web: <Globe className="size-3.5" />,
@@ -55,6 +56,9 @@ const statusAccent: Record<string, string> = {
   sales_call: "border-l-cyan-500",
   handed_off: "border-l-orange-500",
   lost: "border-l-red-400",
+  unqualified: "border-l-gray-400",
+  tracking: "border-l-slate-300",
+  archived: "border-l-gray-300",
 };
 
 function getInitials(name: string | null): string {
@@ -99,6 +103,7 @@ export function LeadCard({ lead, onRemove }: LeadCardProps) {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [unqualifying, setUnqualifying] = useState(false);
+  const [requalifying, setRequalifying] = useState(false);
 
   async function handleUnqualify(e: React.MouseEvent) {
     e.preventDefault();
@@ -113,7 +118,20 @@ export function LeadCard({ lead, onRemove }: LeadCardProps) {
     setUnqualifying(false);
   }
 
-  async function handleDelete() {
+  async function handleRequalify(e: React.MouseEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+    setRequalifying(true);
+    const res = await fetch(`/api/leads/${lead.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status: "new" }),
+    });
+    if (res.ok) onRemove?.(lead.id);
+    setRequalifying(false);
+  }
+
+  async function handleArchive() {
     setDeleting(true);
     const res = await fetch(`/api/leads/${lead.id}`, { method: "DELETE" });
     if (res.ok) {
@@ -144,7 +162,7 @@ export function LeadCard({ lead, onRemove }: LeadCardProps) {
           <div className="flex flex-col gap-0.5 min-w-0">
             <div className="flex items-center gap-2">
               <span className="truncate text-sm font-medium">
-                {lead.homeowner_name || "Unknown"}
+                {lead.homeowner_name || lead.homeowner_phone || "Unknown"}
               </span>
               <LeadStatusBadge status={lead.status} size="sm" />
             </div>
@@ -177,7 +195,18 @@ export function LeadCard({ lead, onRemove }: LeadCardProps) {
             </span>
           )}
 
-          {lead.status !== "unqualified" && (
+          {lead.status === "unqualified" ? (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="text-muted-foreground hover:text-green-600"
+              onClick={handleRequalify}
+              disabled={requalifying}
+              title="Requalify lead"
+            >
+              <ThumbsUp className="size-3.5" />
+            </Button>
+          ) : (
             <Button
               variant="ghost"
               size="icon-sm"
@@ -194,20 +223,20 @@ export function LeadCard({ lead, onRemove }: LeadCardProps) {
             <DialogTrigger
               className="inline-flex items-center justify-center rounded-md p-1 text-muted-foreground hover:text-red-600 hover:bg-red-50"
               onClick={(e) => { e.preventDefault(); e.stopPropagation(); setDeleteOpen(true); }}
-              title="Delete lead"
+              title="Archive lead"
             >
               <Trash2 className="size-3.5" />
             </DialogTrigger>
             <DialogContent>
               <DialogHeader>
-                <DialogTitle>Delete lead?</DialogTitle>
+                <DialogTitle>Archive lead?</DialogTitle>
               </DialogHeader>
               <p className="text-sm text-muted-foreground">
-                This will permanently remove{" "}
+                This will archive{" "}
                 <span className="font-medium text-foreground">
                   {lead.homeowner_name || "this lead"}
                 </span>{" "}
-                and all associated messages. This cannot be undone.
+                and hide it from the main view. You can still find it in the Archived tab.
               </p>
               <div className="flex justify-end gap-2 pt-2">
                 <Button variant="outline" size="sm" onClick={() => setDeleteOpen(false)}>
@@ -216,10 +245,10 @@ export function LeadCard({ lead, onRemove }: LeadCardProps) {
                 <Button
                   variant="destructive"
                   size="sm"
-                  onClick={handleDelete}
+                  onClick={handleArchive}
                   disabled={deleting}
                 >
-                  {deleting ? "Deleting..." : "Delete lead"}
+                  {deleting ? "Archiving..." : "Archive lead"}
                 </Button>
               </div>
             </DialogContent>

@@ -13,31 +13,20 @@ import {
   Pie,
   Cell,
 } from "recharts";
-
-const COLORS = {
-  blue: "oklch(0.65 0.2 260)",
-  green: "oklch(0.7 0.18 150)",
-  orange: "oklch(0.75 0.15 50)",
-  purple: "oklch(0.6 0.2 310)",
-  red: "oklch(0.7 0.15 20)",
-};
+import {
+  CHART,
+  CHART_TICK,
+  CHART_TOOLTIP,
+  STAT_LABEL,
+  accentStroke,
+  statValue,
+} from "@/components/dashboard/theme";
 
 const CHANNEL_COLORS: Record<string, string> = {
-  chat: COLORS.blue,
-  voice: COLORS.green,
-  sms: COLORS.orange,
+  chat: CHART.green,
+  voice: CHART.ink,
+  sms: CHART.greenMid,
 };
-
-const PIE_COLORS = [COLORS.blue, COLORS.green, COLORS.orange];
-
-const STATUS_COLORS = [
-  COLORS.blue,
-  COLORS.green,
-  COLORS.orange,
-  COLORS.purple,
-  COLORS.red,
-  COLORS.blue,
-];
 
 interface AnalyticsData {
   totalLeads: number;
@@ -64,6 +53,49 @@ function formatDate(dateStr: string): string {
   return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
+function statusLabel(status: string): string {
+  return status.charAt(0).toUpperCase() + status.slice(1).replace("_", " ");
+}
+
+// Labelled bars sized to their data: one row per item, so a single item is a
+// single thin bar and not a chart-high block.
+function BarRows({
+  rows,
+}: {
+  rows: Array<{ label: string; count: number; color: string }>;
+}) {
+  const max = Math.max(...rows.map((row) => row.count));
+  return (
+    <ul className="grid gap-3">
+      {rows.map((row) => (
+        <li
+          key={row.label}
+          className="grid grid-cols-[minmax(0,7rem)_minmax(0,1fr)_2rem] items-center gap-3 text-sm sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)_2rem]"
+        >
+          <span className="truncate" title={row.label}>
+            {row.label}
+          </span>
+          <span className="h-2 rounded-full bg-muted" aria-hidden="true">
+            <span
+              className="block h-full rounded-full"
+              style={{
+                width: `${(row.count / max) * 100}%`,
+                backgroundColor: row.color,
+                outline: accentStroke(row.color)
+                  ? `1px solid ${CHART.ink}`
+                  : undefined,
+              }}
+            />
+          </span>
+          <span className="text-right font-medium tabular-nums">
+            {row.count}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function AnalyticsClient({ data }: { data: AnalyticsData }) {
   const {
     totalLeads,
@@ -84,11 +116,13 @@ export function AnalyticsClient({ data }: { data: AnalyticsData }) {
     label: formatDate(d.date),
   }));
 
+  const channelTotal = leadsByChannel.reduce((sum, c) => sum + c.count, 0);
+
   const emptyMessage =
     "No data yet. Leads will appear here once your widget starts receiving conversations.";
 
   return (
-    <div className="space-y-6">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Analytics</h1>
         <p className="text-sm text-muted-foreground">
@@ -105,53 +139,53 @@ export function AnalyticsClient({ data }: { data: AnalyticsData }) {
       )}
 
       {/* Row 1: Stat cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <Card className="gap-2">
+          <CardHeader>
+            <CardTitle className={STAT_LABEL}>
               Total Leads
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{totalLeads}</div>
+            <div className={statValue(totalLeads)}>{totalLeads}</div>
             <p className="text-xs text-muted-foreground">This month</p>
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
+        <Card className="gap-2">
+          <CardHeader>
+            <CardTitle className={STAT_LABEL}>
               Booked
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{bookedLeads}</div>
+            <div className={statValue(bookedLeads)}>{bookedLeads}</div>
             <p className="text-xs text-muted-foreground">
               Confirmed appointments
             </p>
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
+        <Card className="gap-2">
+          <CardHeader>
+            <CardTitle className={STAT_LABEL}>
               Conversion Rate
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{conversionRate}%</div>
+            <div className={statValue(conversionRate)}>{conversionRate}%</div>
             <p className="text-xs text-muted-foreground">Leads to booked</p>
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
+        <Card className="gap-2">
+          <CardHeader>
+            <CardTitle className={STAT_LABEL}>
               Avg Response Time
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">
+            <div className={statValue(formatMinutes(avgResponseMinutes))}>
               {formatMinutes(avgResponseMinutes)}
             </div>
             <p className="text-xs text-muted-foreground">
@@ -168,22 +202,36 @@ export function AnalyticsClient({ data }: { data: AnalyticsData }) {
         </CardHeader>
         <CardContent>
           {hasLeadsByDay ? (
-            <ResponsiveContainer width="100%" height={300}>
+            <ResponsiveContainer width="100%" height={220}>
               <BarChart data={formattedLeadsByDay}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                <CartesianGrid
+                  strokeDasharray="3 3"
+                  stroke={CHART.grid}
+                  vertical={false}
+                />
                 <XAxis
                   dataKey="label"
-                  tick={{ fontSize: 12 }}
+                  tick={CHART_TICK}
+                  axisLine={false}
+                  tickLine={false}
                   interval="preserveStartEnd"
                 />
-                <YAxis allowDecimals={false} tick={{ fontSize: 12 }} />
+                <YAxis
+                  allowDecimals={false}
+                  tick={CHART_TICK}
+                  axisLine={false}
+                  tickLine={false}
+                  width={24}
+                />
                 <Tooltip
                   formatter={(value) => [String(value), "Leads"]}
                   labelFormatter={(label) => String(label)}
+                  contentStyle={CHART_TOOLTIP}
+                  cursor={{ fill: "var(--muted)" }}
                 />
                 <Bar
                   dataKey="count"
-                  fill={COLORS.blue}
+                  fill={CHART.green}
                   radius={[4, 4, 0, 0]}
                 />
               </BarChart>
@@ -204,37 +252,53 @@ export function AnalyticsClient({ data }: { data: AnalyticsData }) {
           </CardHeader>
           <CardContent>
             {leadsByChannel.length > 0 ? (
-              <ResponsiveContainer width="100%" height={280}>
-                <PieChart>
-                  <Pie
-                    data={leadsByChannel}
-                    dataKey="count"
-                    nameKey="channel"
-                    cx="50%"
-                    cy="50%"
-                    outerRadius={100}
-                    innerRadius={50}
-                    paddingAngle={2}
-                    label={(props) => {
-                      const { name, value, percent } = props as { name: string; value: number; percent: number };
-                      return `${name} (${value}, ${(percent * 100).toFixed(0)}%)`;
-                    }}
-                  >
-                    {leadsByChannel.map((entry, index) => (
-                      <Cell
-                        key={entry.channel}
-                        fill={
-                          CHANNEL_COLORS[entry.channel] ??
-                          PIE_COLORS[index % PIE_COLORS.length]
-                        }
+              <div className="flex flex-col items-center">
+                <ResponsiveContainer width="100%" height={200}>
+                  <PieChart>
+                    <Pie
+                      data={leadsByChannel}
+                      dataKey="count"
+                      nameKey="channel"
+                      cx="50%"
+                      cy="50%"
+                      outerRadius={85}
+                      innerRadius={48}
+                      paddingAngle={2}
+                    >
+                      {leadsByChannel.map((entry) => (
+                        <Cell
+                          key={entry.channel}
+                          fill={CHANNEL_COLORS[entry.channel] ?? CHART.muted}
+                          stroke="var(--card)"
+                        />
+                      ))}
+                    </Pie>
+                    <Tooltip
+                      formatter={(value, name) => [String(value), String(name)]}
+                      contentStyle={CHART_TOOLTIP}
+                    />
+                  </PieChart>
+                </ResponsiveContainer>
+                <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs">
+                  {leadsByChannel.map((entry) => (
+                    <div key={entry.channel} className="flex items-center gap-1.5">
+                      <span
+                        className="inline-block size-2.5 rounded-full"
+                        style={{
+                          backgroundColor:
+                            CHANNEL_COLORS[entry.channel] ?? CHART.muted,
+                        }}
                       />
-                    ))}
-                  </Pie>
-                  <Tooltip
-                    formatter={(value, name) => [String(value), String(name)]}
-                  />
-                </PieChart>
-              </ResponsiveContainer>
+                      <span className="text-muted-foreground">
+                        {entry.channel}{" "}
+                        <span className="font-medium text-foreground tabular-nums">
+                          {entry.count}, {((entry.count / channelTotal) * 100).toFixed(0)}%
+                        </span>
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
             ) : (
               <p className="py-12 text-center text-sm text-muted-foreground">
                 {emptyMessage}
@@ -249,26 +313,13 @@ export function AnalyticsClient({ data }: { data: AnalyticsData }) {
           </CardHeader>
           <CardContent>
             {topPestTypes.length > 0 ? (
-              <ResponsiveContainer width="100%" height={280}>
-                <BarChart data={topPestTypes} layout="vertical">
-                  <CartesianGrid strokeDasharray="3 3" horizontal={false} />
-                  <XAxis type="number" allowDecimals={false} tick={{ fontSize: 12 }} />
-                  <YAxis
-                    dataKey="pest_type"
-                    type="category"
-                    tick={{ fontSize: 12 }}
-                    width={100}
-                  />
-                  <Tooltip
-                    formatter={(value) => [String(value), "Leads"]}
-                  />
-                  <Bar
-                    dataKey="count"
-                    fill={COLORS.green}
-                    radius={[0, 4, 4, 0]}
-                  />
-                </BarChart>
-              </ResponsiveContainer>
+              <BarRows
+                rows={topPestTypes.map((p) => ({
+                  label: p.pest_type,
+                  count: p.count,
+                  color: CHART.green,
+                }))}
+              />
             ) : (
               <p className="py-12 text-center text-sm text-muted-foreground">
                 {emptyMessage}
@@ -285,34 +336,13 @@ export function AnalyticsClient({ data }: { data: AnalyticsData }) {
         </CardHeader>
         <CardContent>
           {leadsByStatus.length > 0 ? (
-            <ResponsiveContainer width="100%" height={300}>
-              <BarChart data={leadsByStatus}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                <XAxis
-                  dataKey="status"
-                  tick={{ fontSize: 12 }}
-                  tickFormatter={(s: string) =>
-                    s.charAt(0).toUpperCase() + s.slice(1).replace("_", " ")
-                  }
-                />
-                <YAxis allowDecimals={false} tick={{ fontSize: 12 }} />
-                <Tooltip
-                  formatter={(value) => [String(value), "Leads"]}
-                  labelFormatter={(label) => {
-                    const s = String(label);
-                    return s.charAt(0).toUpperCase() + s.slice(1).replace("_", " ");
-                  }}
-                />
-                <Bar dataKey="count" radius={[4, 4, 0, 0]}>
-                  {leadsByStatus.map((entry, index) => (
-                    <Cell
-                      key={entry.status}
-                      fill={STATUS_COLORS[index % STATUS_COLORS.length]}
-                    />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
+            <BarRows
+              rows={leadsByStatus.map((entry) => ({
+                label: statusLabel(entry.status),
+                count: entry.count,
+                color: entry.status === "booked" ? CHART.accent : CHART.green,
+              }))}
+            />
           ) : (
             <p className="py-12 text-center text-sm text-muted-foreground">
               {emptyMessage}

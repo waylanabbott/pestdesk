@@ -207,7 +207,7 @@ export function VisitProducts({ customerId, visitId }: VisitProductsProps) {
     <Card>
       <CardHeader className="pb-3">
         <div className="flex items-center justify-between">
-          <CardTitle className="text-sm">Products Used</CardTitle>
+          <CardTitle>Products Used</CardTitle>
           <div className="flex gap-2">
             <BarcodeScanner onScan={handleScan} />
             <Dialog

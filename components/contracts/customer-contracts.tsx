@@ -155,7 +155,7 @@ export function CustomerContracts({ customerId }: { customerId: string }) {
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-medium">Service Agreements</h3>
         <Dialog open={showCreate} onOpenChange={setShowCreate}>
-          <DialogTrigger className="inline-flex items-center justify-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-primary/90">
+          <DialogTrigger className="inline-flex items-center justify-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-primary/90 pointer-coarse:min-h-11">
             <Plus className="size-4" /> New Agreement
           </DialogTrigger>
           <DialogContent>

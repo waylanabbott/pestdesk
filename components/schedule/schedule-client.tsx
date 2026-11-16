@@ -840,7 +840,7 @@ export function ScheduleClient({
             <button
               key={m}
               className={cn(
-                "rounded-md px-3 py-1 text-xs font-medium transition-colors",
+                "rounded-md px-3 py-1 text-xs font-medium transition-colors pointer-coarse:min-h-11 pointer-coarse:px-4",
                 view === m ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
               )}
               onClick={() => setView(m)}

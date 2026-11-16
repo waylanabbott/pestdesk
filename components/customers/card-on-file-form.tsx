@@ -172,7 +172,7 @@ export function CardOnFileForm({
     return (
       <div className="flex items-center justify-between">
         <span className="text-sm text-muted-foreground">No card on file</span>
-        <Button size="sm" variant="outline" onClick={handleAddCard}>
+        <Button size="sm" variant="outline" className="pointer-coarse:h-11 pointer-coarse:px-3" onClick={handleAddCard}>
           <CreditCard className="mr-1.5 size-4" /> Add Card
         </Button>
       </div>

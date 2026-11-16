@@ -66,7 +66,8 @@ export function LeadListClient({ leads: initialLeads, companyId }: LeadListClien
   }, [leads, search, activeTab]);
 
   return (
-    <div className="flex flex-col gap-4">
+    // A single minmax(0, 1fr) track keeps wide children (tabs, long names) from stretching the page.
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Leads</h1>
@@ -87,9 +88,16 @@ export function LeadListClient({ leads: initialLeads, companyId }: LeadListClien
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList variant="line">
+        <TabsList
+          variant="line"
+          className="w-full justify-start overflow-x-auto overflow-y-hidden pb-1.5 group-data-horizontal/tabs:h-auto"
+        >
           {TABS.map((tab) => (
-            <TabsTrigger key={tab.value} value={tab.value}>
+            <TabsTrigger
+              key={tab.value}
+              value={tab.value}
+              className="flex-none pointer-coarse:min-h-11 pointer-coarse:px-3"
+            >
               {tab.label}
               {tab.value !== "all" && (
                 <span className="ml-1 text-xs text-muted-foreground">
@@ -152,13 +160,24 @@ export function LeadListClient({ leads: initialLeads, companyId }: LeadListClien
                 </div>
               )
             ) : (
-              <div className="flex flex-col gap-2">
+              <div className="divide-y overflow-hidden rounded-xl border bg-card">
+                {/* Column widths match the row layout in LeadCard. */}
+                <div className="hidden items-center gap-3 bg-muted/40 px-3 py-1.5 text-xs font-medium text-muted-foreground md:flex">
+                  <span className="w-7 shrink-0" />
+                  <div className="flex min-w-0 flex-1 items-center gap-4">
+                    <span className="w-64 shrink-0">Lead</span>
+                    <span className="w-32 shrink-0">Pest</span>
+                    <span className="w-20 shrink-0">Source</span>
+                    <span className="w-20 shrink-0">Age</span>
+                    <span className="hidden xl:block">Summary</span>
+                  </div>
+                </div>
                 {filtered.map((lead) => (
                   <LeadCard
-                  key={lead.id}
-                  lead={lead}
-                  onRemove={(id) => setLeads((prev) => prev.filter((l) => l.id !== id))}
-                />
+                    key={lead.id}
+                    lead={lead}
+                    onRemove={(id) => setLeads((prev) => prev.filter((l) => l.id !== id))}
+                  />
                 ))}
               </div>
             )}

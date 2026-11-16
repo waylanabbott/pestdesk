@@ -3,7 +3,6 @@
 import { useState } from "react";
 import Link from "next/link";
 import { MessageSquare, Phone, Mail, Globe, Trash2, ThumbsDown, ThumbsUp } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -142,119 +141,123 @@ export function LeadCard({ lead, onRemove }: LeadCardProps) {
   }
 
   return (
-    <Card
-      className={cn(
-        "transition-all hover:bg-muted/50 border-l-[3px] hover:shadow-sm",
-        statusAccent[lead.status] ?? "border-l-muted-foreground/30"
-      )}
-    >
-      <CardContent className="flex items-center gap-3">
-        <Link href={`/leads/${lead.id}`} className="flex items-center gap-3 min-w-0 flex-1 cursor-pointer">
-          <div
-            className={cn(
-              "flex size-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold",
-              getInitialsColor(lead.homeowner_name)
-            )}
-          >
-            {getInitials(lead.homeowner_name)}
-          </div>
-
-          <div className="flex flex-col gap-0.5 min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="truncate text-sm font-medium">
-                {lead.homeowner_name || lead.homeowner_phone || "Unknown"}
-              </span>
-              <LeadStatusBadge status={lead.status} size="sm" />
-            </div>
-
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              {lead.pest_type && (
-                <span className="capitalize">{lead.pest_type}</span>
-              )}
-              {lead.pest_type && <span className="text-muted-foreground/40">·</span>}
-              <span className="flex items-center gap-1">
-                {channelIcons[lead.channel] ?? channelIcons.web}
-                <span className="capitalize">{lead.channel}</span>
-              </span>
-              <span className="text-muted-foreground/40">·</span>
-              <span>{timeAgo(lead.created_at)}</span>
-            </div>
-
-            {lead.summary && (
-              <p className="truncate text-xs text-muted-foreground/70 max-w-md">
-                {lead.summary}
-              </p>
-            )}
-          </div>
-        </Link>
-
-        <div className="flex shrink-0 items-center gap-2">
-          {lead.quoted_price != null && (
-            <span className="rounded-md bg-green-50 px-2 py-0.5 text-sm font-semibold text-green-700 dark:bg-green-900/20 dark:text-green-400">
-              ${lead.quoted_price}
-            </span>
+    <div className="flex flex-col gap-1 px-3 py-2 transition-colors hover:bg-muted/50 sm:flex-row sm:items-center sm:gap-3">
+      <Link
+        href={`/leads/${lead.id}`}
+        className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+      >
+        <div
+          className={cn(
+            "flex size-7 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold",
+            getInitialsColor(lead.homeowner_name)
           )}
-
-          {lead.status === "unqualified" ? (
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              className="text-muted-foreground hover:text-green-600"
-              onClick={handleRequalify}
-              disabled={requalifying}
-              title="Requalify lead"
-            >
-              <ThumbsUp className="size-3.5" />
-            </Button>
-          ) : (
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              className="text-muted-foreground hover:text-yellow-600"
-              onClick={handleUnqualify}
-              disabled={unqualifying}
-              title="Mark as unqualified"
-            >
-              <ThumbsDown className="size-3.5" />
-            </Button>
-          )}
-
-          <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-            <DialogTrigger
-              className="inline-flex items-center justify-center rounded-md p-1 text-muted-foreground hover:text-red-600 hover:bg-red-50"
-              onClick={(e) => { e.preventDefault(); e.stopPropagation(); setDeleteOpen(true); }}
-              title="Archive lead"
-            >
-              <Trash2 className="size-3.5" />
-            </DialogTrigger>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>Archive lead?</DialogTitle>
-              </DialogHeader>
-              <p className="text-sm text-muted-foreground">
-                This will archive{" "}
-                <span className="font-medium text-foreground">
-                  {lead.homeowner_name || "this lead"}
-                </span>{" "}
-                and hide it from the main view. You can still find it in the Archived tab.
-              </p>
-              <div className="flex justify-end gap-2 pt-2">
-                <Button variant="outline" size="sm" onClick={() => setDeleteOpen(false)}>
-                  Cancel
-                </Button>
-                <Button
-                  variant="destructive"
-                  size="sm"
-                  onClick={handleArchive}
-                  disabled={deleting}
-                >
-                  {deleting ? "Archiving..." : "Archive lead"}
-                </Button>
-              </div>
-            </DialogContent>
-          </Dialog>
+        >
+          {getInitials(lead.homeowner_name)}
         </div>
-      </CardContent>
-    </Card>
+
+        {/* One line from md up; the column widths match the header row in lead-list-client. */}
+        <div className="min-w-0 flex-1 md:flex md:items-center md:gap-4">
+          <div className="flex min-w-0 items-center gap-2 md:w-64 md:shrink-0">
+            <span className="truncate text-sm font-medium">
+              {lead.homeowner_name || lead.homeowner_phone || "Unknown"}
+            </span>
+            <span className="shrink-0">
+              <LeadStatusBadge status={lead.status} size="sm" />
+            </span>
+          </div>
+
+          <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground md:contents">
+            {lead.pest_type ? (
+              <span className="truncate capitalize md:w-32 md:shrink-0">{lead.pest_type}</span>
+            ) : (
+              <span className="hidden md:block md:w-32 md:shrink-0">—</span>
+            )}
+            {lead.pest_type && <span className="text-muted-foreground/40 md:hidden">·</span>}
+            <span className="flex shrink-0 items-center gap-1 md:w-20">
+              {channelIcons[lead.channel] ?? channelIcons.web}
+              <span className="capitalize">{lead.channel}</span>
+            </span>
+            <span className="text-muted-foreground/40 md:hidden">·</span>
+            <span className="shrink-0 tabular-nums md:w-20">{timeAgo(lead.created_at)}</span>
+          </div>
+
+          {lead.summary && (
+            <p className="truncate text-xs text-muted-foreground/70 md:hidden xl:block xl:min-w-0 xl:flex-1">
+              {lead.summary}
+            </p>
+          )}
+        </div>
+      </Link>
+
+      <div className="flex shrink-0 items-center gap-1 pl-10 sm:pl-0">
+        {lead.quoted_price != null && (
+          <span className="mr-1 rounded-md bg-green-50 px-2 py-0.5 text-sm font-semibold tabular-nums text-green-700 dark:bg-green-900/20 dark:text-green-400">
+            ${lead.quoted_price}
+          </span>
+        )}
+
+        {lead.status === "unqualified" ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="text-muted-foreground hover:text-green-600 pointer-coarse:h-11 pointer-coarse:px-3"
+            onClick={handleRequalify}
+            disabled={requalifying}
+            title="Requalify lead"
+          >
+            <ThumbsUp className="size-3.5" />
+            Requalify
+          </Button>
+        ) : (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="text-muted-foreground hover:text-yellow-600 pointer-coarse:h-11 pointer-coarse:px-3"
+            onClick={handleUnqualify}
+            disabled={unqualifying}
+            title="Mark as unqualified"
+          >
+            <ThumbsDown className="size-3.5" />
+            Unqualify
+          </Button>
+        )}
+
+        <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+          <DialogTrigger
+            className="ml-auto inline-flex h-7 items-center justify-center gap-1 rounded-md border border-transparent px-2.5 text-[0.8rem] font-medium text-muted-foreground outline-none transition-colors hover:bg-red-50 hover:text-red-600 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:bg-red-100 sm:ml-0 pointer-coarse:h-11 pointer-coarse:px-3"
+            onClick={(e) => { e.preventDefault(); e.stopPropagation(); setDeleteOpen(true); }}
+            title="Archive lead"
+          >
+            <Trash2 className="size-3.5" />
+            Archive
+          </DialogTrigger>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Archive lead?</DialogTitle>
+            </DialogHeader>
+            <p className="text-sm text-muted-foreground">
+              This will archive{" "}
+              <span className="font-medium text-foreground">
+                {lead.homeowner_name || "this lead"}
+              </span>{" "}
+              and hide it from the main view. You can still find it in the Archived tab.
+            </p>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button variant="outline" size="sm" onClick={() => setDeleteOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={handleArchive}
+                disabled={deleting}
+              >
+                {deleting ? "Archiving..." : "Archive lead"}
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      </div>
+    </div>
   );
 }

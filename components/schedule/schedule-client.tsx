@@ -792,8 +792,8 @@ export function ScheduleClient({
     <div className="space-y-4">
       {/* Header */}
       <div>
-        <div className="flex items-center justify-between gap-3">
-          <div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0 flex-1 basis-40">
             <h1 className="text-2xl font-semibold tracking-tight">Schedule</h1>
             <p className="text-sm text-muted-foreground">
               Track and manage your technicians&apos; service visits

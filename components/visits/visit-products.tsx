@@ -206,7 +206,7 @@ export function VisitProducts({ customerId, visitId }: VisitProductsProps) {
   return (
     <Card>
       <CardHeader className="pb-3">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle>Products Used</CardTitle>
           <div className="flex gap-2">
             <BarcodeScanner onScan={handleScan} />
@@ -217,7 +217,7 @@ export function VisitProducts({ customerId, visitId }: VisitProductsProps) {
                 if (!o) resetForm();
               }}
             >
-              <DialogTrigger className="inline-flex items-center justify-center gap-1.5 rounded-md border border-input bg-background px-3 py-1.5 text-sm font-medium hover:bg-accent hover:text-accent-foreground">
+              <DialogTrigger className="inline-flex items-center justify-center gap-1.5 rounded-md border border-input bg-background px-3 py-1.5 text-sm font-medium whitespace-nowrap hover:bg-accent hover:text-accent-foreground">
                 <Plus className="size-4" /> Add Product
               </DialogTrigger>
               <DialogContent className="max-w-lg">

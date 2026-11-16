@@ -1,0 +1,168 @@
+/* Pricing page only. Tokens, buttons, tickets and footer come from marketing.module.css. */
+
+.hero {
+  padding-block: clamp(1.5rem, 3.5vw, 2.75rem)
+    calc(clamp(4.5rem, 8vw, 6.5rem) + clamp(1.75rem, 3vw, 2.5rem));
+}
+
+.hero .title {
+  margin-top: 0;
+  font-size: clamp(2.1rem, 4.2vw, 3.75rem);
+}
+
+.heroLead {
+  max-width: 34rem;
+  margin-top: 1rem;
+  font-size: clamp(1.0625rem, 1.4vw, 1.25rem);
+  line-height: 1.55;
+  color: var(--on-ink-muted);
+}
+
+/* The tickets ride up over the bottom edge of the ink band. */
+.plans {
+  background: linear-gradient(
+    to bottom,
+    transparent 0 clamp(4.5rem, 8vw, 6.5rem),
+    var(--sheet) clamp(4.5rem, 8vw, 6.5rem)
+  );
+  margin-top: calc(-1 * clamp(4.5rem, 8vw, 6.5rem));
+  padding-bottom: clamp(4rem, 8vw, 6.5rem);
+}
+
+.planGrid {
+  margin-top: 0;
+  align-items: stretch;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+}
+
+.name {
+  font-size: 1.75rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.desc {
+  min-height: 2.9em;
+  margin-top: 0.35rem;
+  line-height: 1.45;
+  opacity: 0.78;
+}
+
+.features {
+  display: grid;
+  gap: 0.5rem;
+  margin-block: 1rem 1.5rem;
+  flex: 1;
+  align-content: start;
+}
+
+.feature {
+  display: grid;
+  grid-template-columns: 1.25rem minmax(0, 1fr);
+  gap: 0.6rem;
+  line-height: 1.4;
+}
+
+.tick {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-top: 0.05rem;
+  color: var(--green);
+}
+
+.pro .tick {
+  color: var(--ink);
+}
+
+.tick path {
+  stroke-dasharray: 26;
+  stroke-dashoffset: 0;
+}
+
+[data-ready] .planGrid .tick path {
+  stroke-dashoffset: 26;
+  transition: stroke-dashoffset 380ms var(--ease-out);
+  transition-delay: calc(450ms + var(--n) * 55ms);
+}
+
+[data-ready] .planGrid[data-in] .tick path {
+  stroke-dashoffset: 0;
+}
+
+.faq {
+  background: var(--tint);
+  padding-block: clamp(4rem, 8vw, 6.5rem);
+}
+
+.faqGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: clamp(2rem, 6vw, 5rem);
+  align-items: start;
+}
+
+.faqRow {
+  padding-block: 1.4rem;
+  border-top: 1px dashed oklch(0.2 0.03 155 / 0.35);
+}
+
+.faqRow:last-child {
+  border-bottom: 1px dashed oklch(0.2 0.03 155 / 0.35);
+}
+
+.q {
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.a {
+  max-width: 40rem;
+  margin-top: 0.45rem;
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+
+.mail {
+  color: var(--on-ink);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.mail:focus-visible {
+  outline: 2px solid var(--hivis);
+  outline-offset: 3px;
+}
+
+.sep {
+  opacity: 0.5;
+}
+
+@media (min-width: 64rem) {
+  .hero .title > span {
+    display: inline-block;
+    margin-right: 0.25em;
+    vertical-align: top;
+  }
+}
+
+@media (max-width: 56rem) {
+  .faqGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .desc {
+    min-height: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-ready] .planGrid .tick path {
+    stroke-dashoffset: 0;
+    transition: none;
+  }
+}

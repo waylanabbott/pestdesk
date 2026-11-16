@@ -2,8 +2,9 @@ import Link from "next/link";
 import { ClipboardList, MessageSquareOff, PhoneMissed } from "lucide-react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { HeroDemo, MotionRoot } from "./home-motion";
+import { HeroDemo } from "./home-motion";
 import styles from "./home.module.css";
+import shared from "./marketing.module.css";
 
 const PAINS = [
   {
@@ -88,46 +89,46 @@ export default async function LandingPage() {
   }
 
   return (
-    <MotionRoot>
+    <>
       {/* Hero */}
-      <section className={styles.hero}>
-        <div className={`${styles.wrap} ${styles.heroGrid}`}>
+      <section className={`${styles.hero} ${shared.inkGround}`}>
+        <div className={`${shared.wrap} ${styles.heroGrid}`}>
           <div>
-            <span className={`${styles.chip} ${styles.follow}`} style={vars({ "--i": 0 })}>
+            <span className={`${shared.chip} ${shared.follow}`} style={vars({ "--i": 0 })}>
               Built for pest control companies
             </span>
-            <h1 className={styles.h1}>
-              <span className={styles.line}>
+            <h1 className={shared.h1}>
+              <span className={shared.line}>
                 <span style={vars({ "--i": 0 })}>Your AI</span>
               </span>
-              <span className={styles.line}>
+              <span className={shared.line}>
                 <span style={vars({ "--i": 1 })}>front desk.</span>
               </span>
-              <span className={styles.line}>
-                <span className={styles.accent} style={vars({ "--i": 2 })}>
+              <span className={shared.line}>
+                <span className={shared.accent} style={vars({ "--i": 2 })}>
                   Always on.
                 </span>
               </span>
-              <span className={styles.line}>
-                <span className={styles.accent} style={vars({ "--i": 3 })}>
+              <span className={shared.line}>
+                <span className={shared.accent} style={vars({ "--i": 3 })}>
                   Always booking.
                 </span>
               </span>
             </h1>
-            <p className={`${styles.lead} ${styles.follow}`} style={vars({ "--i": 1 })}>
+            <p className={`${styles.lead} ${shared.follow}`} style={vars({ "--i": 1 })}>
               PestDesk answers your website visitors and phone calls with AI —
               qualifying leads, booking appointments, and following up
               automatically. You handle the bugs, we handle the phones.
             </p>
-            <div className={`${styles.ctaRow} ${styles.follow}`} style={vars({ "--i": 2 })}>
-              <Link href="/signup" className={`${styles.btn} ${styles.btnHivis}`}>
+            <div className={`${styles.ctaRow} ${shared.follow}`} style={vars({ "--i": 2 })}>
+              <Link href="/signup" className={`${shared.btn} ${shared.btnHivis}`}>
                 Start Free Trial
               </Link>
-              <Link href="/pricing" className={`${styles.btn} ${styles.btnGhost}`}>
+              <Link href="/pricing" className={`${shared.btn} ${shared.btnGhost}`}>
                 See Pricing
               </Link>
             </div>
-            <p className={`${styles.fine} ${styles.follow}`} style={vars({ "--i": 3 })}>
+            <p className={`${styles.fine} ${shared.follow}`} style={vars({ "--i": 3 })}>
               14-day free trial &middot; No credit card required
             </p>
           </div>
@@ -137,15 +138,15 @@ export default async function LandingPage() {
 
       {/* Pain Points */}
       <section className={styles.pain}>
-        <div className={`${styles.wrap} ${styles.painGrid}`}>
-          <h2 className={`${styles.h2} ${styles.arriveRise}`} data-arrive>
+        <div className={`${shared.wrap} ${styles.painGrid}`}>
+          <h2 className={`${shared.h2} ${shared.arriveRise}`} data-arrive>
             Sound familiar?
           </h2>
           <div className={styles.painList}>
             {PAINS.map((item, index) => (
               <div
                 key={item.title}
-                className={`${styles.painRow} ${styles.arriveWipe}`}
+                className={`${styles.painRow} ${shared.arriveWipe}`}
                 style={vars({ "--i": index })}
                 data-arrive
               >
@@ -164,11 +165,11 @@ export default async function LandingPage() {
 
       {/* How It Works */}
       <section className={styles.steps}>
-        <div className={styles.wrap}>
-          <h2 className={`${styles.h2} ${styles.arriveRise}`} data-arrive>
+        <div className={shared.wrap}>
+          <h2 className={`${shared.h2} ${shared.arriveRise}`} data-arrive>
             Up and running in 10 minutes
           </h2>
-          <p className={styles.sub} style={{ color: "var(--text-muted)" }}>
+          <p className={`${shared.sub} ${shared.muted}`}>
             Sign up, paste one line of code on your site, and PestDesk starts
             working for you.
           </p>
@@ -187,10 +188,10 @@ export default async function LandingPage() {
       </section>
 
       {/* Features */}
-      <section className={styles.work}>
-        <div className={`${styles.wrap} ${styles.workGrid}`}>
+      <section className={`${styles.work} ${shared.inkGround}`}>
+        <div className={`${shared.wrap} ${styles.workGrid}`}>
           <div className={styles.workHead}>
-            <h2 className={`${styles.h2} ${styles.arriveRise}`} data-arrive>
+            <h2 className={`${shared.h2} ${shared.arriveRise}`} data-arrive>
               Everything you need to never miss a lead
             </h2>
           </div>
@@ -228,7 +229,7 @@ export default async function LandingPage() {
 
       {/* Social Proof / Quote */}
       <section className={styles.quote}>
-        <div className={styles.wrap}>
+        <div className={shared.wrap}>
           <blockquote className={styles.quoteText}>
             {QUOTE.split(" ").map((word, index) => (
               <span key={index} style={vars({ "--w": index })}>
@@ -242,38 +243,38 @@ export default async function LandingPage() {
 
       {/* Pricing Preview */}
       <section className={styles.pricing}>
-        <div className={styles.wrap}>
-          <h2 className={`${styles.h2} ${styles.arriveRise}`} data-arrive>
+        <div className={shared.wrap}>
+          <h2 className={`${shared.h2} ${shared.arriveRise}`} data-arrive>
             Pricing that scales with your business
           </h2>
-          <p className={styles.sub}>
+          <p className={`${shared.sub} ${shared.muted}`}>
             Invoicing, CRM, scheduling, and AI — all in one platform.
             No hidden fees.
           </p>
-          <div className={styles.tickets} data-arrive>
+          <div className={shared.tickets} data-arrive>
             {PLANS.map((plan, index) => (
               <div
                 key={plan.name}
-                className={`${styles.ticket} ${plan.popular ? styles.ticketPro : ""}`}
+                className={`${shared.ticket} ${plan.popular ? shared.ticketPro : ""}`}
                 style={vars({ "--i": index, "--side": plan.side })}
               >
-                <div className={styles.ticketBody}>
-                  <div className={styles.planRow}>
-                    <p className={styles.plan}>{plan.name}</p>
-                    {plan.popular && <span className={styles.popular}>Popular</span>}
+                <div className={shared.ticketBody}>
+                  <div className={shared.planRow}>
+                    <p className={shared.plan}>{plan.name}</p>
+                    {plan.popular && <span className={shared.popular}>Popular</span>}
                   </div>
-                  <p className={styles.price}>
+                  <p className={shared.price}>
                     {plan.price}
-                    <span className={styles.per}>/mo</span>
+                    <span className={shared.per}>/mo</span>
                   </p>
-                  <p className={styles.limit}>{plan.limit}</p>
-                  <p className={styles.includes}>{plan.includes}</p>
+                  <p className={shared.limit}>{plan.limit}</p>
+                  <p className={shared.includes}>{plan.includes}</p>
                 </div>
               </div>
             ))}
           </div>
           <div className={styles.pricingCta}>
-            <Link href="/pricing" className={`${styles.btn} ${styles.btnGreen}`}>
+            <Link href="/pricing" className={`${shared.btn} ${shared.btnGreen}`}>
               See Full Pricing
             </Link>
             <span>14-day free trial &middot; Cancel anytime</span>
@@ -283,14 +284,14 @@ export default async function LandingPage() {
 
       {/* Final CTA */}
       <section className={styles.final}>
-        <div className={styles.wrap}>
-          <h2 className={`${styles.finalTitle} ${styles.arriveRise}`} data-arrive>
+        <div className={shared.wrap}>
+          <h2 className={`${styles.finalTitle} ${shared.arriveRise}`} data-arrive>
             Stop losing leads to your voicemail
           </h2>
           <div className={styles.finalRow}>
             <Link
               href="/signup"
-              className={`${styles.btn} ${styles.btnInk} ${styles.magnet}`}
+              className={`${shared.btn} ${shared.btnInk} ${styles.magnet}`}
               data-magnetic
             >
               Get Started Free
@@ -304,25 +305,25 @@ export default async function LandingPage() {
       </section>
 
       {/* Footer */}
-      <footer className={styles.foot}>
-        <div className={`${styles.wrap} ${styles.footRow}`}>
+      <footer className={shared.foot}>
+        <div className={`${shared.wrap} ${shared.footRow}`}>
           <p>&copy; {new Date().getFullYear()} PestDesk. All rights reserved.</p>
-          <div className={styles.footLinks}>
-            <Link href="/pricing" className={styles.footLink}>
+          <div className={shared.footLinks}>
+            <Link href="/pricing" className={shared.footLink}>
               Pricing
             </Link>
-            <Link href="/tos" className={styles.footLink}>
+            <Link href="/tos" className={shared.footLink}>
               Terms
             </Link>
-            <Link href="/privacy" className={styles.footLink}>
+            <Link href="/privacy" className={shared.footLink}>
               Privacy
             </Link>
-            <a href="mailto:hello@pestdesk.ai" className={styles.footLink}>
+            <a href="mailto:hello@pestdesk.ai" className={shared.footLink}>
               Contact
             </a>
           </div>
         </div>
       </footer>
-    </MotionRoot>
+    </>
   );
 }

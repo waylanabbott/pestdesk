@@ -1,142 +1,13 @@
-/*
-  Direction — Persuade mode
-  World:   the service ticket. Work orders, route sheets and rubber stamps are
-           the paper a pest tech lives on, and the product's job is turning a
-           missed call into a booked work order.
-  Palette: deep forest ink ground, the existing brand green, one hi-vis
-           safety-yellow accent (vests, truck decals) used in large fields.
-  Type:    Geist at heavy weight and large scale; Geist Mono only for ticket
-           numbers and stamps, where printed tickets really use it.
-  Device:  perforated ticket edges, checkbox rows and the BOOKED stamp repeat
-           down the page.
-*/
+/* Home page only. Tokens, buttons, tickets, footer and arrivals live in marketing.module.css. */
 
-.root {
-  --ink: oklch(0.19 0.035 155);
-  --ink-soft: oklch(0.27 0.045 155);
-  --ink-line: oklch(1 0 0 / 0.12);
-  --on-ink: oklch(0.97 0.01 155);
-  --on-ink-muted: oklch(0.8 0.03 155);
-  --green: var(--primary);
-  --hivis: oklch(0.9 0.185 118);
-  --sheet: oklch(0.99 0.003 155);
-  --sheet-line: oklch(0.88 0.015 155);
-  --tint: oklch(0.955 0.015 155);
-  --text: oklch(0.2 0.03 155);
-  --text-muted: oklch(0.45 0.03 155);
-  --mono: var(--font-geist-mono), ui-monospace, monospace;
-
-  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
-  --dur-press: 140ms;
-  --dur-fast: 180ms;
-
-  color: var(--text);
-  overflow-x: clip;
-}
-
-.root ::selection {
-  background: var(--hivis);
-  color: var(--ink);
-}
-
-.wrap {
-  width: 100%;
-  max-width: 77.5rem;
-  margin-inline: auto;
-  padding-inline: clamp(1rem, 4vw, 2.5rem);
-}
-
-/* ---------- Buttons and links ---------- */
-
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 3rem;
-  padding: 0.75rem 1.75rem;
-  border-radius: 0.5rem;
-  font-size: 1rem;
-  font-weight: 600;
-  white-space: nowrap;
-  transition:
-    transform var(--dur-press) var(--ease-out),
-    background-color var(--dur-fast) ease,
-    border-color var(--dur-fast) ease,
-    color var(--dur-fast) ease;
-}
-
-.btn:active {
-  transform: scale(0.97);
-}
-
-.btn:focus-visible,
-.footLink:focus-visible,
 .pause:focus-visible {
   outline: 2px solid var(--hivis);
   outline-offset: 3px;
 }
 
-.btnHivis {
-  background: var(--hivis);
-  color: var(--ink);
-}
-
-.btnGhost {
-  border: 1px solid oklch(1 0 0 / 0.28);
-  color: var(--on-ink);
-}
-
-.btnInk {
-  background: var(--ink);
-  color: var(--on-ink);
-}
-
-.btnInk:focus-visible,
-.btnGreen:focus-visible {
-  outline-color: var(--ink);
-}
-
-.btnGreen {
-  background: var(--green);
-  color: var(--primary-foreground);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .btnHivis:hover {
-    background: oklch(0.94 0.17 118);
-  }
-  .btnGhost:hover {
-    border-color: var(--hivis);
-    color: var(--hivis);
-  }
-  .btnInk:hover {
-    background: var(--ink-soft);
-  }
-  .btnGreen:hover {
-    background: oklch(0.4 0.15 155);
-  }
-  .footLink:hover {
-    background-size: 100% 1px;
-    color: var(--on-ink);
-  }
-  .ticket:hover .ticketBody {
-    transform: translateY(-4px);
-  }
-}
-
-/* ---------- Hero ---------- */
-
 .hero {
   position: relative;
   overflow: clip;
-  background:
-    repeating-linear-gradient(
-      to bottom,
-      transparent 0 39px,
-      oklch(1 0 0 / 0.045) 39px 40px
-    ),
-    var(--ink);
   color: var(--on-ink);
 }
 
@@ -146,39 +17,6 @@
   align-items: center;
   gap: clamp(2rem, 5vw, 4.5rem);
   padding-block: clamp(3.5rem, 8vw, 6.5rem);
-}
-
-.chip {
-  display: inline-block;
-  padding: 0.3rem 0.75rem;
-  border: 1px dashed oklch(1 0 0 / 0.35);
-  border-radius: 0.25rem;
-  font-size: 0.875rem;
-  color: var(--on-ink-muted);
-}
-
-.h1 {
-  margin-top: 1.5rem;
-  font-size: clamp(2.5rem, 5.6vw, 5rem);
-  font-weight: 800;
-  line-height: 1;
-  letter-spacing: -0.035em;
-}
-
-.line {
-  display: block;
-  overflow: hidden;
-  padding-bottom: 0.08em;
-}
-
-.line > span {
-  display: block;
-  animation: rise 800ms var(--ease-out) both;
-  animation-delay: calc(var(--i) * 90ms);
-}
-
-.accent {
-  color: var(--hivis);
 }
 
 .lead {
@@ -203,32 +41,12 @@
   color: var(--on-ink-muted);
 }
 
-.follow {
-  animation: fadeUp 560ms var(--ease-out) both;
-  animation-delay: calc(440ms + var(--i) * 70ms);
-}
-
-@keyframes rise {
-  from {
-    transform: translateY(105%);
-  }
-}
-
-@keyframes fadeUp {
-  from {
-    opacity: 0;
-    transform: translateY(14px);
-  }
-}
-
 @keyframes settle {
   from {
     opacity: 0;
     transform: translateY(28px) scale(0.97);
   }
 }
-
-/* ---------- Hero demo stage ---------- */
 
 .stage {
   position: relative;
@@ -240,7 +58,7 @@
 
 .depth {
   translate: calc(var(--px, 0) * var(--depth, 0) * -1px)
-    calc(var(--py, 0) * var(--depth, 0) * -1px);
+  calc(var(--py, 0) * var(--depth, 0) * -1px);
   transition: translate 600ms var(--ease-out);
 }
 
@@ -315,8 +133,8 @@
   opacity: 0;
   transform: translateY(8px) scale(0.98);
   transition:
-    opacity 320ms var(--ease-out),
-    transform 420ms var(--ease-out);
+  opacity 320ms var(--ease-out),
+  transform 420ms var(--ease-out);
 }
 
 .msg[data-on="true"],
@@ -389,7 +207,6 @@
   }
 }
 
-/* The lead card is drawn as a work-order ticket that overlaps the chat. */
 .lead_ticket {
   position: relative;
   z-index: 2;
@@ -400,14 +217,14 @@
   color: var(--text);
   box-shadow: 0 24px 50px -18px oklch(0 0 0 / 0.6);
   -webkit-mask: radial-gradient(circle 6px at 50% 0, #0000 97%, #000) 0 0 / 20px
-    100% repeat-x;
+  100% repeat-x;
   mask: radial-gradient(circle 6px at 50% 0, #0000 97%, #000) 0 0 / 20px 100%
-    repeat-x;
+  repeat-x;
   opacity: 0;
   transform: translateX(24px) rotate(2deg);
   transition:
-    opacity 420ms var(--ease-out),
-    transform 620ms var(--ease-out);
+  opacity 420ms var(--ease-out),
+  transform 620ms var(--ease-out);
 }
 
 .lead_ticket[data-on="true"] {
@@ -521,8 +338,8 @@
   opacity: 0;
   transform: rotate(-9deg) scale(1.7);
   transition:
-    opacity 160ms ease,
-    transform 320ms var(--ease-out);
+  opacity 160ms ease,
+  transform 320ms var(--ease-out);
 }
 
 .stamp[data-on="true"] {
@@ -550,33 +367,13 @@
   font-size: 0.8125rem;
   color: var(--on-ink);
   transition:
-    transform var(--dur-press) var(--ease-out),
-    border-color var(--dur-fast) ease;
+  transform var(--dur-press) var(--ease-out),
+  border-color var(--dur-fast) ease;
 }
 
 .pause:active {
   transform: scale(0.97);
 }
-
-/* ---------- Shared section type ---------- */
-
-.h2 {
-  font-size: clamp(2rem, 4.4vw, 3.75rem);
-  font-weight: 800;
-  line-height: 1.02;
-  letter-spacing: -0.03em;
-  text-wrap: balance;
-}
-
-.sub {
-  max-width: 36rem;
-  margin-top: 1rem;
-  font-size: 1.125rem;
-  line-height: 1.55;
-  text-wrap: pretty;
-}
-
-/* ---------- Pain band ---------- */
 
 .pain {
   background: var(--green);
@@ -630,8 +427,6 @@
   color: oklch(0.94 0.03 155);
 }
 
-/* ---------- Steps: a route line with three stops ---------- */
-
 .steps {
   background: var(--sheet);
   padding-block: clamp(4rem, 8vw, 7rem);
@@ -652,9 +447,9 @@
   right: 16%;
   height: 2px;
   background: repeating-linear-gradient(
-    to right,
-    var(--green) 0 10px,
-    transparent 10px 18px
+  to right,
+  var(--green) 0 10px,
+  transparent 10px 18px
   );
   transform-origin: left;
 }
@@ -705,16 +500,7 @@
   white-space: nowrap;
 }
 
-/* ---------- Checklist: the work order ---------- */
-
 .work {
-  background:
-    repeating-linear-gradient(
-      to bottom,
-      transparent 0 39px,
-      oklch(1 0 0 / 0.045) 39px 40px
-    ),
-    var(--ink);
   color: var(--on-ink);
   padding-block: clamp(4rem, 8vw, 7rem);
 }
@@ -731,18 +517,14 @@
   top: 2rem;
 }
 
-.workHead .sub {
-  color: var(--on-ink-muted);
-}
-
 .sheet {
   padding: 1.75rem clamp(1.1rem, 3vw, 2rem) 0.5rem;
   background: var(--sheet);
   color: var(--text);
   -webkit-mask: radial-gradient(circle 7px at 50% 0, #0000 97%, #000) 0 0 / 22px
-    100% repeat-x;
+  100% repeat-x;
   mask: radial-gradient(circle 7px at 50% 0, #0000 97%, #000) 0 0 / 22px 100%
-    repeat-x;
+  repeat-x;
 }
 
 .sheetHead {
@@ -794,8 +576,6 @@
   color: var(--text-muted);
 }
 
-/* ---------- Quote ---------- */
-
 .quote {
   background: var(--tint);
   padding-block: clamp(4.5rem, 9vw, 8rem);
@@ -839,94 +619,9 @@
   }
 }
 
-/* ---------- Pricing tickets ---------- */
-
 .pricing {
   background: var(--sheet);
   padding-block: clamp(4rem, 8vw, 7rem);
-}
-
-.pricing .sub {
-  color: var(--text-muted);
-}
-
-.tickets {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(1rem, 2.5vw, 1.75rem);
-  margin-top: clamp(2.5rem, 5vw, 3.5rem);
-}
-
-.ticket {
-  filter: drop-shadow(0 14px 24px oklch(0.19 0.035 155 / 0.14));
-}
-
-.ticketBody {
-  height: 100%;
-  padding: 2rem 1.5rem 1.6rem;
-  background: var(--tint);
-  -webkit-mask: radial-gradient(circle 7px at 50% 0, #0000 97%, #000) 0 0 / 22px
-    100% repeat-x;
-  mask: radial-gradient(circle 7px at 50% 0, #0000 97%, #000) 0 0 / 22px 100%
-    repeat-x;
-  transition: transform var(--dur-fast) var(--ease-out);
-}
-
-.ticketPro .ticketBody {
-  background: var(--ink);
-  color: var(--on-ink);
-}
-
-.planRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-}
-
-.plan {
-  font-family: var(--mono);
-  font-size: 0.8125rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-.popular {
-  padding: 0.15rem 0.5rem;
-  border-radius: 0.25rem;
-  background: var(--hivis);
-  color: var(--ink);
-  font-size: 0.75rem;
-  font-weight: 700;
-}
-
-.price {
-  margin-top: 0.9rem;
-  font-size: clamp(2.5rem, 4.5vw, 3.5rem);
-  font-weight: 800;
-  line-height: 1;
-  letter-spacing: -0.03em;
-  font-variant-numeric: tabular-nums;
-}
-
-.per {
-  font-size: 1rem;
-  font-weight: 500;
-  letter-spacing: 0;
-  opacity: 0.7;
-}
-
-.limit {
-  margin-top: 0.9rem;
-  padding-top: 0.9rem;
-  border-top: 1px dashed currentColor;
-  font-weight: 600;
-}
-
-.includes {
-  margin-top: 0.35rem;
-  line-height: 1.5;
-  opacity: 0.78;
 }
 
 .pricingCta {
@@ -938,8 +633,6 @@
   color: var(--text-muted);
   font-size: 0.875rem;
 }
-
-/* ---------- Final CTA ---------- */
 
 .final {
   background: var(--hivis);
@@ -974,114 +667,38 @@
   transition: transform 400ms var(--ease-out);
 }
 
-/* ---------- Footer ---------- */
-
-.foot {
-  background: var(--ink);
-  color: var(--on-ink-muted);
-  padding-block: 2rem;
-  font-size: 0.875rem;
-}
-
-.footRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem 2rem;
-}
-
-.footLinks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 1.5rem;
-}
-
-.footLink {
-  display: inline-block;
-  padding-block: 0.75rem;
-  background: linear-gradient(currentColor, currentColor) 0 calc(100% - 0.6rem) /
-    0 1px no-repeat;
-  transition:
-    background-size var(--dur-fast) var(--ease-out),
-    color var(--dur-fast) ease;
-}
-
-/* ---------- Section arrivals ----------
-   Hidden states only apply once the script has marked the page ready, so the
-   content is fully visible if JavaScript never runs. */
-
-.root[data-ready] .arriveWipe {
-  clip-path: inset(0 100% 0 0);
-  transition: clip-path 900ms var(--ease-in-out);
-  transition-delay: calc(var(--i, 0) * 110ms);
-}
-
-.root[data-ready] .arriveWipe[data-in] {
-  clip-path: inset(0);
-}
-
-.root[data-ready] .arriveRise {
-  opacity: 0;
-  transform: translateY(22px);
-  transition:
-    opacity 600ms var(--ease-out),
-    transform 800ms var(--ease-out);
-}
-
-.root[data-ready] .arriveRise[data-in] {
-  opacity: 1;
-  transform: none;
-}
-
-.root[data-ready] .route .routeLine {
+[data-ready] .route .routeLine {
   transform: scaleX(0);
   transition: transform 1100ms var(--ease-in-out) 150ms;
 }
 
-.root[data-ready] .route[data-in] .routeLine {
+[data-ready] .route[data-in] .routeLine {
   transform: none;
 }
 
-.root[data-ready] .route .stop {
+[data-ready] .route .stop {
   opacity: 0;
   transform: translateY(16px);
   transition:
-    opacity 500ms var(--ease-out),
-    transform 700ms var(--ease-out);
+  opacity 500ms var(--ease-out),
+  transform 700ms var(--ease-out);
   transition-delay: calc(200ms + var(--i) * 320ms);
 }
 
-.root[data-ready] .route[data-in] .stop {
+[data-ready] .route[data-in] .stop {
   opacity: 1;
   transform: none;
 }
 
-.root[data-ready] .sheet .box path {
+[data-ready] .sheet .box path {
   stroke-dashoffset: 26;
   transition: stroke-dashoffset 420ms var(--ease-out);
   transition-delay: calc(250ms + var(--i) * 140ms);
 }
 
-.root[data-ready] .sheet[data-in] .box path {
+[data-ready] .sheet[data-in] .box path {
   stroke-dashoffset: 0;
 }
-
-.root[data-ready] .tickets .ticket {
-  opacity: 0;
-  transform: translateX(calc(var(--side, 0) * 40px)) translateY(calc((1 - var(--side, 0) * var(--side, 0)) * 28px));
-  transition:
-    opacity 550ms var(--ease-out),
-    transform 800ms var(--ease-out);
-  transition-delay: calc(var(--i) * 60ms);
-}
-
-.root[data-ready] .tickets[data-in] .ticket {
-  opacity: 1;
-  transform: none;
-}
-
-/* ---------- Narrow layouts ---------- */
 
 @media (max-width: 56rem) {
   .heroGrid,
@@ -1102,8 +719,7 @@
     position: static;
   }
 
-  .route,
-  .tickets {
+  .route {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -1115,14 +731,14 @@
     width: 2px;
     height: auto;
     background: repeating-linear-gradient(
-      to bottom,
-      var(--green) 0 10px,
-      transparent 10px 18px
+    to bottom,
+    var(--green) 0 10px,
+    transparent 10px 18px
     );
     transform-origin: top;
   }
 
-  .root[data-ready] .route .routeLine {
+  [data-ready] .route .routeLine {
     transform: scaleY(0);
   }
 
@@ -1139,14 +755,10 @@
   .stopTitle {
     margin-top: 0.4rem;
   }
-
-  .root[data-ready] .tickets .ticket {
-    transform: translateY(24px);
-  }
 }
 
 @media (max-width: 30rem) {
-  .ctaRow .btn {
+  .ctaRow > a {
     width: 100%;
   }
 
@@ -1155,11 +767,7 @@
   }
 }
 
-/* ---------- Reduced motion: finished composition, nothing moving ---------- */
-
 @media (prefers-reduced-motion: reduce) {
-  .line > span,
-  .follow,
   .stage,
   .dots i,
   .status {
@@ -1175,18 +783,13 @@
   .stamp,
   .rowValue span,
   .magnet,
-  .ticketBody,
-  .btn,
   .pause {
     transition: none;
   }
 
-  .root[data-ready] .arriveWipe,
-  .root[data-ready] .arriveRise,
-  .root[data-ready] .route .routeLine,
-  .root[data-ready] .route .stop,
-  .root[data-ready] .sheet .box path,
-  .root[data-ready] .tickets .ticket {
+  [data-ready] .route .routeLine,
+  [data-ready] .route .stop,
+  [data-ready] .sheet .box path {
     clip-path: none;
     opacity: 1;
     transform: none;

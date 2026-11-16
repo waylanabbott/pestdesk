@@ -1,38 +1,36 @@
+import { MarketingShell } from "./marketing-motion";
+import shared from "./marketing.module.css";
+
 export default function MarketingLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
   return (
-    <div className="min-h-screen bg-background">
-      <header className="border-b">
-        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-4">
-          <a href="/" className="text-lg font-bold text-primary">
+    <MarketingShell>
+      <header className={shared.header}>
+        <div className={`${shared.wrap} ${shared.headerRow}`}>
+          <a href="/" className={shared.logo}>
             PestDesk
           </a>
-          <nav className="flex items-center gap-4">
-            <a
-              href="/pricing"
-              className="text-sm font-medium text-muted-foreground hover:text-foreground"
-            >
+          <nav className={shared.nav}>
+            <a href="/pricing" className={shared.navLink}>
               Pricing
             </a>
-            <a
-              href="/login"
-              className="text-sm font-medium text-muted-foreground hover:text-foreground"
-            >
+            <a href="/login" className={shared.navLink}>
               Sign in
             </a>
             <a
               href="/signup"
-              className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+              className={`${shared.btn} ${shared.btnHivis} ${shared.navCta}`}
             >
               Get Started
             </a>
           </nav>
         </div>
+        <span className={shared.progress} aria-hidden="true" />
       </header>
       <main>{children}</main>
-    </div>
+    </MarketingShell>
   );
 }

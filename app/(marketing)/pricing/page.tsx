@@ -1,7 +1,6 @@
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import Link from "next/link";
+import shared from "../marketing.module.css";
+import styles from "./pricing.module.css";
 
 const plans = [
   {
@@ -59,123 +58,147 @@ const plans = [
   },
 ];
 
+const faqs = [
+  {
+    q: "Can I switch plans later?",
+    a: "Yes — upgrade or downgrade anytime from your dashboard. Changes take effect on your next billing cycle.",
+  },
+  {
+    q: "What counts as an AI conversation?",
+    a: "Each chat widget session or voice call counts as one conversation. If a visitor comes back later and starts a new chat, that's a new conversation.",
+  },
+  {
+    q: "Do I need Stripe to use invoicing?",
+    a: "No. You can create invoices, email them, and mark payments as received (cash, check, Zelle, etc.) without Stripe. Stripe Connect is optional and only available on the Business plan for online \"Pay Now\" links.",
+  },
+  {
+    q: "What happens if I go over my customer or conversation limit?",
+    a: "We'll let you know and give you time to upgrade. We won't cut off your service or charge overages without warning.",
+  },
+];
+
+const vars = (values: Record<string, number>) => values as React.CSSProperties;
+
 export default function PricingPage() {
   return (
-    <div className="mx-auto max-w-5xl px-4 py-16">
-      <div className="text-center">
-        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
-          Simple pricing that scales with you
-        </h1>
-        <p className="mt-3 text-lg text-muted-foreground">
-          Start with a 14-day free trial. No credit card required.
-        </p>
-      </div>
-
-      <div className="mt-12 grid gap-6 sm:grid-cols-3">
-        {plans.map((plan) => (
-          <Card
-            key={plan.key}
-            className={`relative flex flex-col ${plan.popular ? "border-primary shadow-lg" : ""}`}
-          >
-            {plan.popular && (
-              <Badge className="absolute -top-3 left-1/2 -translate-x-1/2">
-                Most Popular
-              </Badge>
-            )}
-            <CardHeader>
-              <CardTitle className="text-xl">{plan.name}</CardTitle>
-              <p className="text-sm text-muted-foreground">
-                {plan.description}
-              </p>
-              <div className="mt-4">
-                <span className="text-4xl font-bold">${plan.price}</span>
-                <span className="text-muted-foreground">/month</span>
-              </div>
-              <p className="mt-1 text-sm font-medium text-primary">
-                {plan.customerLimit}
-              </p>
-            </CardHeader>
-            <CardContent className="flex flex-1 flex-col">
-              <ul className="flex-1 space-y-2">
-                {plan.features.map((feature) => (
-                  <li key={feature} className="flex items-start gap-2 text-sm">
-                    <svg
-                      className="mt-0.5 h-4 w-4 shrink-0 text-primary"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                      strokeWidth={2}
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        d="M5 13l4 4L19 7"
-                      />
-                    </svg>
-                    {feature}
-                  </li>
-                ))}
-              </ul>
-              <a href={`/signup?plan=${plan.key}`} className="mt-6 block">
-                <Button
-                  className="w-full"
-                  variant={plan.popular ? "default" : "outline"}
-                  size="lg"
-                >
-                  {plan.cta}
-                </Button>
-              </a>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-
-      <div className="mx-auto mt-16 max-w-2xl">
-        <h3 className="text-center text-lg font-semibold">
-          Frequently asked questions
-        </h3>
-        <div className="mt-6 space-y-4">
-          {[
-            {
-              q: "Can I switch plans later?",
-              a: "Yes — upgrade or downgrade anytime from your dashboard. Changes take effect on your next billing cycle.",
-            },
-            {
-              q: "What counts as an AI conversation?",
-              a: "Each chat widget session or voice call counts as one conversation. If a visitor comes back later and starts a new chat, that's a new conversation.",
-            },
-            {
-              q: "Do I need Stripe to use invoicing?",
-              a: "No. You can create invoices, email them, and mark payments as received (cash, check, Zelle, etc.) without Stripe. Stripe Connect is optional and only available on the Business plan for online \"Pay Now\" links.",
-            },
-            {
-              q: "What happens if I go over my customer or conversation limit?",
-              a: "We'll let you know and give you time to upgrade. We won't cut off your service or charge overages without warning.",
-            },
-          ].map((faq) => (
-            <div key={faq.q} className="rounded-lg border p-4">
-              <p className="text-sm font-medium">{faq.q}</p>
-              <p className="mt-1 text-sm text-muted-foreground">{faq.a}</p>
-            </div>
-          ))}
+    <>
+      <section className={`${styles.hero} ${shared.inkGround}`}>
+        <div className={shared.wrap}>
+          <h1 className={`${shared.h1} ${styles.title}`}>
+            <span className={shared.line}>
+              <span style={vars({ "--i": 0 })}>Simple pricing</span>
+            </span>
+            <span className={shared.line}>
+              <span className={shared.accent} style={vars({ "--i": 1 })}>
+                that scales with you
+              </span>
+            </span>
+          </h1>
+          <p className={`${styles.heroLead} ${shared.follow}`} style={vars({ "--i": 0 })}>
+            Start with a 14-day free trial. No credit card required.
+          </p>
         </div>
-      </div>
+      </section>
 
-      <p className="mt-8 text-center text-sm text-muted-foreground">
-        Questions? Email us at{" "}
-        <a
-          href="mailto:hello@pestdesk.ai"
-          className="underline hover:text-foreground"
-        >
-          hello@pestdesk.ai
-        </a>
-      </p>
+      <section className={styles.plans}>
+        <div className={shared.wrap}>
+          <div className={`${shared.tickets} ${styles.planGrid}`} data-arrive>
+            {plans.map((plan, index) => (
+              <div
+                key={plan.key}
+                className={`${shared.ticket} ${plan.popular ? `${shared.ticketPro} ${styles.pro}` : ""}`}
+                style={vars({ "--i": index, "--side": index - 1 })}
+              >
+                <div className={`${shared.ticketBody} ${styles.body}`}>
+                  <div className={shared.planRow}>
+                    <h2 className={styles.name}>{plan.name}</h2>
+                    {plan.popular && (
+                      <span className={shared.popular}>Most Popular</span>
+                    )}
+                  </div>
+                  <p className={styles.desc}>{plan.description}</p>
+                  <p className={shared.price}>
+                    ${plan.price}
+                    <span className={shared.per}>/month</span>
+                  </p>
+                  <p className={shared.limit}>{plan.customerLimit}</p>
+                  <ul className={styles.features}>
+                    {plan.features.map((feature, n) => (
+                      <li key={feature} className={styles.feature}>
+                        <svg
+                          className={styles.tick}
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          style={vars({ "--n": n })}
+                          aria-hidden="true"
+                        >
+                          <path
+                            d="M5 12.5l4.5 4.5L19 7.5"
+                            stroke="currentColor"
+                            strokeWidth={3}
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          />
+                        </svg>
+                        {feature}
+                      </li>
+                    ))}
+                  </ul>
+                  <a
+                    href={`/signup?plan=${plan.key}`}
+                    className={`${shared.btn} ${shared.btnBlock} ${plan.popular ? shared.btnInk : shared.btnOutline}`}
+                  >
+                    {plan.cta}
+                  </a>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
 
-      <div className="mt-6 flex justify-center gap-4 text-xs text-muted-foreground">
-        <Link href="/tos" className="hover:underline">Terms of Service</Link>
-        <span>|</span>
-        <Link href="/privacy" className="hover:underline">Privacy Policy</Link>
-      </div>
-    </div>
+      <section className={styles.faq}>
+        <div className={`${shared.wrap} ${styles.faqGrid}`}>
+          <h2 className={`${shared.h2} ${shared.arriveRise}`} data-arrive>
+            Frequently asked questions
+          </h2>
+          <div>
+            {faqs.map((faq, index) => (
+              <div
+                key={faq.q}
+                className={`${styles.faqRow} ${shared.arriveWipe}`}
+                style={vars({ "--i": index })}
+                data-arrive
+              >
+                <h3 className={styles.q}>{faq.q}</h3>
+                <p className={styles.a}>{faq.a}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <footer className={shared.foot}>
+        <div className={`${shared.wrap} ${shared.footRow}`}>
+          <p>
+            Questions? Email us at{" "}
+            <a href="mailto:hello@pestdesk.ai" className={styles.mail}>
+              hello@pestdesk.ai
+            </a>
+          </p>
+          <div className={shared.footLinks}>
+            <Link href="/tos" className={shared.footLink}>
+              Terms of Service
+            </Link>
+            <span className={styles.sep} aria-hidden="true">
+              |
+            </span>
+            <Link href="/privacy" className={shared.footLink}>
+              Privacy Policy
+            </Link>
+          </div>
+        </div>
+      </footer>
+    </>
   );
 }

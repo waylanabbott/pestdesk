@@ -23,10 +23,14 @@ import {
   CalendarPlus,
   MessageSquare,
   PhoneForwarded,
+  ThumbsDown,
+  ThumbsUp,
+  Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Separator } from "@/components/ui/separator";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Input } from "@/components/ui/input";
@@ -163,6 +167,10 @@ export function LeadDetail({ lead, messages, appointments }: LeadDetailProps) {
     error?: string;
   } | null>(null);
 
+  const [archiveOpen, setArchiveOpen] = useState(false);
+  const [archiving, setArchiving] = useState(false);
+  const [archiveError, setArchiveError] = useState<string | null>(null);
+
   const [sendingContract, setSendingContract] = useState(false);
   const [contractResult, setContractResult] = useState<{
     sent: boolean;
@@ -218,6 +226,24 @@ export function LeadDetail({ lead, messages, appointments }: LeadDetailProps) {
       setConvertResult({ success: false, error: "Failed to convert" });
     } finally {
       setConverting(false);
+    }
+  }
+
+  // Same call as Archive on the leads list: a soft delete that sets the status.
+  async function handleArchive() {
+    setArchiving(true);
+    setArchiveError(null);
+    try {
+      const res = await fetch(`/api/leads/${lead.id}`, { method: "DELETE" });
+      if (!res.ok) {
+        setArchiveError("Could not archive this lead. Please try again.");
+        return;
+      }
+      router.push("/leads");
+    } catch {
+      setArchiveError("Could not archive this lead. Please try again.");
+    } finally {
+      setArchiving(false);
     }
   }
 
@@ -622,6 +648,47 @@ export function LeadDetail({ lead, messages, appointments }: LeadDetailProps) {
               </CardContent>
             </Card>
           )}
+
+          {/* Lead actions — same as the row actions on the leads list */}
+          <div className="flex flex-wrap items-center gap-2 border-t pt-4">
+            {status === "archived" || status === "unqualified" ? (
+              <Button
+                variant="outline"
+                size="sm"
+                className="pointer-coarse:h-11 pointer-coarse:px-3"
+                onClick={() => handleStatusChange("new")}
+                disabled={updating}
+              >
+                <ThumbsUp className="size-3.5" />
+                {status === "archived" ? "Restore lead" : "Requalify"}
+              </Button>
+            ) : (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-muted-foreground pointer-coarse:h-11 pointer-coarse:px-3"
+                onClick={() => handleStatusChange("unqualified")}
+                disabled={updating}
+              >
+                <ThumbsDown className="size-3.5" />
+                Unqualify
+              </Button>
+            )}
+            {status !== "archived" && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="ml-auto text-destructive hover:bg-destructive/10 hover:text-destructive pointer-coarse:h-11 pointer-coarse:px-3"
+                onClick={() => {
+                  setArchiveError(null);
+                  setArchiveOpen(true);
+                }}
+              >
+                <Trash2 className="size-3.5" />
+                Archive lead
+              </Button>
+            )}
+          </div>
         </div>
 
         {/* Right column — conversation */}
@@ -692,6 +759,26 @@ export function LeadDetail({ lead, messages, appointments }: LeadDetailProps) {
           </Card>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={archiveOpen}
+        onOpenChange={setArchiveOpen}
+        title="Archive lead?"
+        description={
+          <>
+            This will archive{" "}
+            <span className="font-medium text-foreground">
+              {lead.homeowner_name || "this lead"}
+            </span>{" "}
+            and hide it from the main view. You can still find it in the Archived tab.
+          </>
+        }
+        confirmLabel="Archive lead"
+        busyLabel="Archiving..."
+        busy={archiving}
+        error={archiveError}
+        onConfirm={handleArchive}
+      />
     </div>
   );
 }

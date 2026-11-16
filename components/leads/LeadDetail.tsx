@@ -130,9 +130,9 @@ function InfoItem({
 }) {
   if (!value) return null;
   const content = href ? (
-    <a href={href} className="font-medium text-primary hover:underline">{value}</a>
+    <a href={href} className="self-start font-medium text-primary hover:underline pointer-coarse:-my-3 pointer-coarse:py-3">{value}</a>
   ) : (
-    <span className="font-medium">{value}</span>
+    <span className="font-medium wrap-anywhere">{value}</span>
   );
 
   return (
@@ -140,8 +140,8 @@ function InfoItem({
       <div className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md bg-muted/70">
         <Icon className="size-3.5 text-muted-foreground" />
       </div>
-      <div className="flex flex-col">
-        <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground/70">{label}</span>
+      <div className="flex min-w-0 flex-col">
+        <span className="text-xs font-medium text-muted-foreground">{label}</span>
         {content}
       </div>
     </div>
@@ -246,31 +246,31 @@ export function LeadDetail({ lead, messages, appointments }: LeadDetailProps) {
   const lastMessage = messages.length > 0 ? messages[messages.length - 1] : null;
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
       {/* Breadcrumb */}
-      <nav className="flex items-center gap-1.5 text-sm text-muted-foreground">
+      <nav className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
         <Link href="/leads" className="hover:text-foreground transition-colors">
           Leads
         </Link>
-        <ChevronRight className="size-3.5" />
-        <span className="font-medium text-foreground">
+        <ChevronRight className="size-3.5 shrink-0" />
+        <span className="min-w-0 truncate font-medium text-foreground">
           {lead.homeowner_name || "Lead"}
         </span>
       </nav>
 
       {/* Header — avatar, name, status, meta */}
-      <div className="flex items-start gap-4">
+      <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
         <div
           className={cn(
-            "flex size-14 shrink-0 items-center justify-center rounded-full text-lg font-bold ring-2",
+            "flex size-11 shrink-0 items-center justify-center rounded-full text-base font-bold ring-2 sm:size-14 sm:text-lg",
             getInitialsColor(lead.homeowner_name)
           )}
         >
           {getInitials(lead.homeowner_name)}
         </div>
         <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-3 flex-wrap">
-            <h1 className="text-2xl font-semibold tracking-tight">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <h1 className="min-w-0 text-2xl font-semibold tracking-tight wrap-anywhere">
               {lead.homeowner_name || "Unknown Lead"}
             </h1>
             <LeadStatusBadge status={status} />
@@ -281,7 +281,7 @@ export function LeadDetail({ lead, messages, appointments }: LeadDetailProps) {
               </Badge>
             )}
           </div>
-          <div className="mt-1 flex items-center gap-3 text-sm text-muted-foreground flex-wrap">
+          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-muted-foreground">
             {lead.pest_type && <span className="capitalize">{lead.pest_type}</span>}
             {lead.pest_type && <span className="text-muted-foreground/30">·</span>}
             <span>{new Date(lead.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</span>
@@ -303,7 +303,7 @@ export function LeadDetail({ lead, messages, appointments }: LeadDetailProps) {
           onValueChange={handleStatusChange}
           disabled={updating}
         >
-          <SelectTrigger className="w-[150px] shrink-0">
+          <SelectTrigger aria-label="Lead status" className="w-full shrink-0 sm:w-[150px]">
             <SelectValue>
               {STATUSES.find((s) => s.value === status)?.label ?? status}
             </SelectValue>
@@ -339,7 +339,7 @@ export function LeadDetail({ lead, messages, appointments }: LeadDetailProps) {
               {lead.homeowner_phone && (
                 <a
                   href={`tel:${lead.homeowner_phone}`}
-                  className="mt-2 inline-flex items-center gap-1.5 rounded-md bg-orange-100 px-3 py-1.5 text-sm font-medium text-orange-800 transition-colors hover:bg-orange-200 dark:bg-orange-900/30 dark:text-orange-400"
+                  className="mt-2 inline-flex items-center gap-1.5 rounded-md bg-orange-100 px-3 py-1.5 pointer-coarse:min-h-11 text-sm font-medium text-orange-800 transition-colors hover:bg-orange-200 dark:bg-orange-900/30 dark:text-orange-400"
                 >
                   <Phone className="size-3.5" />
                   Call {lead.homeowner_name || "customer"}
@@ -356,8 +356,8 @@ export function LeadDetail({ lead, messages, appointments }: LeadDetailProps) {
         <div className="flex flex-col gap-4 lg:col-span-2">
           {/* Contact & details */}
           <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
+            <CardHeader>
+              <CardTitle>
                 Contact Details
               </CardTitle>
             </CardHeader>
@@ -372,9 +372,9 @@ export function LeadDetail({ lead, messages, appointments }: LeadDetailProps) {
 
           {/* Convert & Schedule */}
           {status !== "booked" && !convertResult?.success && (
-            <Card className="border-primary/20">
-              <CardHeader className="pb-3">
-                <CardTitle className="flex items-center gap-2 text-sm">
+            <Card className="ring-primary/40">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
                   <CalendarPlus className="size-4 text-primary" />
                   Schedule Visit
                 </CardTitle>
@@ -398,7 +398,7 @@ export function LeadDetail({ lead, messages, appointments }: LeadDetailProps) {
                         Start
                       </label>
                       <Select value={bookingTimeStart} onValueChange={(v) => v && setBookingTimeStart(v)}>
-                        <SelectTrigger>
+                        <SelectTrigger className="w-full">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -413,7 +413,7 @@ export function LeadDetail({ lead, messages, appointments }: LeadDetailProps) {
                         End
                       </label>
                       <Select value={bookingTimeEnd} onValueChange={(v) => v && setBookingTimeEnd(v)}>
-                        <SelectTrigger>
+                        <SelectTrigger className="w-full">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -481,9 +481,9 @@ export function LeadDetail({ lead, messages, appointments }: LeadDetailProps) {
 
           {/* Service Agreement */}
           <Card>
-            <CardHeader className="pb-3">
-              <div className="flex items-center justify-between">
-                <CardTitle className="flex items-center gap-2 text-sm">
+            <CardHeader>
+              <div className="flex items-center justify-between gap-2">
+                <CardTitle className="flex items-center gap-2">
                   <FileText className="size-4 text-muted-foreground" />
                   Service Agreement
                 </CardTitle>
@@ -496,6 +496,7 @@ export function LeadDetail({ lead, messages, appointments }: LeadDetailProps) {
                   <Button
                     size="sm"
                     variant="outline"
+                    className="pointer-coarse:h-11 pointer-coarse:px-3"
                     onClick={handleSendContract}
                     disabled={sendingContract}
                   >
@@ -538,9 +539,9 @@ export function LeadDetail({ lead, messages, appointments }: LeadDetailProps) {
           {/* AI Summary */}
           {lead.summary && (
             <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="flex items-center gap-2 text-sm">
-                  <Sparkles className="size-4 text-primary" />
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Sparkles className="size-4 text-muted-foreground" />
                   AI Summary
                 </CardTitle>
               </CardHeader>
@@ -555,8 +556,8 @@ export function LeadDetail({ lead, messages, appointments }: LeadDetailProps) {
           {/* Service History */}
           {appointments && appointments.length > 0 && (
             <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
+              <CardHeader>
+                <CardTitle>
                   Service History
                 </CardTitle>
               </CardHeader>
@@ -567,10 +568,10 @@ export function LeadDetail({ lead, messages, appointments }: LeadDetailProps) {
                     return (
                       <div
                         key={appt.id}
-                        className="flex items-center justify-between rounded-lg border p-2.5"
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2.5"
                       >
-                        <div className="space-y-0.5">
-                          <div className="flex items-center gap-2">
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                             <p className="text-sm font-medium">
                               {date.toLocaleDateString("en-US", {
                                 weekday: "short",
@@ -626,10 +627,10 @@ export function LeadDetail({ lead, messages, appointments }: LeadDetailProps) {
         {/* Right column — conversation */}
         <div className="lg:col-span-3">
           <Card className="sticky top-4">
-            <CardHeader className="pb-3">
+            <CardHeader>
               <div className="flex items-center justify-between">
-                <CardTitle className="flex items-center gap-2 text-sm font-semibold text-muted-foreground uppercase tracking-wider">
-                  <MessageSquare className="size-4" />
+                <CardTitle className="flex items-center gap-2">
+                  <MessageSquare className="size-4 text-muted-foreground" />
                   Conversation
                 </CardTitle>
                 {messages.length > 0 && (

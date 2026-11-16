@@ -76,7 +76,7 @@ export function TechniciansForm({ companyId, initialTechnicians }: TechniciansFo
           </p>
         </div>
         {!adding && (
-          <Button variant="outline" size="sm" onClick={() => setAdding(true)} className="gap-1.5">
+          <Button variant="outline" size="sm" onClick={() => setAdding(true)} className="pointer-coarse:h-11 pointer-coarse:px-3 gap-1.5">
             <Plus className="h-4 w-4" />
             Add Tech
           </Button>
@@ -88,7 +88,7 @@ export function TechniciansForm({ companyId, initialTechnicians }: TechniciansFo
           <CardContent className="flex flex-col items-center justify-center py-8 text-center">
             <User className="mb-2 h-8 w-8 text-muted-foreground/50" />
             <p className="text-sm text-muted-foreground">No technicians added yet</p>
-            <Button variant="outline" size="sm" className="mt-3 gap-1.5" onClick={() => setAdding(true)}>
+            <Button variant="outline" size="sm" className="pointer-coarse:h-11 pointer-coarse:px-3 mt-3 gap-1.5" onClick={() => setAdding(true)}>
               <Plus className="h-4 w-4" />
               Add Your First Technician
             </Button>
@@ -158,6 +158,7 @@ export function TechniciansForm({ companyId, initialTechnicians }: TechniciansFo
               <Button
                 variant="outline"
                 size="sm"
+                className="pointer-coarse:h-11 pointer-coarse:px-3"
                 onClick={() => {
                   setAdding(false);
                   setName("");
@@ -167,7 +168,7 @@ export function TechniciansForm({ companyId, initialTechnicians }: TechniciansFo
               >
                 Cancel
               </Button>
-              <Button size="sm" onClick={addTech} disabled={saving || !name.trim()}>
+              <Button size="sm" className="pointer-coarse:h-11 pointer-coarse:px-3" onClick={addTech} disabled={saving || !name.trim()}>
                 {saving && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
                 Add Technician
               </Button>

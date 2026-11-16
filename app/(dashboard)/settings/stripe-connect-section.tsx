@@ -124,6 +124,7 @@ export function StripeConnectSection({
               <Button
                 variant="outline"
                 size="sm"
+                className="pointer-coarse:h-11 pointer-coarse:px-3"
                 onClick={handleDashboard}
                 disabled={loading}
               >
@@ -161,7 +162,7 @@ export function StripeConnectSection({
                 ? "Stripe is reviewing your information. This usually takes a few minutes."
                 : "Complete the Stripe onboarding to start accepting payments from your customers."}
             </p>
-            <Button onClick={handleConnect} disabled={loading} size="sm">
+            <Button onClick={handleConnect} disabled={loading} size="sm" className="pointer-coarse:h-11 pointer-coarse:px-3">
               {loading ? (
                 <Loader2 className="mr-1.5 size-4 animate-spin" />
               ) : (

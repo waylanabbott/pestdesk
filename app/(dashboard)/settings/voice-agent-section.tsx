@@ -277,6 +277,7 @@ export function VoiceAgentConfig({
                         </div>
                         <Button
                           size="sm"
+                          className="pointer-coarse:h-11 pointer-coarse:px-3"
                           onClick={() => handlePurchase(num.phone_number)}
                           disabled={purchasing !== null}
                         >
@@ -415,7 +416,7 @@ export function VoiceAgentConfig({
               <Button
                 variant="ghost"
                 size="sm"
-                className="absolute right-2 top-2"
+                className="pointer-coarse:h-11 pointer-coarse:px-3 absolute right-2 top-2"
                 onClick={copySnippet}
               >
                 {copied ? (

@@ -186,6 +186,7 @@ export function ContractsSection() {
                 <div className="flex items-center gap-1">
                   <Button
                     size="sm"
+                    className="pointer-coarse:h-11 pointer-coarse:px-3"
                     variant="ghost"
                     onClick={() => openEdit(t)}
                   >
@@ -194,7 +195,7 @@ export function ContractsSection() {
                   <Button
                     size="sm"
                     variant="ghost"
-                    className="text-red-500 hover:text-red-700"
+                    className="pointer-coarse:h-11 pointer-coarse:px-3 text-red-500 hover:text-red-700"
                     onClick={() => deleteTemplate(t.id)}
                   >
                     <Trash2 className="size-4" />

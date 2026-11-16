@@ -168,10 +168,11 @@ export function ProductsSection() {
     <Card>
       <CardHeader>
         <div className="flex items-center justify-between">
-          <CardTitle className="text-base">Product Catalog</CardTitle>
+          <CardTitle>Product Catalog</CardTitle>
           <div className="flex gap-2">
             <Button
               size="sm"
+              className="pointer-coarse:h-11 pointer-coarse:px-3"
               variant="outline"
               onClick={seedDefaults}
               disabled={seeding}
@@ -454,6 +455,7 @@ export function ProductsSection() {
                 <div className="flex items-center gap-1">
                   <Button
                     size="sm"
+                    className="pointer-coarse:h-11 pointer-coarse:px-3"
                     variant="ghost"
                     onClick={() => toggleActive(p.id, !p.active)}
                   >
@@ -462,7 +464,7 @@ export function ProductsSection() {
                   <Button
                     size="sm"
                     variant="ghost"
-                    className="text-red-500 hover:text-red-700"
+                    className="pointer-coarse:h-11 pointer-coarse:px-3 text-red-500 hover:text-red-700"
                     onClick={() => deleteProduct(p.id)}
                   >
                     <Trash2 className="size-4" />

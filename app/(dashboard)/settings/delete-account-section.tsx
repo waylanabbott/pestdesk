@@ -26,13 +26,13 @@ export function DeleteAccountSection({ companyName, isAdmin }: { companyName: st
   }
 
   return (
-    <Card className="border-red-200">
+    <Card className="ring-destructive/30">
       <CardHeader>
         <CardTitle className="text-destructive">Danger Zone</CardTitle>
       </CardHeader>
       <CardContent>
         {!open ? (
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="text-sm font-medium">Delete this account</p>
               <p className="text-xs text-muted-foreground">
@@ -42,6 +42,7 @@ export function DeleteAccountSection({ companyName, isAdmin }: { companyName: st
             <Button
               variant="destructive"
               size="sm"
+              className="pointer-coarse:h-11 pointer-coarse:px-3"
               onClick={() => setOpen(true)}
             >
               <Trash2 className="mr-2 size-4" />
@@ -71,7 +72,7 @@ export function DeleteAccountSection({ companyName, isAdmin }: { companyName: st
                 className="max-w-xs"
               />
             </div>
-            <div className="flex gap-3">
+            <div className="flex flex-wrap gap-3">
               <Button
                 variant="destructive"
                 disabled={confirmation !== "DELETE" || deleting}

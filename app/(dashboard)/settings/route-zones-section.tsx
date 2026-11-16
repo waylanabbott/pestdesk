@@ -257,6 +257,7 @@ export function RouteZonesSection() {
             {!showNewForm && (
               <Button
                 size="sm"
+                className="pointer-coarse:h-11 pointer-coarse:px-3"
                 variant="outline"
                 onClick={() => setShowNewForm(true)}
               >
@@ -351,7 +352,7 @@ export function RouteZonesSection() {
                           newZoneDays.includes(i) ? "default" : "outline"
                         }
                         onClick={() => toggleDay(i)}
-                        className="min-w-[60px]"
+                        className="pointer-coarse:h-11 pointer-coarse:px-3 min-w-[60px]"
                       >
                         {DAY_LABELS[i]}
                       </Button>

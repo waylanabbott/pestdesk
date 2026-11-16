@@ -142,9 +142,9 @@ export function TechLicensesSection() {
     <Card>
       <CardHeader>
         <div className="flex items-center justify-between">
-          <CardTitle className="text-base">Technician Licenses</CardTitle>
+          <CardTitle>Technician Licenses</CardTitle>
           <Dialog open={showAdd} onOpenChange={setShowAdd}>
-            <DialogTrigger className="inline-flex items-center justify-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-primary/90">
+            <DialogTrigger className="inline-flex items-center justify-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-primary/90 pointer-coarse:min-h-11">
               <Plus className="size-4" /> Add License
             </DialogTrigger>
             <DialogContent className="max-w-lg">
@@ -320,7 +320,7 @@ export function TechLicensesSection() {
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="text-red-500 hover:text-red-700"
+                  className="pointer-coarse:h-11 pointer-coarse:px-3 text-red-500 hover:text-red-700"
                   onClick={() => deleteLicense(l.id)}
                 >
                   <Trash2 className="size-4" />

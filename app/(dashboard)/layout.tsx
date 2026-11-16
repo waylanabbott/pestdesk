@@ -273,7 +273,7 @@ export default function DashboardLayout({
           </div>
         )}
 
-        <main className="flex-1 overflow-y-auto bg-muted/30 p-4 lg:p-6">{children}</main>
+        <main className="flex-1 overflow-x-clip bg-muted/30 p-4 lg:p-6">{children}</main>
       </div>
     </div>
   );

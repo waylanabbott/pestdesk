@@ -78,7 +78,7 @@ export function WidgetCodeBlock({ companyId, showCompleteButton = true }: Widget
             <Button
               variant="secondary"
               size="sm"
-              className="absolute right-2 top-2"
+              className="pointer-coarse:h-11 pointer-coarse:px-3 absolute right-2 top-2"
               onClick={handleCopy}
             >
               {copied ? (

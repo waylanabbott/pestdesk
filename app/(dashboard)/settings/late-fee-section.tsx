@@ -65,7 +65,7 @@ export function LateFeeSection({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-sm">Late Fees</CardTitle>
+        <CardTitle>Late Fees</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         <label className="flex items-center gap-2 text-sm">
@@ -127,7 +127,7 @@ export function LateFeeSection({
           </div>
         )}
 
-        <Button size="sm" onClick={save} disabled={saving}>
+        <Button size="sm" className="h-9 px-2.5 text-sm pointer-coarse:h-11" onClick={save} disabled={saving}>
           {saving && <Loader2 className="mr-1.5 size-4 animate-spin" />}
           Save
         </Button>

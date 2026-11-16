@@ -126,16 +126,17 @@ export function CustomerListClient({
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <div>
+    // A single minmax(0, 1fr) track keeps wide children (tabs, long names) from stretching the page.
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
           <h1 className="text-2xl font-semibold tracking-tight">Customers</h1>
           <p className="text-sm text-muted-foreground">
             Manage your customer base and service plans
           </p>
         </div>
-        <Link href="/customers/new">
-          <Button size="sm" className="gap-1.5">
+        <Link href="/customers/new" className="shrink-0">
+          <Button size="sm" className="gap-1.5 pointer-coarse:h-11 pointer-coarse:px-3">
             <Plus className="size-4" />
             Add Customer
           </Button>
@@ -153,9 +154,16 @@ export function CustomerListClient({
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList variant="line">
+        <TabsList
+          variant="line"
+          className="w-full justify-start overflow-x-auto overflow-y-hidden pb-1.5 group-data-horizontal/tabs:h-auto"
+        >
           {STATUS_TABS.map((tab) => (
-            <TabsTrigger key={tab.value} value={tab.value}>
+            <TabsTrigger
+              key={tab.value}
+              value={tab.value}
+              className="flex-none pointer-coarse:min-h-11 pointer-coarse:px-3"
+            >
               {tab.label}
               {tab.value !== "all" && (
                 <span className="ml-1 text-xs text-muted-foreground">
@@ -220,53 +228,103 @@ export function CustomerListClient({
                 </div>
               )
             ) : (
-              <div className="flex flex-col gap-2">
+              <div className="divide-y overflow-hidden rounded-xl border bg-card">
+                {/* Same row system as the Leads list; widths here match the row below. */}
+                <div className="hidden items-center gap-3 bg-muted/40 px-3 py-1.5 text-xs font-medium text-muted-foreground md:flex">
+                  <span className="w-7 shrink-0" />
+                  <div className="flex min-w-0 flex-1 items-center gap-4">
+                    <span className="w-64 shrink-0">Customer</span>
+                    <span className="min-w-0 flex-1">Address</span>
+                    <span className="w-32 shrink-0">Phone</span>
+                    <span className="hidden w-56 shrink-0 xl:block">Next service</span>
+                  </div>
+                  <span className="w-32 shrink-0" />
+                </div>
                 {filtered.map((c) => {
                   const plan = activePlan(c);
                   return (
-                    <Card key={c.id} className="transition-all hover:bg-muted/50 hover:shadow-sm">
-                      <CardContent className="flex items-center justify-between gap-4">
-                        <Link href={`/customers/${c.id}`} className="flex flex-col gap-1 min-w-0 flex-1 cursor-pointer">
-                          <div className="flex items-center gap-2">
+                    <div
+                      key={c.id}
+                      className="flex flex-col gap-1 px-3 py-2 transition-colors hover:bg-muted/50 sm:flex-row sm:items-center sm:gap-3"
+                    >
+                      <Link
+                        href={`/customers/${c.id}`}
+                        className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                      >
+                        <div
+                          className="flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-semibold text-muted-foreground uppercase"
+                          aria-hidden="true"
+                        >
+                          {c.first_name.charAt(0)}
+                          {c.last_name.charAt(0)}
+                        </div>
+
+                        <div className="min-w-0 flex-1 md:flex md:items-center md:gap-4">
+                          <div className="flex min-w-0 items-center gap-2 md:w-64 md:shrink-0">
                             <span className="truncate text-sm font-medium">
                               {c.first_name} {c.last_name}
                             </span>
                             <Badge
                               variant="secondary"
-                              className={`text-[10px] ${statusColor(c.status)}`}
+                              className={`shrink-0 text-[10px] ${statusColor(c.status)}`}
                             >
                               {c.status}
                             </Badge>
                           </div>
-                          <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                            <span className="truncate">
+
+                          <div className="flex min-w-0 items-center gap-3 text-xs text-muted-foreground md:contents">
+                            <span className="truncate md:min-w-0 md:flex-1">
                               {formatAddress(c)}
                             </span>
-                            {c.phone && <span>{formatPhone(c.phone)}</span>}
+                            {c.phone ? (
+                              <span className="shrink-0 whitespace-nowrap tabular-nums md:w-32">
+                                {formatPhone(c.phone)}
+                              </span>
+                            ) : (
+                              <span className="hidden md:block md:w-32 md:shrink-0">—</span>
+                            )}
                           </div>
-                        </Link>
-                        <div className="flex shrink-0 items-center gap-3 text-xs text-muted-foreground">
-                          {plan && (
-                            <span className="hidden sm:inline">
-                              Next: {plan.next_service_date} &middot;{" "}
-                              {getServiceName(plan)}
-                            </span>
-                          )}
+
+                          <span className="hidden w-56 shrink-0 truncate text-xs text-muted-foreground xl:block">
+                            {plan ? (
+                              <>
+                                {plan.next_service_date} &middot; {getServiceName(plan)}
+                              </>
+                            ) : (
+                              "—"
+                            )}
+                          </span>
+                        </div>
+                      </Link>
+
+                      <div className="flex shrink-0 items-center gap-1 pl-10 text-xs text-muted-foreground sm:w-32 sm:justify-end sm:pl-0">
+                        {/* Not a button: shows whether a card is saved for this customer. */}
+                        <span
+                          className="flex items-center gap-1.5"
+                          title={c.card_on_file ? "Card on file" : "No card on file"}
+                        >
                           {c.card_on_file ? (
                             <CreditCard className="size-4 text-green-600" />
                           ) : (
                             <CreditCard className="size-4 text-muted-foreground/30" />
                           )}
+                          <span className="sm:sr-only">
+                            {c.card_on_file ? "Card on file" : "No card on file"}
+                          </span>
+                        </span>
+                        {/* Delete is set apart: far end of the row on a phone, behind a divider otherwise. */}
+                        <span className="ml-auto flex items-center sm:ml-2 sm:border-l sm:pl-2">
                           <button
-                            className="rounded-md p-1 text-muted-foreground hover:text-red-600 hover:bg-red-50"
+                            className="inline-flex h-7 items-center justify-center gap-1 rounded-md border border-transparent px-2.5 text-[0.8rem] font-medium text-muted-foreground outline-none transition-colors hover:bg-red-50 hover:text-red-600 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:bg-red-100 pointer-coarse:h-11 pointer-coarse:px-3"
                             onClick={(e) => { e.preventDefault(); setDeleteTarget(c); }}
                             title="Delete customer"
                           >
                             <Trash2 className="size-3.5" />
+                            Delete
                           </button>
-                        </div>
-                      </CardContent>
-                    </Card>
+                        </span>
+                      </div>
+                    </div>
                   );
                 })}
               </div>

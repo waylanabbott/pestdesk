@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { LeadStatusBadge } from "@/components/leads/LeadStatusBadge";
 import {
   MapPin,
   Phone,
@@ -36,17 +37,6 @@ interface Lead {
   channel: string;
   created_at: string;
 }
-
-const statusColor: Record<string, "default" | "secondary" | "outline" | "destructive"> = {
-  new: "outline",
-  qualified: "outline",
-  quoted: "secondary",
-  sales_call: "outline",
-  booked: "default",
-  handed_off: "secondary",
-  unqualified: "destructive",
-  lost: "outline",
-};
 
 const severityColor: Record<string, string> = {
   low: "bg-green-100 text-green-800",
@@ -124,14 +114,22 @@ export function RecentLeadsTable({
 
   if (leads.length === 0) {
     return (
-      <p className="py-8 text-center text-sm text-muted-foreground">
+      <p className="rounded-xl border border-dashed bg-card py-8 text-center text-sm text-muted-foreground">
         No leads yet. Share your widget to start capturing leads.
       </p>
     );
   }
 
   return (
-    <div className="divide-y">
+    <div className="divide-y overflow-hidden rounded-xl border bg-card">
+      <div className="hidden items-center gap-3 bg-muted/40 px-3 py-1.5 text-xs font-medium text-muted-foreground md:flex">
+        <span className="w-4 shrink-0" />
+        <span className="w-7 shrink-0" />
+        <span className="w-64 shrink-0">Lead</span>
+        <span className="w-32 shrink-0">Pest</span>
+        <span className="min-w-0 flex-1">Phone</span>
+        <span className="w-24 shrink-0 text-right">Created</span>
+      </div>
       {leads.map((lead) => {
         const isExpanded = expandedId === lead.id;
         const messages = messagesByLead[lead.id] ?? [];
@@ -141,7 +139,7 @@ export function RecentLeadsTable({
             {/* Row */}
             <button
               type="button"
-              className="flex w-full items-center gap-3 px-2 py-3 text-left transition-colors hover:bg-muted/50"
+              className="flex w-full items-center gap-3 px-3 py-2 text-left outline-none transition-colors hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset pointer-coarse:min-h-11"
               onClick={() => setExpandedId(isExpanded ? null : lead.id)}
             >
               {isExpanded ? (
@@ -150,24 +148,32 @@ export function RecentLeadsTable({
                 <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
               )}
 
-              <span className="min-w-[120px] font-medium">
-                {lead.homeowner_name ?? "Unknown"}
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium text-muted-foreground">
+                {(lead.homeowner_name ?? "?").charAt(0).toUpperCase()}
               </span>
 
-              <span className="hidden min-w-[110px] text-sm text-muted-foreground sm:block">
-                {lead.homeowner_phone ?? "-"}
-              </span>
+              <span className="min-w-0 flex-1 md:flex md:items-center md:gap-3">
+                <span className="flex min-w-0 items-center gap-2 md:w-64 md:shrink-0">
+                  <span className="truncate text-sm font-medium">
+                    {lead.homeowner_name ?? "Unknown"}
+                  </span>
+                  <span className="shrink-0">
+                    <LeadStatusBadge status={lead.status} size="sm" />
+                  </span>
+                </span>
 
-              <span className="hidden min-w-[80px] text-sm capitalize text-muted-foreground md:block">
-                {lead.pest_type ?? "-"}
-              </span>
-
-              <span className="ml-auto flex items-center gap-3">
-                <Badge variant={statusColor[lead.status] ?? "outline"}>
-                  {lead.status.replace("_", " ")}
-                </Badge>
-                <span className="hidden text-xs text-muted-foreground lg:block">
-                  {new Date(lead.created_at).toLocaleDateString()}
+                <span className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground md:contents">
+                  <span className="truncate capitalize md:w-32 md:shrink-0">
+                    {lead.pest_type ?? "-"}
+                  </span>
+                  <span className="text-muted-foreground/40 md:hidden">·</span>
+                  <span className="shrink-0 tabular-nums md:min-w-0 md:flex-1">
+                    {lead.homeowner_phone ?? "-"}
+                  </span>
+                  <span className="text-muted-foreground/40 md:hidden">·</span>
+                  <span className="shrink-0 tabular-nums md:w-24 md:text-right">
+                    {new Date(lead.created_at).toLocaleDateString()}
+                  </span>
                 </span>
               </span>
             </button>
@@ -295,19 +301,19 @@ export function RecentLeadsTable({
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between pt-1">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                   <Badge variant="outline" className="text-xs">
                     via {lead.channel}
                   </Badge>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     {lead.status !== "unqualified" && (
                       <Button
                         variant="outline"
                         size="sm"
                         disabled={isActing}
                         onClick={() => markUnqualified(lead.id)}
-                        className="h-7 gap-1.5 text-xs"
+                        className="h-7 gap-1.5 text-xs pointer-coarse:h-11 pointer-coarse:px-3"
                       >
                         <XCircle className="size-3" />
                         Unqualified
@@ -321,7 +327,7 @@ export function RecentLeadsTable({
                           size="sm"
                           disabled={isActing}
                           onClick={() => deleteLead(lead.id)}
-                          className="h-7 text-xs"
+                          className="h-7 text-xs pointer-coarse:h-11 pointer-coarse:px-3"
                         >
                           Confirm
                         </Button>
@@ -329,7 +335,7 @@ export function RecentLeadsTable({
                           variant="ghost"
                           size="sm"
                           onClick={() => setConfirmDelete(null)}
-                          className="h-7 text-xs"
+                          className="h-7 text-xs pointer-coarse:h-11 pointer-coarse:px-3"
                         >
                           Cancel
                         </Button>
@@ -339,7 +345,7 @@ export function RecentLeadsTable({
                         variant="ghost"
                         size="sm"
                         onClick={() => setConfirmDelete(lead.id)}
-                        className="h-7 gap-1.5 text-xs text-destructive hover:text-destructive"
+                        className="h-7 gap-1.5 text-xs text-destructive hover:text-destructive pointer-coarse:h-11 pointer-coarse:px-3"
                       >
                         <Trash2 className="size-3" />
                         Delete

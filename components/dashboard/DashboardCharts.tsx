@@ -15,6 +15,7 @@ import {
   Cell,
 } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { CHART, CHART_TICK, CHART_TOOLTIP, accentStroke } from "./theme";
 
 interface LeadsByDay {
   date: string;
@@ -35,11 +36,9 @@ interface WorkStatusSlice {
 
 export function LeadsChart({ data }: { data: LeadsByDay[] }) {
   return (
-    <Card className="col-span-full lg:col-span-2">
-      <CardHeader className="pb-2">
-        <CardTitle className="text-sm font-medium">
-          Leads — Last 30 Days
-        </CardTitle>
+    <Card className="order-1 lg:order-none">
+      <CardHeader>
+        <CardTitle>Leads — Last 30 Days</CardTitle>
       </CardHeader>
       <CardContent>
         {data.every((d) => d.count === 0) ? (
@@ -51,40 +50,36 @@ export function LeadsChart({ data }: { data: LeadsByDay[] }) {
             <AreaChart data={data}>
               <defs>
                 <linearGradient id="leadGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#2D8B52" stopOpacity={0.3} />
-                  <stop offset="100%" stopColor="#2D8B52" stopOpacity={0} />
+                  <stop offset="0%" stopColor={CHART.green} stopOpacity={0.3} />
+                  <stop offset="100%" stopColor={CHART.green} stopOpacity={0} />
                 </linearGradient>
               </defs>
               <CartesianGrid
                 strokeDasharray="3 3"
-                stroke="#e5e7eb"
+                stroke={CHART.grid}
                 vertical={false}
               />
               <XAxis
                 dataKey="date"
-                tick={{ fontSize: 11, fill: "#9ca3af" }}
+                tick={CHART_TICK}
                 axisLine={false}
                 tickLine={false}
                 interval="preserveStartEnd"
               />
               <YAxis
-                tick={{ fontSize: 11, fill: "#9ca3af" }}
+                tick={CHART_TICK}
                 axisLine={false}
                 tickLine={false}
                 allowDecimals={false}
                 width={24}
               />
               <Tooltip
-                contentStyle={{
-                  fontSize: 12,
-                  borderRadius: 8,
-                  border: "1px solid #e5e7eb",
-                }}
+                contentStyle={CHART_TOOLTIP}
               />
               <Area
                 type="monotone"
                 dataKey="count"
-                stroke="#2D8B52"
+                stroke={CHART.green}
                 strokeWidth={2}
                 fill="url(#leadGrad)"
                 name="Leads"
@@ -102,8 +97,8 @@ export function PipelineChart({ data }: { data: PipelineStage[] }) {
 
   return (
     <Card>
-      <CardHeader className="pb-2">
-        <CardTitle className="text-sm font-medium">Lead Pipeline</CardTitle>
+      <CardHeader>
+        <CardTitle>Lead Pipeline</CardTitle>
       </CardHeader>
       <CardContent>
         {!hasData ? (
@@ -115,32 +110,28 @@ export function PipelineChart({ data }: { data: PipelineStage[] }) {
             <BarChart data={data} barCategoryGap="20%">
               <CartesianGrid
                 strokeDasharray="3 3"
-                stroke="#e5e7eb"
+                stroke={CHART.grid}
                 vertical={false}
               />
               <XAxis
                 dataKey="stage"
-                tick={{ fontSize: 11, fill: "#9ca3af" }}
+                tick={CHART_TICK}
                 axisLine={false}
                 tickLine={false}
               />
               <YAxis
-                tick={{ fontSize: 11, fill: "#9ca3af" }}
+                tick={CHART_TICK}
                 axisLine={false}
                 tickLine={false}
                 allowDecimals={false}
                 width={24}
               />
               <Tooltip
-                contentStyle={{
-                  fontSize: 12,
-                  borderRadius: 8,
-                  border: "1px solid #e5e7eb",
-                }}
+                contentStyle={CHART_TOOLTIP}
               />
               <Bar dataKey="count" radius={[6, 6, 0, 0]} name="Leads">
                 {data.map((entry, i) => (
-                  <Cell key={i} fill={entry.color} />
+                  <Cell key={i} fill={entry.color} stroke={accentStroke(entry.color)} />
                 ))}
               </Bar>
             </BarChart>
@@ -156,8 +147,8 @@ export function WorkStatusChart({ data }: { data: WorkStatusSlice[] }) {
 
   return (
     <Card>
-      <CardHeader className="pb-2">
-        <CardTitle className="text-sm font-medium">Work Status</CardTitle>
+      <CardHeader>
+        <CardTitle>Work Status</CardTitle>
       </CardHeader>
       <CardContent>
         {total === 0 ? (
@@ -179,16 +170,12 @@ export function WorkStatusChart({ data }: { data: WorkStatusSlice[] }) {
                   paddingAngle={2}
                 >
                   {data.map((entry) => (
-                    <Cell key={entry.name} fill={entry.color} />
+                    <Cell key={entry.name} fill={entry.color} stroke={accentStroke(entry.color) ?? "var(--card)"} />
                   ))}
                 </Pie>
                 <Tooltip
                   formatter={(value) => [String(value), undefined]}
-                  contentStyle={{
-                    fontSize: 12,
-                    borderRadius: 8,
-                    border: "1px solid #e5e7eb",
-                  }}
+                  contentStyle={CHART_TOOLTIP}
                 />
               </PieChart>
             </ResponsiveContainer>
@@ -197,11 +184,11 @@ export function WorkStatusChart({ data }: { data: WorkStatusSlice[] }) {
                 <div key={entry.name} className="flex items-center gap-1.5">
                   <span
                     className="inline-block size-2.5 rounded-full"
-                    style={{ backgroundColor: entry.color }}
+                    style={{ backgroundColor: entry.color, outline: accentStroke(entry.color) ? `1px solid ${CHART.ink}` : undefined }}
                   />
                   <span className="text-muted-foreground">
                     {entry.name}{" "}
-                    <span className="font-medium text-foreground">
+                    <span className="font-medium text-foreground tabular-nums">
                       {entry.value}
                     </span>
                   </span>

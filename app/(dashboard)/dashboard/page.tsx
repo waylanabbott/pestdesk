@@ -23,6 +23,7 @@ import { getCompanyForDashboard } from "@/lib/admin";
 import { RecentLeadsTable } from "@/components/dashboard/RecentLeadsTable";
 import { LeadsChart, PipelineChart, WorkStatusChart } from "@/components/dashboard/DashboardCharts";
 import { UpgradeToast } from "@/components/dashboard/UpgradeToast";
+import { CHART, STAT_LABEL, statValue } from "@/components/dashboard/theme";
 
 export default async function DashboardPage() {
   const { supabase, company } = await getCompanyForDashboard();
@@ -117,11 +118,11 @@ export default async function DashboardPage() {
   // Pipeline stage counts
   const stages = ["tracking", "new", "qualified", "quoted", "booked"] as const;
   const stageColors: Record<string, string> = {
-    tracking: "#94a3b8",
-    new: "#6366f1",
-    qualified: "#f59e0b",
-    quoted: "#3b82f6",
-    booked: "#22c55e",
+    tracking: CHART.muted,
+    new: CHART.green,
+    qualified: CHART.green,
+    quoted: CHART.green,
+    booked: CHART.accent,
   };
 
   const pipelineCounts: { stage: string; count: number; color: string }[] = [];
@@ -175,9 +176,9 @@ export default async function DashboardPage() {
   }
 
   const workStatusData = [
-    { name: "Completed", value: completedResult.count ?? 0, color: "#22c55e" },
-    { name: "Scheduled", value: scheduledResult.count ?? 0, color: "#3b82f6" },
-    { name: "Needs Scheduling", value: needsSchedulingCount, color: "#f59e0b" },
+    { name: "Completed", value: completedResult.count ?? 0, color: CHART.green },
+    { name: "Scheduled", value: scheduledResult.count ?? 0, color: CHART.ink },
+    { name: "Needs Scheduling", value: needsSchedulingCount, color: CHART.accent },
   ];
 
   // Expiring cards (within 60 days)
@@ -279,7 +280,7 @@ export default async function DashboardPage() {
   const leadsTrend = prior > 0 ? Math.round(((recent - prior) / prior) * 100) : recent > 0 ? 100 : 0;
 
   return (
-    <div className="space-y-4">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
       <Suspense>
         <UpgradeToast />
       </Suspense>
@@ -305,24 +306,21 @@ export default async function DashboardPage() {
       )}
 
       {/* Stat cards — 2 rows of 3 */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <Card className="relative overflow-hidden transition-shadow hover:shadow-md">
-          <div className="absolute inset-y-0 left-0 w-1 bg-indigo-500" />
-          <CardHeader className="flex flex-row items-center justify-between pb-1">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+        <Card className="gap-2">
+          <CardHeader className="flex flex-row items-center justify-between gap-2">
+            <CardTitle className={STAT_LABEL}>
               New Leads
             </CardTitle>
-            <div className="rounded-lg bg-indigo-500/10 p-2">
-              <Users className="size-4 text-indigo-500" />
-            </div>
+            <Users className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           </CardHeader>
           <CardContent>
-            <div className="flex items-baseline gap-2">
-              <span className="text-3xl font-bold">{recent}</span>
+            <div className="flex flex-wrap items-baseline gap-x-2">
+              <span className={statValue(recent)}>{recent}</span>
               <span className="text-sm text-muted-foreground">this week</span>
             </div>
             {leadsTrend !== 0 && (
-              <div className={`mt-1 flex items-center gap-1 text-xs font-medium ${leadsTrend > 0 ? "text-green-600" : "text-red-500"}`}>
+              <div className={`mt-1 flex items-center gap-1 text-xs font-medium ${leadsTrend > 0 ? "text-primary" : "text-destructive"}`}>
                 {leadsTrend > 0 ? <ArrowUpRight className="size-3" /> : <ArrowDownRight className="size-3" />}
                 {Math.abs(leadsTrend)}% vs last week
               </div>
@@ -330,19 +328,16 @@ export default async function DashboardPage() {
           </CardContent>
         </Card>
 
-        <Card className="relative overflow-hidden transition-shadow hover:shadow-md">
-          <div className="absolute inset-y-0 left-0 w-1 bg-green-500" />
-          <CardHeader className="flex flex-row items-center justify-between pb-1">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
+        <Card className="gap-2">
+          <CardHeader className="flex flex-row items-center justify-between gap-2">
+            <CardTitle className={STAT_LABEL}>
               Booked
             </CardTitle>
-            <div className="rounded-lg bg-green-500/10 p-2">
-              <CalendarCheck className="size-4 text-green-500" />
-            </div>
+            <CalendarCheck className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           </CardHeader>
           <CardContent>
-            <div className="flex items-baseline gap-2">
-              <span className="text-3xl font-bold">{booked}</span>
+            <div className="flex flex-wrap items-baseline gap-x-2">
+              <span className={statValue(booked)}>{booked}</span>
               <span className="text-sm text-muted-foreground">confirmed</span>
             </div>
             <div className="mt-1 text-xs text-muted-foreground">
@@ -351,42 +346,36 @@ export default async function DashboardPage() {
           </CardContent>
         </Card>
 
-        <Card className="relative overflow-hidden transition-shadow hover:shadow-md">
-          <div className="absolute inset-y-0 left-0 w-1 bg-red-500" />
-          <CardHeader className="flex flex-row items-center justify-between pb-1">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
+        <Card className="gap-2">
+          <CardHeader className="flex flex-row items-center justify-between gap-2">
+            <CardTitle className={STAT_LABEL}>
               Past Due
             </CardTitle>
-            <div className="rounded-lg bg-red-500/10 p-2">
-              <AlertTriangle className="size-4 text-red-500" />
-            </div>
+            <AlertTriangle className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           </CardHeader>
           <CardContent>
-            <div className="flex items-baseline gap-2">
-              <span className="text-3xl font-bold">{pastDueCount}</span>
+            <div className="flex flex-wrap items-baseline gap-x-2">
+              <span className={statValue(pastDueCount)}>{pastDueCount}</span>
               <span className="text-sm text-muted-foreground">customers</span>
             </div>
             {totalPastDue > 0 && (
-              <div className="mt-1 text-xs font-medium text-red-600">
+              <div className="mt-1 text-xs font-medium text-destructive">
                 ${totalPastDue.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} outstanding
               </div>
             )}
           </CardContent>
         </Card>
 
-        <Card className="relative overflow-hidden transition-shadow hover:shadow-md">
-          <div className="absolute inset-y-0 left-0 w-1 bg-amber-500" />
-          <CardHeader className="flex flex-row items-center justify-between pb-1">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
+        <Card className="gap-2">
+          <CardHeader className="flex flex-row items-center justify-between gap-2">
+            <CardTitle className={STAT_LABEL}>
               Customers
             </CardTitle>
-            <div className="rounded-lg bg-amber-500/10 p-2">
-              <UserCheck className="size-4 text-amber-500" />
-            </div>
+            <UserCheck className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           </CardHeader>
           <CardContent>
-            <div className="flex items-baseline gap-2">
-              <span className="text-3xl font-bold">{customerCount ?? 0}</span>
+            <div className="flex flex-wrap items-baseline gap-x-2">
+              <span className={statValue(customerCount ?? 0)}>{customerCount ?? 0}</span>
               <span className="text-sm text-muted-foreground">active</span>
             </div>
             <div className="mt-1 text-xs text-muted-foreground">
@@ -395,37 +384,31 @@ export default async function DashboardPage() {
           </CardContent>
         </Card>
 
-        <Card className="relative overflow-hidden transition-shadow hover:shadow-md">
-          <div className="absolute inset-y-0 left-0 w-1 bg-violet-500" />
-          <CardHeader className="flex flex-row items-center justify-between pb-1">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
+        <Card className="gap-2">
+          <CardHeader className="flex flex-row items-center justify-between gap-2">
+            <CardTitle className={STAT_LABEL}>
               Visits This Week
             </CardTitle>
-            <div className="rounded-lg bg-violet-500/10 p-2">
-              <TrendingUp className="size-4 text-violet-500" />
-            </div>
+            <TrendingUp className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           </CardHeader>
           <CardContent>
-            <div className="flex items-baseline gap-2">
-              <span className="text-3xl font-bold">{visitsThisWeek ?? 0}</span>
+            <div className="flex flex-wrap items-baseline gap-x-2">
+              <span className={statValue(visitsThisWeek ?? 0)}>{visitsThisWeek ?? 0}</span>
               <span className="text-sm text-muted-foreground">scheduled</span>
             </div>
           </CardContent>
         </Card>
 
-        <Card className="relative overflow-hidden transition-shadow hover:shadow-md">
-          <div className="absolute inset-y-0 left-0 w-1 bg-rose-500" />
-          <CardHeader className="flex flex-row items-center justify-between pb-1">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
+        <Card className="gap-2">
+          <CardHeader className="flex flex-row items-center justify-between gap-2">
+            <CardTitle className={STAT_LABEL}>
               Today
             </CardTitle>
-            <div className="rounded-lg bg-rose-500/10 p-2">
-              <Clock className="size-4 text-rose-500" />
-            </div>
+            <Clock className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           </CardHeader>
           <CardContent>
-            <div className="flex items-baseline gap-2">
-              <span className="text-3xl font-bold">{(todayVisits ?? []).length}</span>
+            <div className="flex flex-wrap items-baseline gap-x-2">
+              <span className={statValue((todayVisits ?? []).length)}>{(todayVisits ?? []).length}</span>
               <span className="text-sm text-muted-foreground">visits today</span>
             </div>
             {(todayVisits ?? []).length > 0 && (
@@ -439,16 +422,16 @@ export default async function DashboardPage() {
 
       {/* Charts */}
       <LeadsChart data={leadsByDay} />
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="order-1 grid gap-4 lg:order-none lg:grid-cols-2">
         <PipelineChart data={pipelineCounts} />
         <WorkStatusChart data={workStatusData} />
       </div>
 
       {/* Today's visits — always visible */}
       <Card>
-        <CardHeader className="pb-3">
+        <CardHeader>
           <div className="flex items-center justify-between">
-            <CardTitle className="text-base">Today&apos;s Visits</CardTitle>
+            <CardTitle>Today&apos;s Visits</CardTitle>
             <Link
               href="/schedule"
               className="text-xs font-medium text-primary hover:underline"
@@ -502,9 +485,9 @@ export default async function DashboardPage() {
       {/* Past due & Expiring cards — side by side */}
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
-          <CardHeader className="pb-3">
+          <CardHeader>
             <div className="flex items-center justify-between">
-              <CardTitle className="text-base">
+              <CardTitle>
                 Past Due
                 {pastDueCount > 0 && (
                   <Badge variant="secondary" className="ml-2 text-[10px] bg-red-100 text-red-800">
@@ -522,7 +505,7 @@ export default async function DashboardPage() {
           </CardHeader>
           <CardContent>
             {pastDueCustomers.length === 0 ? (
-              <div className="flex items-center gap-3 rounded-lg border border-dashed border-green-200 bg-green-50/30 p-3 text-sm text-green-700">
+              <div className="flex items-center gap-3 rounded-lg border border-dashed p-3 text-sm text-muted-foreground">
                 <AlertTriangle className="size-4 shrink-0" />
                 All clear — no past due accounts
               </div>
@@ -559,9 +542,9 @@ export default async function DashboardPage() {
         </Card>
 
         <Card>
-          <CardHeader className="pb-3">
+          <CardHeader>
             <div className="flex items-center justify-between">
-              <CardTitle className="text-base">
+              <CardTitle>
                 Expiring Cards
                 {expiringCards.length > 0 && (
                   <Badge variant="secondary" className="ml-2 text-[10px] bg-amber-100 text-amber-800">
@@ -579,7 +562,7 @@ export default async function DashboardPage() {
           </CardHeader>
           <CardContent>
             {expiringCards.length === 0 ? (
-              <div className="flex items-center gap-3 rounded-lg border border-dashed border-green-200 bg-green-50/30 p-3 text-sm text-green-700">
+              <div className="flex items-center gap-3 rounded-lg border border-dashed p-3 text-sm text-muted-foreground">
                 <CreditCard className="size-4 shrink-0" />
                 All cards are current
               </div>
@@ -633,22 +616,18 @@ export default async function DashboardPage() {
       </div>
 
       {/* Recent leads table */}
-      <Card>
-        <CardHeader className="pb-3">
-          <div className="flex items-center justify-between">
-            <CardTitle className="text-base">Recent Leads</CardTitle>
-            <Link
-              href="/leads"
-              className="text-xs font-medium text-primary hover:underline"
-            >
-              View all
-            </Link>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <RecentLeadsTable leads={recentLeads ?? []} messagesByLead={messagesByLead} />
-        </CardContent>
-      </Card>
+      <section className="grid grid-cols-[minmax(0,1fr)] gap-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-base font-medium">Recent Leads</h2>
+          <Link
+            href="/leads"
+            className="text-xs font-medium text-primary hover:underline"
+          >
+            View all
+          </Link>
+        </div>
+        <RecentLeadsTable leads={recentLeads ?? []} messagesByLead={messagesByLead} />
+      </section>
     </div>
   );
 }

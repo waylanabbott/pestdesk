@@ -81,7 +81,7 @@ export async function POST(
         paymentIntentId = result.id;
       }
 
-      await svc
+      const { error: saveError } = await svc
         .from("invoices")
         .update({
           status: "paid",
@@ -92,6 +92,24 @@ export async function POST(
           updated_at: now,
         })
         .eq("id", id);
+
+      // The card has been charged at this point. Report the payment id so it
+      // can be reconciled by hand, and skip the receipt.
+      if (saveError) {
+        console.error("[invoice-charge] Card charged but invoice update failed:", {
+          invoice_id: id,
+          payment_intent_id: paymentIntentId,
+          error: saveError,
+        });
+        return NextResponse.json(
+          {
+            error: "Card was charged but the invoice could not be updated",
+            charged: true,
+            payment_intent_id: paymentIntentId,
+          },
+          { status: 500 }
+        );
+      }
 
       // Send receipt
       if (customer.email) {

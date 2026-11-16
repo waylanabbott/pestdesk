@@ -67,6 +67,7 @@ export async function POST(request: Request) {
     amount: number;
     status: "charged" | "failed" | "skipped";
     error?: string;
+    payment_intent_id?: string;
   }> = [];
 
   let charged = 0;
@@ -124,7 +125,7 @@ export async function POST(request: Request) {
         connectedAccountId
       );
 
-      await svc
+      const { error: saveError } = await svc
         .from("invoices")
         .update({
           status: "paid",
@@ -135,6 +136,26 @@ export async function POST(request: Request) {
           updated_at: new Date().toISOString(),
         })
         .eq("id", inv.id);
+
+      // The card has been charged at this point, so report the payment id.
+      if (saveError) {
+        console.error("[charge-all] Card charged but invoice update failed:", {
+          invoice_id: inv.id,
+          payment_intent_id: intent.id,
+          error: saveError,
+        });
+        failed++;
+        results.push({
+          invoice_id: inv.id,
+          invoice_number: inv.invoice_number,
+          customer_name: `${customer.first_name} ${customer.last_name}`,
+          amount: balance,
+          status: "failed",
+          error: "Card was charged but the invoice could not be updated",
+          payment_intent_id: intent.id,
+        });
+        continue;
+      }
 
       charged++;
       totalCollected += balance;

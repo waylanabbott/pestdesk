@@ -32,13 +32,19 @@ export async function POST(request: NextRequest) {
   switch (event.type) {
     case "account.updated": {
       const account = event.data.object as Stripe.Account;
-      await supabase
+      const { error } = await supabase
         .from("companies")
         .update({
           stripe_connect_charges_enabled: account.charges_enabled ?? false,
           stripe_connect_payouts_enabled: account.payouts_enabled ?? false,
         })
         .eq("stripe_connect_account_id", connectedAccountId);
+
+      // A 500 makes Stripe deliver the event again.
+      if (error) {
+        console.error("[stripe-connect-webhook] Account status update failed:", error);
+        return NextResponse.json({ error: "Could not save account status" }, { status: 500 });
+      }
       break;
     }
 
@@ -49,7 +55,7 @@ export async function POST(request: NextRequest) {
         const now = new Date().toISOString();
         const amount = (pi.amount ?? 0) / 100;
 
-        await supabase
+        const { error: saveError } = await supabase
           .from("invoices")
           .update({
             status: "paid",
@@ -61,6 +67,20 @@ export async function POST(request: NextRequest) {
             updated_at: now,
           })
           .eq("id", invoiceId);
+
+        // The customer has paid. Skip the receipt and return a 500 so Stripe
+        // delivers the event again.
+        if (saveError) {
+          console.error("[stripe-connect-webhook] Payment received but invoice update failed:", {
+            invoice_id: invoiceId,
+            payment_intent_id: pi.id,
+            error: saveError,
+          });
+          return NextResponse.json(
+            { error: "Could not mark invoice paid", payment_intent_id: pi.id },
+            { status: 500 }
+          );
+        }
 
         // Send receipt email
         const { data: invoice } = await supabase

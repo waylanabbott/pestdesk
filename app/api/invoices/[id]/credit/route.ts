@@ -40,7 +40,7 @@ export async function POST(
       const newDiscount = (invoice.discount_amount ?? 0) + amount;
       const newTotal = Math.max(0, invoice.total - amount);
 
-      await svc.from("invoice_line_items").insert({
+      const { error: lineError } = await svc.from("invoice_line_items").insert({
         invoice_id: id,
         description: description || "Discount",
         quantity: 1,
@@ -48,7 +48,12 @@ export async function POST(
         total: -amount,
       });
 
-      await svc
+      if (lineError) {
+        console.error("[invoice-credit] Discount line insert failed:", lineError);
+        return NextResponse.json({ error: "Could not apply discount" }, { status: 500 });
+      }
+
+      const { error: discountError } = await svc
         .from("invoices")
         .update({
           discount_amount: newDiscount,
@@ -56,6 +61,11 @@ export async function POST(
           updated_at: now,
         })
         .eq("id", id);
+
+      if (discountError) {
+        console.error("[invoice-credit] Discount update failed:", discountError);
+        return NextResponse.json({ error: "Could not apply discount" }, { status: 500 });
+      }
 
       return NextResponse.json({ applied: true, new_total: newTotal });
     }
@@ -77,7 +87,12 @@ export async function POST(
         updates.payment_method = "credit";
       }
 
-      await svc.from("invoices").update(updates).eq("id", id);
+      const { error: creditError } = await svc.from("invoices").update(updates).eq("id", id);
+
+      if (creditError) {
+        console.error("[invoice-credit] Credit update failed:", creditError);
+        return NextResponse.json({ error: "Could not apply credit" }, { status: 500 });
+      }
 
       return NextResponse.json({ applied: true, remaining: Math.max(0, remaining) });
     }

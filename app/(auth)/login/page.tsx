@@ -45,7 +45,7 @@ export default function LoginPage() {
   return (
     <Card className="w-full">
       <CardHeader>
-        <CardTitle className="text-xl">Sign in</CardTitle>
+        <CardTitle className="text-2xl font-semibold tracking-tight">Sign in</CardTitle>
         <CardDescription>
           Enter your credentials to access your account
         </CardDescription>
@@ -84,7 +84,7 @@ export default function LoginPage() {
             />
           </div>
 
-          <Button type="submit" disabled={loading} className="mt-2 w-full">
+          <Button type="submit" disabled={loading} className="mt-2 w-full bg-ink text-on-ink hover:bg-ink-soft">
             {loading ? "Signing in..." : "Sign in"}
           </Button>
 

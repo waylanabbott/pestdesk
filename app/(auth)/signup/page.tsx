@@ -74,7 +74,7 @@ export default function SignupPage() {
   return (
     <Card className="w-full">
       <CardHeader>
-        <CardTitle className="text-xl">Create account</CardTitle>
+        <CardTitle className="text-2xl font-semibold tracking-tight">Create account</CardTitle>
         <CardDescription>
           Get started with PestDesk for your company
         </CardDescription>
@@ -126,7 +126,7 @@ export default function SignupPage() {
             />
           </div>
 
-          <Button type="submit" disabled={loading} className="mt-2 w-full">
+          <Button type="submit" disabled={loading} className="mt-2 w-full bg-ink text-on-ink hover:bg-ink-soft">
             {loading ? "Creating account..." : "Create account"}
           </Button>
 

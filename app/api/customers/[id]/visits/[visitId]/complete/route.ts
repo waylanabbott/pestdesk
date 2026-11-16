@@ -5,6 +5,19 @@ import { chargeCustomer } from "@/lib/stripe-connect";
 import { sendInvoiceEmail } from "@/lib/resend";
 import { calculateNextServiceDate, formatDateStr } from "@/lib/scheduling";
 
+// Records a failed write so the response can report it instead of claiming
+// everything was saved.
+function recordFailure(
+  step: string,
+  error: { message: string } | null,
+  failedSteps: string[],
+  context?: Record<string, unknown>
+) {
+  if (!error) return;
+  console.error(`[visit-complete] ${step} failed:`, { ...context, error });
+  failedSteps.push(step);
+}
+
 export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string; visitId: string }> }
@@ -30,7 +43,7 @@ export async function PATCH(
     const body = await request.json();
     const now = new Date().toISOString();
 
-    await svc
+    const { error: completeError } = await svc
       .from("service_visits")
       .update({
         status: "completed",
@@ -39,6 +52,13 @@ export async function PATCH(
         updated_at: now,
       })
       .eq("id", visitId);
+
+    if (completeError) {
+      console.error("[visit-complete] Visit update failed:", completeError);
+      return NextResponse.json({ error: "Could not complete visit" }, { status: 500 });
+    }
+
+    const failedSteps: string[] = [];
 
     const { data: customer } = await svc
       .from("customers")
@@ -82,7 +102,7 @@ export async function PATCH(
               connectedAccountId
             );
 
-            await svc
+            const { error } = await svc
               .from("service_visits")
               .update({
                 payment_status: "charged",
@@ -90,19 +110,23 @@ export async function PATCH(
                 stripe_payment_intent_id: chargeResult.id,
               })
               .eq("id", visitId);
+            recordFailure("save charge on visit", error, failedSteps, {
+              payment_intent_id: chargeResult.id,
+            });
           } catch (err) {
             console.error("[visit-complete] Charge failed:", err);
-            await svc
+            const { error } = await svc
               .from("service_visits")
               .update({ payment_status: "failed", amount_charged: plan.price })
               .eq("id", visitId);
+            recordFailure("save failed charge on visit", error, failedSteps);
           }
         }
 
         const nextDate = calculateNextServiceDate(plan, visit.scheduled_date);
         const nextDateStr = formatDateStr(nextDate);
 
-        await svc
+        const { error: planError } = await svc
           .from("service_plans")
           .update({
             last_service_date: visit.scheduled_date,
@@ -110,8 +134,9 @@ export async function PATCH(
             updated_at: now,
           })
           .eq("id", plan.id);
+        recordFailure("update service plan dates", planError, failedSteps);
 
-        await svc.from("service_visits").insert({
+        const { error: nextVisitError } = await svc.from("service_visits").insert({
           company_id: visit.company_id,
           customer_id: customerId,
           service_plan_id: plan.id,
@@ -121,6 +146,7 @@ export async function PATCH(
           scheduled_time_slot: plan.preferred_time_slot ?? visit.scheduled_time_slot,
           amount_charged: plan.price,
         });
+        recordFailure("schedule next visit", nextVisitError, failedSteps);
       }
     }
 
@@ -141,7 +167,7 @@ export async function PATCH(
           const dueDate = new Date();
           dueDate.setDate(dueDate.getDate() + 30);
 
-          const { data: invoice } = await svc
+          const { data: invoice, error: invoiceError } = await svc
             .from("invoices")
             .insert({
               company_id: visit.company_id,
@@ -160,9 +186,12 @@ export async function PATCH(
             })
             .select()
             .single();
+          recordFailure("create invoice", invoiceError, failedSteps, {
+            payment_intent_id: chargeResult?.id ?? null,
+          });
 
           if (invoice) {
-            await svc.from("invoice_line_items").insert({
+            const { error: lineError } = await svc.from("invoice_line_items").insert({
               invoice_id: invoice.id,
               description: `${serviceName} — ${visit.scheduled_date}`,
               quantity: 1,
@@ -170,11 +199,13 @@ export async function PATCH(
               total: price,
               service_id: visit.service_id || null,
             });
+            recordFailure("save invoice line item", lineError, failedSteps, { invoice_id: invoice.id });
 
-            await svc
+            const { error: flagError } = await svc
               .from("service_visits")
               .update({ invoice_sent: true })
               .eq("id", visitId);
+            recordFailure("mark visit invoiced", flagError, failedSteps);
 
             // Auto-send invoice email if customer has email and invoice isn't already paid
             if (!chargeResult && customer?.email) {
@@ -212,10 +243,11 @@ export async function PATCH(
                   }
                 );
 
-                await svc
+                const { error: sentError } = await svc
                   .from("invoices")
                   .update({ status: "sent", sent_at: now, updated_at: now })
                   .eq("id", invoice.id);
+                recordFailure("mark invoice sent", sentError, failedSteps, { invoice_id: invoice.id });
               } catch (err) {
                 console.error("[visit-complete] Auto-send invoice email failed:", err);
               }
@@ -224,7 +256,23 @@ export async function PATCH(
         }
       } catch (err) {
         console.error("[visit-complete] Auto-invoice failed:", err);
+        failedSteps.push("create invoice");
       }
+    }
+
+    // The visit is completed (and the card may be charged), but something was
+    // not saved. Say so, with the payment id so it can be reconciled by hand.
+    if (failedSteps.length > 0) {
+      return NextResponse.json(
+        {
+          error: "Visit completed, but some records were not saved",
+          completed: true,
+          charged: chargeResult ? true : false,
+          payment_intent_id: chargeResult?.id ?? null,
+          failed_steps: failedSteps,
+        },
+        { status: 500 }
+      );
     }
 
     return NextResponse.json({

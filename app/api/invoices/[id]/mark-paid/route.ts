@@ -37,7 +37,7 @@ export async function POST(
     const paymentRef = body.payment_reference || null;
     const now = new Date().toISOString();
 
-    await svc
+    const { error: saveError } = await svc
       .from("invoices")
       .update({
         status: "paid",
@@ -49,6 +49,11 @@ export async function POST(
         updated_at: now,
       })
       .eq("id", id);
+
+    if (saveError) {
+      console.error("[mark-paid] Invoice update failed:", saveError);
+      return NextResponse.json({ error: "Could not save payment" }, { status: 500 });
+    }
 
     // Send receipt
     const customer = Array.isArray(invoice.customer) ? invoice.customer[0] : invoice.customer;

@@ -32,6 +32,8 @@ export async function GET(request: NextRequest) {
   }
 
   let created = 0;
+  // Writes that failed, so the run reports them instead of looking clean.
+  const failures: string[] = [];
 
   for (const plan of plans) {
     const customer = plan.customers as any;
@@ -52,7 +54,7 @@ export async function GET(request: NextRequest) {
 
     const dueDate = plan.next_service_date;
 
-    const { data: invoice } = await supabase
+    const { data: invoice, error: invoiceError } = await supabase
       .from("invoices")
       .insert({
         company_id: plan.company_id,
@@ -69,9 +71,13 @@ export async function GET(request: NextRequest) {
       .select("id, payment_token")
       .single();
 
-    if (!invoice) continue;
+    if (invoiceError || !invoice) {
+      console.error("[recurring-invoices] Invoice insert failed:", { plan_id: plan.id, error: invoiceError });
+      failures.push(`plan ${plan.id}: invoice not created`);
+      continue;
+    }
 
-    await supabase.from("invoice_line_items").insert({
+    const { error: lineError } = await supabase.from("invoice_line_items").insert({
       invoice_id: invoice.id,
       description: `${service.name} — ${plan.interval} service`,
       quantity: 1,
@@ -80,13 +86,26 @@ export async function GET(request: NextRequest) {
       service_id: plan.service_id,
     });
 
-    await supabase
+    if (lineError) {
+      console.error("[recurring-invoices] Line item insert failed:", { invoice_id: invoice.id, error: lineError });
+      failures.push(`invoice ${invoice.id}: line item not saved`);
+    }
+
+    const { error: planError } = await supabase
       .from("service_plans")
       .update({
         last_invoiced_date: today,
         updated_at: now,
       })
       .eq("id", plan.id);
+
+    // If this is not saved, the next run invoices the same plan again.
+    if (planError) {
+      console.error("[recurring-invoices] Plan update failed:", { plan_id: plan.id, error: planError });
+      failures.push(`plan ${plan.id}: last invoiced date not saved`);
+    }
+
+    let chargedButNotSaved = false;
 
     // Auto-charge if enabled and customer has a card on file
     if (
@@ -104,7 +123,7 @@ export async function GET(request: NextRequest) {
           company.stripe_connect_account_id
         );
 
-        await supabase
+        const { error: saveError } = await supabase
           .from("invoices")
           .update({
             status: "paid",
@@ -115,13 +134,25 @@ export async function GET(request: NextRequest) {
             updated_at: now,
           })
           .eq("id", invoice.id);
+
+        // The card has been charged at this point. Report the payment id and
+        // do not email an invoice that asks for payment again.
+        if (saveError) {
+          console.error("[recurring-invoices] Card charged but invoice update failed:", {
+            invoice_id: invoice.id,
+            payment_intent_id: chargeResult.id,
+            error: saveError,
+          });
+          failures.push(`invoice ${invoice.id}: charged (${chargeResult.id}) but not marked paid`);
+          chargedButNotSaved = true;
+        }
       } catch (err) {
         console.error("[recurring-invoices] Auto-charge failed:", err);
         // Invoice stays as "sent" so the customer can pay manually
       }
     }
 
-    if (customer.email) {
+    if (customer.email && !chargedButNotSaved) {
       const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://pestdesk.vercel.app";
       await sendInvoiceEmail(
         { name: `${customer.first_name} ${customer.last_name}`, email: customer.email },
@@ -144,13 +175,22 @@ export async function GET(request: NextRequest) {
         { name: company.name, phone: company.phone, logo_url: null }
       );
 
-      await supabase
+      const { error: sentError } = await supabase
         .from("invoices")
         .update({ sent_at: now })
         .eq("id", invoice.id);
+
+      if (sentError) {
+        console.error("[recurring-invoices] Sent date update failed:", { invoice_id: invoice.id, error: sentError });
+        failures.push(`invoice ${invoice.id}: sent date not saved`);
+      }
     }
 
     created++;
+  }
+
+  if (failures.length > 0) {
+    return NextResponse.json({ created, failures }, { status: 500 });
   }
 
   return NextResponse.json({ created });

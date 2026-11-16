@@ -24,7 +24,11 @@ const TABS = [
   { value: "handed_off", label: "Handed Off" },
   { value: "tracking", label: "Tracking" },
   { value: "unqualified", label: "Unqualified" },
+  { value: "archived", label: "Archived" },
 ];
+
+// Shown only on their own tab, never under "All".
+const HIDDEN_FROM_ALL = ["unqualified", "tracking", "archived"];
 
 export function LeadListClient({ leads: initialLeads, companyId }: LeadListClientProps) {
   const [leads, setLeads] = useState<Lead[]>(initialLeads);
@@ -37,7 +41,6 @@ export function LeadListClient({ leads: initialLeads, companyId }: LeadListClien
       .from("leads")
       .select("*")
       .eq("company_id", companyId)
-      .neq("status", "archived")
       .order("created_at", { ascending: false });
 
     if (data) setLeads(data);
@@ -51,7 +54,7 @@ export function LeadListClient({ leads: initialLeads, companyId }: LeadListClien
   const filtered = useMemo(() => {
     const query = search.toLowerCase();
     return leads.filter((lead) => {
-      if (activeTab === "all" && (lead.status === "unqualified" || lead.status === "tracking")) return false;
+      if (activeTab === "all" && HIDDEN_FROM_ALL.includes(lead.status)) return false;
       if (activeTab !== "all" && lead.status !== activeTab) return false;
 
       if (query) {
@@ -72,7 +75,7 @@ export function LeadListClient({ leads: initialLeads, companyId }: LeadListClien
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Leads</h1>
           <p className="text-sm text-muted-foreground">
-            {leads.length} total · {leads.filter((l) => l.status === "new").length} new · {leads.filter((l) => l.status === "tracking").length} tracking
+            {leads.filter((l) => l.status !== "archived").length} total · {leads.filter((l) => l.status === "new").length} new · {leads.filter((l) => l.status === "tracking").length} tracking
           </p>
         </div>
       </div>
@@ -176,7 +179,11 @@ export function LeadListClient({ leads: initialLeads, companyId }: LeadListClien
                   <LeadCard
                     key={lead.id}
                     lead={lead}
-                    onRemove={(id) => setLeads((prev) => prev.filter((l) => l.id !== id))}
+                    onRemove={(id) => {
+                      setLeads((prev) => prev.filter((l) => l.id !== id));
+                      // The lead moved to another tab; fetch it back with its new status.
+                      refreshLeads();
+                    }}
                   />
                 ))}
               </div>

@@ -196,17 +196,18 @@ export function LeadCard({ lead, onRemove }: LeadCardProps) {
           </span>
         )}
 
-        {lead.status === "unqualified" ? (
+        {lead.status === "unqualified" || lead.status === "archived" ? (
+          // Both go back to New: the status a lead had before is not stored.
           <Button
             variant="ghost"
             size="sm"
             className="text-muted-foreground hover:text-green-600 pointer-coarse:h-11 pointer-coarse:px-3"
             onClick={handleRequalify}
             disabled={requalifying}
-            title="Requalify lead"
+            title={lead.status === "archived" ? "Restore lead" : "Requalify lead"}
           >
             <ThumbsUp className="size-3.5" />
-            Requalify
+            {lead.status === "archived" ? "Restore" : "Requalify"}
           </Button>
         ) : (
           <Button
@@ -222,41 +223,43 @@ export function LeadCard({ lead, onRemove }: LeadCardProps) {
           </Button>
         )}
 
-        <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-          <DialogTrigger
-            className="ml-auto inline-flex h-7 items-center justify-center gap-1 rounded-md border border-transparent px-2.5 text-[0.8rem] font-medium text-muted-foreground outline-none transition-colors hover:bg-red-50 hover:text-red-600 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:bg-red-100 sm:ml-0 pointer-coarse:h-11 pointer-coarse:px-3"
-            onClick={(e) => { e.preventDefault(); e.stopPropagation(); setDeleteOpen(true); }}
-            title="Archive lead"
-          >
-            <Trash2 className="size-3.5" />
-            Archive
-          </DialogTrigger>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Archive lead?</DialogTitle>
-            </DialogHeader>
-            <p className="text-sm text-muted-foreground">
-              This will archive{" "}
-              <span className="font-medium text-foreground">
-                {lead.homeowner_name || "this lead"}
-              </span>{" "}
-              and hide it from the main view. You can still find it in the Archived tab.
-            </p>
-            <div className="flex justify-end gap-2 pt-2">
-              <Button variant="outline" size="sm" onClick={() => setDeleteOpen(false)}>
-                Cancel
-              </Button>
-              <Button
-                variant="destructive"
-                size="sm"
-                onClick={handleArchive}
-                disabled={deleting}
-              >
-                {deleting ? "Archiving..." : "Archive lead"}
-              </Button>
-            </div>
-          </DialogContent>
-        </Dialog>
+        {lead.status !== "archived" && (
+          <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+            <DialogTrigger
+              className="ml-auto inline-flex h-7 items-center justify-center gap-1 rounded-md border border-transparent px-2.5 text-[0.8rem] font-medium text-muted-foreground outline-none transition-colors hover:bg-red-50 hover:text-red-600 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:bg-red-100 sm:ml-0 pointer-coarse:h-11 pointer-coarse:px-3"
+              onClick={(e) => { e.preventDefault(); e.stopPropagation(); setDeleteOpen(true); }}
+              title="Archive lead"
+            >
+              <Trash2 className="size-3.5" />
+              Archive
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Archive lead?</DialogTitle>
+              </DialogHeader>
+              <p className="text-sm text-muted-foreground">
+                This will archive{" "}
+                <span className="font-medium text-foreground">
+                  {lead.homeowner_name || "this lead"}
+                </span>{" "}
+                and hide it from the main view. You can still find it in the Archived tab.
+              </p>
+              <div className="flex justify-end gap-2 pt-2">
+                <Button variant="outline" size="sm" onClick={() => setDeleteOpen(false)}>
+                  Cancel
+                </Button>
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  onClick={handleArchive}
+                  disabled={deleting}
+                >
+                  {deleting ? "Archiving..." : "Archive lead"}
+                </Button>
+              </div>
+            </DialogContent>
+          </Dialog>
+        )}
       </div>
     </div>
   );

@@ -62,12 +62,19 @@ export async function POST(
               .maybeSingle()
           : { data: null };
 
-      if (phoneMatch?.data) {
-        customerId = phoneMatch.data.id;
-        await db.from("customers").update({ lead_id: id }).eq("id", customerId);
-      } else if (emailMatch?.data) {
-        customerId = emailMatch.data.id;
-        await db.from("customers").update({ lead_id: id }).eq("id", customerId);
+      const matchedCustomerId = phoneMatch?.data?.id ?? emailMatch?.data?.id ?? null;
+
+      if (matchedCustomerId) {
+        customerId = matchedCustomerId;
+        const { error: linkErr } = await db
+          .from("customers")
+          .update({ lead_id: id })
+          .eq("id", customerId);
+
+        if (linkErr) {
+          console.error("[convert-and-book] Linking customer to lead failed:", linkErr);
+          return NextResponse.json({ error: "Failed to link customer" }, { status: 500 });
+        }
       } else {
         const parts = (lead.homeowner_name ?? "Customer").split(" ");
         const { data: newCustomer, error: custErr } = await db
@@ -115,7 +122,7 @@ export async function POST(
       return NextResponse.json({ error: "Failed to create visit" }, { status: 500 });
     }
 
-    await db
+    const { error: leadErr } = await db
       .from("leads")
       .update({
         status: "booked",
@@ -125,6 +132,20 @@ export async function POST(
         updated_at: new Date().toISOString(),
       })
       .eq("id", id);
+
+    // The customer and visit exist by now, so include their ids: retrying
+    // would schedule a second visit.
+    if (leadErr) {
+      console.error("[convert-and-book] Lead update failed:", leadErr);
+      return NextResponse.json(
+        {
+          error: "Visit was scheduled, but the lead could not be marked booked",
+          customer_id: customerId,
+          visit_id: visit.id,
+        },
+        { status: 500 }
+      );
+    }
 
     return NextResponse.json({
       customer_id: customerId,

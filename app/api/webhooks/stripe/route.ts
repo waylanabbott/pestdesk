@@ -16,6 +16,12 @@ function resolvePlanFromSubscription(subscription: Stripe.Subscription): PlanKey
   return null;
 }
 
+// A 500 makes Stripe deliver the event again.
+function saveFailed(eventType: string, error: unknown) {
+  console.error(`[stripe-webhook] ${eventType}: company update failed:`, error);
+  return NextResponse.json({ error: "Could not save subscription change" }, { status: 500 });
+}
+
 export async function POST(request: NextRequest) {
   if (!process.env.STRIPE_SECRET_KEY || !process.env.STRIPE_WEBHOOK_SECRET) {
     return NextResponse.json({ error: "Stripe not configured" }, { status: 503 });
@@ -47,7 +53,7 @@ export async function POST(request: NextRequest) {
       const subscriptionId = session.subscription as string;
 
       if (companyId) {
-        await supabase
+        const { error } = await supabase
           .from("companies")
           .update({
             stripe_customer_id: customerId,
@@ -55,6 +61,7 @@ export async function POST(request: NextRequest) {
             plan: plan || "starter",
           })
           .eq("id", companyId);
+        if (error) return saveFailed(event.type, error);
       }
       break;
     }
@@ -63,10 +70,11 @@ export async function POST(request: NextRequest) {
       const invoice = event.data.object as Stripe.Invoice;
       const subscriptionId = (invoice as unknown as { subscription: string }).subscription;
       if (subscriptionId) {
-        await supabase
+        const { error } = await supabase
           .from("companies")
           .update({ stripe_subscription_id: subscriptionId })
           .eq("stripe_customer_id", invoice.customer as string);
+        if (error) return saveFailed(event.type, error);
       }
       break;
     }
@@ -84,7 +92,8 @@ export async function POST(request: NextRequest) {
         if (subscription.status === "past_due") update.payment_failed = true;
         if (subscription.status === "active") update.payment_failed = false;
 
-        await supabase.from("companies").update(update).eq("id", companyId);
+        const { error } = await supabase.from("companies").update(update).eq("id", companyId);
+        if (error) return saveFailed(event.type, error);
       }
       break;
     }
@@ -93,13 +102,14 @@ export async function POST(request: NextRequest) {
       const subscription = event.data.object as Stripe.Subscription;
       const customerId = subscription.customer as string;
 
-      await supabase
+      const { error } = await supabase
         .from("companies")
         .update({
           stripe_subscription_id: null,
           plan: null,
         })
         .eq("stripe_customer_id", customerId);
+      if (error) return saveFailed(event.type, error);
       break;
     }
 
@@ -108,10 +118,11 @@ export async function POST(request: NextRequest) {
       console.warn(
         `[stripe-webhook] Payment failed for customer ${invoice.customer}`
       );
-      await supabase
+      const { error } = await supabase
         .from("companies")
         .update({ payment_failed: true })
         .eq("stripe_customer_id", invoice.customer as string);
+      if (error) return saveFailed(event.type, error);
       break;
     }
 

@@ -361,7 +361,9 @@ export function NewInvoiceForm({
                 <Label>Customer *</Label>
                 <ShadSelect value={customerId || undefined} onValueChange={(v) => v && handleCustomerChange(v)}>
                   <ShadSelectTrigger className="w-full">
-                    <ShadSelectValue placeholder="Select customer..." />
+                    <ShadSelectValue placeholder="Select customer...">
+                      {selectedCustomer && `${selectedCustomer.first_name} ${selectedCustomer.last_name}`}
+                    </ShadSelectValue>
                   </ShadSelectTrigger>
                   <ShadSelectContent>
                     {customers.map((c) => (
@@ -443,7 +445,9 @@ export function NewInvoiceForm({
                   <Label className="text-xs">Service</Label>
                   <ShadSelect value={li.service_id || undefined} onValueChange={(v) => v && handleServiceSelect(i, v)}>
                     <ShadSelectTrigger className="h-9 w-full">
-                      <ShadSelectValue placeholder="Pick service..." />
+                      <ShadSelectValue placeholder="Pick service...">
+                        {services.find((s) => s.id === li.service_id)?.name}
+                      </ShadSelectValue>
                     </ShadSelectTrigger>
                     <ShadSelectContent>
                       {services.map((s) => (

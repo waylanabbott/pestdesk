@@ -191,7 +191,7 @@ export function InvoiceDetailClient({
       </nav>
 
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-semibold tracking-tight">{invoice.invoice_number}</h1>
@@ -206,7 +206,7 @@ export function InvoiceDetailClient({
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {isUnpaid && (
             <Button
               size="sm"

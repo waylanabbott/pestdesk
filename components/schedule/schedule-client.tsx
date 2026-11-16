@@ -496,7 +496,7 @@ export function ScheduleClient({
 
   const addVisitDialog = (
     <Dialog open={addOpen} onOpenChange={setAddOpen}>
-      <DialogTrigger className="inline-flex items-center justify-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-primary/90">
+      <DialogTrigger className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-sm font-medium whitespace-nowrap text-primary-foreground hover:bg-primary/90 pointer-coarse:min-h-11">
         <Plus className="h-4 w-4" />Add Visit
       </DialogTrigger>
       <DialogContent>
@@ -792,7 +792,7 @@ export function ScheduleClient({
     <div className="space-y-4">
       {/* Header */}
       <div>
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-3">
           <div>
             <h1 className="text-2xl font-semibold tracking-tight">Schedule</h1>
             <p className="text-sm text-muted-foreground">
@@ -817,7 +817,7 @@ export function ScheduleClient({
       </div>
 
       {/* Navigation + View Toggle */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1">
           <Button variant="outline" size="icon" className="h-8 w-8" onClick={prevPeriod}>
             <ChevronLeft className="h-4 w-4" />

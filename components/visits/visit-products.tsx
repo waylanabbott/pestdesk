@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   Select,
   SelectContent,
@@ -63,6 +64,9 @@ export function VisitProducts({ customerId, visitId }: VisitProductsProps) {
   const [saving, setSaving] = useState(false);
   const [selectedProductId, setSelectedProductId] = useState("");
   const [scannedProduct, setScannedProduct] = useState<Product | null>(null);
+  const [removeTarget, setRemoveTarget] = useState<VisitProduct | null>(null);
+  const [removing, setRemoving] = useState(false);
+  const [removeError, setRemoveError] = useState<string | null>(null);
   const [form, setForm] = useState({
     quantity_used: "",
     application_method: "",
@@ -112,6 +116,28 @@ export function VisitProducts({ customerId, visitId }: VisitProductsProps) {
       setShowAdd(true);
     }
   }, []);
+
+  async function removeProduct() {
+    if (!removeTarget) return;
+    setRemoving(true);
+    setRemoveError(null);
+    try {
+      const res = await fetch(
+        `/api/customers/${customerId}/visits/${visitId}/products?id=${removeTarget.id}`,
+        { method: "DELETE" }
+      );
+      if (!res.ok) {
+        setRemoveError("Could not remove this product. Please try again.");
+        return;
+      }
+      setVisitProducts((prev) => prev.filter((vp) => vp.id !== removeTarget.id));
+      setRemoveTarget(null);
+    } catch {
+      setRemoveError("Could not remove this product. Please try again.");
+    } finally {
+      setRemoving(false);
+    }
+  }
 
   function prefillFromProduct(product: Product) {
     setForm((f) => ({
@@ -400,7 +426,7 @@ export function VisitProducts({ customerId, visitId }: VisitProductsProps) {
               return (
                 <div
                   key={vp.id}
-                  className="flex items-center justify-between rounded-lg border p-2.5"
+                  className="flex items-center justify-between gap-2 rounded-lg border p-2.5"
                 >
                   <div className="min-w-0">
                     <p className="text-sm font-medium">
@@ -428,13 +454,45 @@ export function VisitProducts({ customerId, visitId }: VisitProductsProps) {
                       )}
                     </div>
                   </div>
-                  <Trash2 className="size-4 shrink-0 cursor-pointer text-muted-foreground hover:text-red-500" />
+                  <button
+                    type="button"
+                    aria-label={`Remove ${prod?.name ?? "product"}`}
+                    className="flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-destructive/10 hover:text-destructive focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:size-11"
+                    onClick={() => {
+                      setRemoveError(null);
+                      setRemoveTarget(vp);
+                    }}
+                  >
+                    <Trash2 className="size-4" />
+                  </button>
                 </div>
               );
             })}
           </div>
         )}
       </CardContent>
+
+      <ConfirmDialog
+        open={!!removeTarget}
+        onOpenChange={(open) => {
+          if (!open) setRemoveTarget(null);
+        }}
+        title="Remove product?"
+        description={
+          <>
+            This removes{" "}
+            <span className="font-medium text-foreground">
+              {(removeTarget && getProduct(removeTarget)?.name) ?? "this product"}
+            </span>{" "}
+            from the visit record. This cannot be undone.
+          </>
+        }
+        confirmLabel="Remove product"
+        busyLabel="Removing..."
+        busy={removing}
+        error={removeError}
+        onConfirm={removeProduct}
+      />
     </Card>
   );
 }

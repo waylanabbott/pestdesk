@@ -95,3 +95,40 @@ export async function POST(
     return NextResponse.json({ error: "Internal error" }, { status: 500 });
   }
 }
+
+// DELETE ?id=<visit_products.id>: remove one logged product from the visit.
+export async function DELETE(
+  request: Request,
+  { params }: { params: Promise<{ id: string; visitId: string }> }
+) {
+  const { id: customerId, visitId } = await params;
+  try {
+    const auth = await getAuthedCompanyId();
+    if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+    const rowId = new URL(request.url).searchParams.get("id");
+    if (!rowId)
+      return NextResponse.json({ error: "id required" }, { status: 400 });
+
+    const db = createServiceClient();
+
+    const ownsVisit = await verifyVisitOwnership(db, visitId, customerId, auth.companyId);
+    if (!ownsVisit)
+      return NextResponse.json({ error: "Not found" }, { status: 404 });
+
+    const { error } = await db
+      .from("visit_products")
+      .delete()
+      .eq("id", rowId)
+      .eq("visit_id", visitId);
+
+    if (error) {
+      console.error("[visit-products] Delete failed:", error);
+      return NextResponse.json({ error: "Delete failed" }, { status: 500 });
+    }
+
+    return NextResponse.json({ deleted: true });
+  } catch {
+    return NextResponse.json({ error: "Internal error" }, { status: 500 });
+  }
+}

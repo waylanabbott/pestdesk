@@ -1,8 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -10,19 +8,15 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Check, Copy, ExternalLink, Loader2 } from "lucide-react";
+import { Check, Copy, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 
 interface WidgetCodeBlockProps {
   companyId: string;
-  showCompleteButton?: boolean;
 }
 
-export function WidgetCodeBlock({ companyId, showCompleteButton = true }: WidgetCodeBlockProps) {
-  const router = useRouter();
-  const supabase = createClient();
+export function WidgetCodeBlock({ companyId }: WidgetCodeBlockProps) {
   const [copied, setCopied] = useState(false);
-  const [completing, setCompleting] = useState(false);
 
   const appUrl = typeof window !== "undefined"
     ? window.location.origin
@@ -41,26 +35,6 @@ export function WidgetCodeBlock({ companyId, showCompleteButton = true }: Widget
       setTimeout(() => setCopied(false), 2000);
     } catch {
       toast.error("Failed to copy — please select and copy manually");
-    }
-  }
-
-  async function handleComplete() {
-    setCompleting(true);
-    try {
-      const { error } = await supabase
-        .from("companies")
-        .update({ onboarding_complete: true })
-        .eq("id", companyId);
-
-      if (error) throw error;
-      toast.success("Setup complete!");
-      router.push("/dashboard");
-    } catch (err) {
-      toast.error(
-        err instanceof Error ? err.message : "Failed to complete setup"
-      );
-    } finally {
-      setCompleting(false);
     }
   }
 
@@ -111,17 +85,6 @@ export function WidgetCodeBlock({ companyId, showCompleteButton = true }: Widget
           </a>
         </span>
       </div>
-
-      {showCompleteButton && (
-        <div className="flex justify-end pt-2">
-          <Button onClick={handleComplete} disabled={completing}>
-            {completing && (
-              <Loader2 className="mr-1.5 size-4 animate-spin" />
-            )}
-            Complete Setup
-          </Button>
-        </div>
-      )}
     </div>
   );
 }

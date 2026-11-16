@@ -17,5 +17,5 @@ export function WidgetSection({ companyId, isAdmin }: WidgetSectionProps) {
     );
   }
 
-  return <WidgetCodeBlock companyId={companyId} showCompleteButton={false} />;
+  return <WidgetCodeBlock companyId={companyId} />;
 }

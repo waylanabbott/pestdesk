@@ -3,6 +3,31 @@ import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { isAdminEmail, getImpersonatedCompanyId } from "@/lib/admin";
 import { getStripe } from "@/lib/stripe";
 
+// Company-scoped tables, children first.
+const COMPANY_TABLES = [
+  "invoices",
+  "service_agreements",
+  "contract_templates",
+  "service_visits",
+  "service_plans",
+  "appointments",
+  "leads",
+  "customers",
+  "route_zones",
+  "services",
+  "technicians",
+];
+
+// Stops the deletion. Everything after the failed step, including the company
+// row and the login, is left in place.
+function deleteFailed(step: string, error: unknown) {
+  console.error(`[account-delete] Stopped at ${step}:`, error);
+  return NextResponse.json(
+    { error: "Account deletion stopped before it finished", failed_at: step },
+    { status: 500 }
+  );
+}
+
 export async function DELETE() {
   const supabase = await createClient();
   const {
@@ -68,28 +93,34 @@ export async function DELETE() {
   }
 
   // Delete in dependency order — children first
-  await svc.from("messages").delete().eq("company_id", companyId);
-  await svc.from("invoice_line_items").delete().in(
-    "invoice_id",
-    (await svc.from("invoices").select("id").eq("company_id", companyId)).data?.map((i) => i.id) ?? []
-  );
-  await svc.from("invoices").delete().eq("company_id", companyId);
-  await svc.from("service_agreements").delete().eq("company_id", companyId);
-  await svc.from("contract_templates").delete().eq("company_id", companyId);
-  await svc.from("service_visits").delete().eq("company_id", companyId);
-  await svc.from("service_plans").delete().eq("company_id", companyId);
-  await svc.from("appointments").delete().eq("company_id", companyId);
-  await svc.from("leads").delete().eq("company_id", companyId);
-  await svc.from("customers").delete().eq("company_id", companyId);
-  await svc.from("route_zones").delete().eq("company_id", companyId);
-  await svc.from("services").delete().eq("company_id", companyId);
-  await svc.from("technicians").delete().eq("company_id", companyId);
-  await svc.from("companies").delete().eq("id", companyId);
+  const { error: messagesError } = await svc.from("messages").delete().eq("company_id", companyId);
+  if (messagesError) return deleteFailed("messages", messagesError);
+
+  const { data: invoices, error: invoiceLookupError } = await svc
+    .from("invoices")
+    .select("id")
+    .eq("company_id", companyId);
+  if (invoiceLookupError) return deleteFailed("invoice lookup", invoiceLookupError);
+
+  const { error: lineItemsError } = await svc
+    .from("invoice_line_items")
+    .delete()
+    .in("invoice_id", invoices?.map((i) => i.id) ?? []);
+  if (lineItemsError) return deleteFailed("invoice_line_items", lineItemsError);
+
+  for (const table of COMPANY_TABLES) {
+    const { error } = await svc.from(table).delete().eq("company_id", companyId);
+    if (error) return deleteFailed(table, error);
+  }
+
+  const { error: companyError } = await svc.from("companies").delete().eq("id", companyId);
+  if (companyError) return deleteFailed("companies", companyError);
 
   // Delete the auth user so the email can be reused
   if (companyRecord?.user_id) {
     try {
-      await svc.auth.admin.deleteUser(companyRecord.user_id);
+      const { error } = await svc.auth.admin.deleteUser(companyRecord.user_id);
+      if (error) console.error("[account-delete] Auth user cleanup failed:", error);
     } catch (err) {
       console.error("[account-delete] Auth user cleanup failed:", err);
     }

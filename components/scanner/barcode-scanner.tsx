@@ -87,7 +87,7 @@ export function BarcodeScanner({ onScan, trigger }: BarcodeScannerProps) {
       {trigger ? (
         <DialogTrigger>{trigger}</DialogTrigger>
       ) : (
-        <DialogTrigger className="inline-flex items-center justify-center gap-1.5 rounded-md border border-input bg-background px-3 py-1.5 text-sm font-medium hover:bg-accent hover:text-accent-foreground">
+        <DialogTrigger className="inline-flex items-center justify-center gap-1.5 rounded-md border border-input bg-background px-3 py-1.5 text-sm font-medium hover:bg-accent hover:text-accent-foreground pointer-coarse:min-h-11">
           <Camera className="size-4" /> Scan
         </DialogTrigger>
       )}

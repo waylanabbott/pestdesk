@@ -217,7 +217,7 @@ export function VisitProducts({ customerId, visitId }: VisitProductsProps) {
                 if (!o) resetForm();
               }}
             >
-              <DialogTrigger className="inline-flex items-center justify-center gap-1.5 rounded-md border border-input bg-background px-3 py-1.5 text-sm font-medium whitespace-nowrap hover:bg-accent hover:text-accent-foreground">
+              <DialogTrigger className="inline-flex items-center justify-center gap-1.5 rounded-md border border-input bg-background px-3 py-1.5 text-sm font-medium whitespace-nowrap hover:bg-accent hover:text-accent-foreground pointer-coarse:min-h-11">
                 <Plus className="size-4" /> Add Product
               </DialogTrigger>
               <DialogContent className="max-w-lg">

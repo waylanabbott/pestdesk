@@ -13,11 +13,14 @@ interface SetupNavProps {
   editing?: boolean;
 }
 
+// The small ghost buttons are 28px; on touch they need a full-size target.
+const TOUCH_TARGET = "pointer-coarse:h-11 pointer-coarse:px-3";
+
 export function SetupBackButton() {
   return (
     <Link
       href="/setup"
-      className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+      className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground pointer-coarse:min-h-11"
     >
       <ArrowLeft className="size-4" />
       Back to Setup
@@ -47,11 +50,11 @@ export function SetupBottomNav({
   }
 
   return (
-    <div className="flex items-center justify-between pt-6">
+    <div className="flex flex-wrap items-center justify-between gap-3 pt-6">
       <div>
         {backHref && (
           <Link href={backHref}>
-            <Button variant="ghost" size="sm">
+            <Button variant="ghost" size="sm" className={TOUCH_TARGET}>
               <ArrowLeft className="mr-1.5 size-4" />
               {backLabel ?? "Back"}
             </Button>
@@ -61,7 +64,7 @@ export function SetupBottomNav({
       <div className="flex items-center gap-3">
         {skipHref && (
           <Link href={skipHref}>
-            <Button variant="ghost" size="sm">
+            <Button variant="ghost" size="sm" className={TOUCH_TARGET}>
               Skip
             </Button>
           </Link>

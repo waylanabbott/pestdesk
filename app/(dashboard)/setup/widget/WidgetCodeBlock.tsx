@@ -65,7 +65,7 @@ export function WidgetCodeBlock({ companyId, showCompleteButton = true }: Widget
   }
 
   return (
-    <div className="space-y-6">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Embed Code</CardTitle>
@@ -97,15 +97,15 @@ export function WidgetCodeBlock({ companyId, showCompleteButton = true }: Widget
         </CardContent>
       </Card>
 
-      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-        <ExternalLink className="size-4" />
-        <span>
+      <div className="flex items-start gap-2 text-sm text-muted-foreground">
+        <ExternalLink className="mt-0.5 size-4 shrink-0" />
+        <span className="min-w-0">
           Test your widget at{" "}
           <a
             href={`/widget/${companyId}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="font-medium text-primary underline underline-offset-4 hover:text-primary/80"
+            className="font-medium break-all text-primary underline underline-offset-4 hover:text-primary/80"
           >
             /widget/{companyId}
           </a>

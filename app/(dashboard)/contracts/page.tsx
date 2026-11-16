@@ -1012,7 +1012,7 @@ export default function ContractsPage() {
               className="pl-9"
             />
           </div>
-          <div className="flex gap-1.5">
+          <div className="flex flex-wrap gap-1.5">
             {CATEGORIES.map((cat) => (
               <Button
                 key={cat}

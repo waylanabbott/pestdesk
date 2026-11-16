@@ -446,7 +446,7 @@ export default function ContractsPage() {
           </Button>
         </div>
 
-        <div className="grid gap-6 lg:grid-cols-[1fr,300px]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
           <Card>
             <CardHeader className="pb-3">
               <div className="flex items-center justify-between">
@@ -556,7 +556,7 @@ export default function ContractsPage() {
           </h1>
         </div>
 
-        <div className="grid gap-6 lg:grid-cols-[1fr,300px]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
           <div className="space-y-4">
             <div>
               <Label>Template Name</Label>

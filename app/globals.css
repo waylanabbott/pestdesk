@@ -11,6 +11,12 @@
   --font-mono: var(--font-geist-mono);
   --font-heading: var(--font-sans);
   --font-signature: var(--font-signature);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-ink-line: var(--ink-line);
+  --color-on-ink: var(--on-ink);
+  --color-on-ink-muted: var(--on-ink-muted);
+  --color-hivis: var(--hivis);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -82,6 +88,14 @@
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
+  /* Brand ink ground, shared by the marketing site and the dashboard sidebar.
+     The same in light and dark. */
+  --ink: oklch(0.19 0.035 155);
+  --ink-soft: oklch(0.27 0.045 155);
+  --ink-line: oklch(1 0 0 / 0.12);
+  --on-ink: oklch(0.97 0.01 155);
+  --on-ink-muted: oklch(0.8 0.03 155);
+  --hivis: oklch(0.9 0.185 118);
 }
 
 .dark {

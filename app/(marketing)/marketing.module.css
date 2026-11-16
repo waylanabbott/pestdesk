@@ -13,13 +13,9 @@
 */
 
 .root {
-  --ink: oklch(0.19 0.035 155);
-  --ink-soft: oklch(0.27 0.045 155);
-  --ink-line: oklch(1 0 0 / 0.12);
-  --on-ink: oklch(0.97 0.01 155);
-  --on-ink-muted: oklch(0.8 0.03 155);
+  /* --ink, --ink-soft, --ink-line, --on-ink, --on-ink-muted and --hivis live
+     in app/globals.css so the dashboard sidebar shares them. */
   --green: var(--primary);
-  --hivis: oklch(0.9 0.185 118);
   --sheet: oklch(0.99 0.003 155);
   --sheet-line: oklch(0.88 0.015 155);
   --tint: oklch(0.955 0.015 155);

@@ -7,7 +7,6 @@ import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import {
-  Bug,
   LayoutDashboard,
   Users,
   UserCheck,
@@ -39,6 +38,18 @@ const navItems = [
 const adminNavItems = [
   { href: "/admin", label: "Admin", icon: ShieldAlert },
 ];
+
+const NAV_LINK =
+  "group flex min-h-9 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-hivis pointer-coarse:min-h-11";
+// The hi-vis bar on the left edge is what marks the current page.
+const NAV_LINK_ACTIVE =
+  "bg-ink-soft text-on-ink shadow-[inset_3px_0_0_var(--hivis)]";
+const NAV_LINK_IDLE =
+  "text-on-ink-muted hover:bg-ink-soft hover:text-on-ink active:bg-ink-line";
+const ICON_BUTTON =
+  "flex size-9 items-center justify-center rounded-md outline-none transition-colors hover:bg-ink-soft active:bg-ink-line focus-visible:ring-2 focus-visible:ring-hivis pointer-coarse:size-11";
+const WORDMARK =
+  "flex items-center gap-1.5 text-xl font-extrabold tracking-tight text-on-ink after:size-2 after:rounded-full after:bg-hivis after:content-['']";
 
 export default function DashboardLayout({
   children,
@@ -129,20 +140,15 @@ export default function DashboardLayout({
 
       {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r bg-card transition-transform lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-ink-line bg-ink text-on-ink transition-transform motion-reduce:transition-none lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        <div className="flex h-14 items-center gap-2.5 px-5">
-          <div className="flex size-8 items-center justify-center rounded-lg bg-primary">
-            <Bug className="size-4 text-primary-foreground" />
-          </div>
-          <span className="text-lg font-bold tracking-tight">
-            PestDesk
-          </span>
+        <div className="flex h-14 shrink-0 items-center px-5">
+          <span className={WORDMARK}>PestDesk</span>
           <button
             aria-label="Close navigation menu"
-            className="ml-auto rounded-md p-1 hover:bg-muted lg:hidden"
+            className={`-mr-2 ml-auto lg:hidden ${ICON_BUTTON}`}
             onClick={() => setSidebarOpen(false)}
           >
             <X className="size-5" />
@@ -150,30 +156,30 @@ export default function DashboardLayout({
         </div>
 
         {companyName && (
-          <div className="mx-3 mt-1 mb-2 flex items-center gap-3 rounded-lg bg-muted/60 px-3 py-2.5">
+          <div className="mx-3 mt-1 mb-2 flex shrink-0 items-center gap-3 rounded-lg bg-ink-soft px-3 py-2.5">
             {logoUrl ? (
               <img
                 src={logoUrl}
                 alt={companyName}
-                className="size-8 shrink-0 rounded-lg bg-white object-contain p-0.5 ring-1 ring-border"
+                className="size-8 shrink-0 rounded-lg bg-white object-contain p-0.5 ring-1 ring-ink-line"
               />
             ) : (
-              <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-xs font-bold text-primary">
+              <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-hivis text-xs font-bold text-ink">
                 {companyName.charAt(0).toUpperCase()}
               </div>
             )}
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold">{companyName}</p>
               {impersonating ? (
-                <p className="truncate text-[11px] text-muted-foreground">Viewing as client</p>
+                <p className="truncate text-[11px] text-on-ink-muted">Viewing as client</p>
               ) : (
-                <p className="truncate text-[11px] text-muted-foreground">Business account</p>
+                <p className="truncate text-[11px] text-on-ink-muted">Business account</p>
               )}
             </div>
           </div>
         )}
 
-        <Separator className="mx-3" />
+        <Separator className="mx-3 bg-ink-line" />
 
         <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-3 py-3">
           {navItems.map((item) => {
@@ -183,20 +189,17 @@ export default function DashboardLayout({
                 key={item.href}
                 href={item.href}
                 onClick={() => setSidebarOpen(false)}
-                className={`group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-all ${
-                  isActive
-                    ? "bg-primary text-primary-foreground shadow-sm"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                }`}
+                aria-current={isActive ? "page" : undefined}
+                className={`${NAV_LINK} ${isActive ? NAV_LINK_ACTIVE : NAV_LINK_IDLE}`}
               >
-                <item.icon className={`size-4 ${isActive ? "" : "group-hover:text-foreground"}`} />
+                <item.icon className={`size-4 ${isActive ? "text-hivis" : ""}`} />
                 {item.label}
               </Link>
             );
           })}
           {isAdmin && (
             <>
-              <Separator className="my-2" />
+              <Separator className="my-2 bg-ink-line" />
               {adminNavItems.map((item) => {
                 const isActive = pathname.startsWith(item.href);
                 return (
@@ -204,13 +207,10 @@ export default function DashboardLayout({
                     key={item.href}
                     href={item.href}
                     onClick={() => setSidebarOpen(false)}
-                    className={`group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-all ${
-                      isActive
-                        ? "bg-primary text-primary-foreground shadow-sm"
-                        : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                    }`}
+                    aria-current={isActive ? "page" : undefined}
+                    className={`${NAV_LINK} ${isActive ? NAV_LINK_ACTIVE : NAV_LINK_IDLE}`}
                   >
-                    <item.icon className={`size-4 ${isActive ? "" : "group-hover:text-foreground"}`} />
+                    <item.icon className={`size-4 ${isActive ? "text-hivis" : ""}`} />
                     {item.label}
                   </Link>
                 );
@@ -219,12 +219,12 @@ export default function DashboardLayout({
           )}
         </nav>
 
-        <div className="mt-auto px-3 py-3">
-          <Separator className="mb-3" />
+        <div className="mt-auto shrink-0 px-3 py-3">
+          <Separator className="mb-3 bg-ink-line" />
           <Button
             variant="ghost"
             size="sm"
-            className="w-full justify-start gap-3 text-muted-foreground hover:text-foreground"
+            className="h-9 w-full justify-start gap-3 px-3 text-sm text-on-ink-muted pointer-coarse:h-11 hover:bg-ink-soft hover:text-on-ink active:bg-ink-line focus-visible:ring-hivis"
             onClick={handleSignOut}
           >
             <LogOut className="size-4" />
@@ -236,14 +236,15 @@ export default function DashboardLayout({
       {/* Main content */}
       <div id="main-content" className="flex flex-1 flex-col">
         {/* Mobile header */}
-        <header className="flex h-14 items-center border-b px-4 lg:hidden">
-          <button aria-label="Open navigation menu" onClick={() => setSidebarOpen(true)}>
+        <header className="flex h-14 items-center gap-2 bg-ink px-4 text-on-ink lg:hidden">
+          <button
+            aria-label="Open navigation menu"
+            className={`-ml-2 ${ICON_BUTTON}`}
+            onClick={() => setSidebarOpen(true)}
+          >
             <Menu className="size-5" />
           </button>
-          <div className="ml-3 flex items-center gap-2">
-            <Bug className="size-4 text-primary" />
-            <span className="text-sm font-semibold">PestDesk</span>
-          </div>
+          <span className={WORDMARK}>PestDesk</span>
         </header>
 
         {impersonating && (

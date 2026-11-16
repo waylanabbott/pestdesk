@@ -997,7 +997,7 @@ export function ServicesForm({
       )}
 
       {!editingId && (
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={() => startNew("standard")} className="flex-1">
             <Plus className="mr-1.5 size-4" />Add Service
           </Button>

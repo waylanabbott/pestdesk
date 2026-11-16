@@ -41,33 +41,31 @@ export function WidgetCodeBlock({ companyId }: WidgetCodeBlockProps) {
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <Card>
-        <CardHeader>
+        <CardHeader className="flex flex-row items-center justify-between gap-2">
           <CardTitle className="text-base">Embed Code</CardTitle>
+          <Button
+            variant="secondary"
+            size="sm"
+            className="pointer-coarse:h-11 pointer-coarse:px-3"
+            onClick={handleCopy}
+          >
+            {copied ? (
+              <>
+                <Check className="mr-1 size-3.5" />
+                Copied
+              </>
+            ) : (
+              <>
+                <Copy className="mr-1 size-3.5" />
+                Copy
+              </>
+            )}
+          </Button>
         </CardHeader>
-        <CardContent className="space-y-3">
-          <div className="relative">
-            <pre className="overflow-x-auto rounded-lg bg-muted p-4 text-sm leading-relaxed">
-              <code>{snippet}</code>
-            </pre>
-            <Button
-              variant="secondary"
-              size="sm"
-              className="pointer-coarse:h-11 pointer-coarse:px-3 absolute right-2 top-2"
-              onClick={handleCopy}
-            >
-              {copied ? (
-                <>
-                  <Check className="mr-1 size-3.5" />
-                  Copied
-                </>
-              ) : (
-                <>
-                  <Copy className="mr-1 size-3.5" />
-                  Copy
-                </>
-              )}
-            </Button>
-          </div>
+        <CardContent>
+          <pre className="overflow-x-auto rounded-lg bg-muted p-4 text-sm leading-relaxed">
+            <code>{snippet}</code>
+          </pre>
         </CardContent>
       </Card>
 

@@ -15,7 +15,7 @@ export default async function SetupCalendarPage() {
 
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-bold">
+          <h1 className="text-2xl font-semibold tracking-tight">
             {editing ? "Edit Calendar" : "Connect Calendar"}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">

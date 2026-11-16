@@ -270,7 +270,7 @@ export function LeadDetail({ lead, messages, appointments }: LeadDetailProps) {
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-3 flex-wrap">
-            <h1 className="text-xl font-semibold tracking-tight">
+            <h1 className="text-2xl font-semibold tracking-tight">
               {lead.homeowner_name || "Unknown Lead"}
             </h1>
             <LeadStatusBadge status={status} />

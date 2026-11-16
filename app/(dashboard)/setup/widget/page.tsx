@@ -15,7 +15,7 @@ export default async function SetupWidgetPage() {
 
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-bold">
+          <h1 className="text-2xl font-semibold tracking-tight">
             {editing ? "Widget Code" : "Get Your Widget Code"}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">

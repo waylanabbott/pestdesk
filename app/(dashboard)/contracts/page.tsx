@@ -426,7 +426,7 @@ export default function ContractsPage() {
             <ArrowLeft className="mr-1 size-4" /> Back
           </Button>
           <div className="flex-1">
-            <h1 className="text-2xl font-bold">{previewStarter.name}</h1>
+            <h1 className="text-2xl font-semibold tracking-tight">{previewStarter.name}</h1>
             <p className="text-sm text-muted-foreground">
               {previewStarter.description}
             </p>
@@ -551,7 +551,7 @@ export default function ContractsPage() {
           >
             <ArrowLeft className="mr-1 size-4" /> Back
           </Button>
-          <h1 className="flex-1 text-2xl font-bold">
+          <h1 className="flex-1 text-2xl font-semibold tracking-tight">
             {editingId ? "Edit Template" : "New Contract Template"}
           </h1>
         </div>
@@ -894,7 +894,7 @@ export default function ContractsPage() {
     <div className="space-y-8">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold">Contracts</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Contracts</h1>
           <p className="text-sm text-muted-foreground">
             Manage your contract templates and send service agreements to
             customers for electronic signature.

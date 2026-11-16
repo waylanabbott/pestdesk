@@ -41,16 +41,17 @@ export function BillingPageClient({
   }
 
   return (
-    <div className="space-y-6">
+    // A single minmax(0, 1fr) track keeps wide children (tabs, tables) from stretching the page.
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
       {/* Tab navigation */}
-      <div className="flex gap-1 border-b">
+      <div className="flex gap-1 overflow-x-auto overflow-y-hidden border-b">
         {TABS.map((tab) => {
           const Icon = tab.icon;
           return (
             <button
               key={tab.id}
               onClick={() => handleTabChange(tab.id)}
-              className={`flex items-center gap-1.5 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors ${
+              className={`flex shrink-0 items-center gap-1.5 border-b-2 px-4 py-2.5 text-sm font-medium whitespace-nowrap outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset pointer-coarse:min-h-11 ${
                 activeTab === tab.id
                   ? "border-primary text-primary"
                   : "border-transparent text-muted-foreground hover:text-foreground"

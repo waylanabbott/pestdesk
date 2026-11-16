@@ -92,26 +92,26 @@ export function InvoiceListClient({ invoices }: { invoices: Invoice[] }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
           <h1 className="text-2xl font-semibold tracking-tight">Invoices</h1>
           <p className="text-sm text-muted-foreground">
             Create, send, and track payments
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <Button
             variant="outline"
             size="sm"
             onClick={handleBatch}
             disabled={batching}
-            className="gap-1.5"
+            className="gap-1.5 pointer-coarse:h-11 pointer-coarse:px-3"
           >
             <Layers className="size-4" />
             {batching ? "Creating..." : "Batch Invoice"}
           </Button>
           <Link href="/invoices/new">
-            <Button size="sm" className="gap-1.5">
+            <Button size="sm" className="gap-1.5 pointer-coarse:h-11 pointer-coarse:px-3">
               <Plus className="size-4" />
               New Invoice
             </Button>
@@ -120,7 +120,7 @@ export function InvoiceListClient({ invoices }: { invoices: Invoice[] }) {
       </div>
 
       {/* Summary cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
         <Card className="relative overflow-hidden transition-shadow hover:shadow-md">
           <div className="absolute inset-y-0 left-0 w-1 bg-blue-500" />
           <CardHeader className="flex flex-row items-center justify-between pb-1">
@@ -128,7 +128,7 @@ export function InvoiceListClient({ invoices }: { invoices: Invoice[] }) {
             <Clock className="size-4 text-blue-500" />
           </CardHeader>
           <CardContent>
-            <span className="text-2xl font-bold">${totals.outstanding.toFixed(2)}</span>
+            <span className="text-2xl font-bold tabular-nums">${totals.outstanding.toFixed(2)}</span>
           </CardContent>
         </Card>
 
@@ -139,7 +139,7 @@ export function InvoiceListClient({ invoices }: { invoices: Invoice[] }) {
             <DollarSign className="size-4 text-green-500" />
           </CardHeader>
           <CardContent>
-            <span className="text-2xl font-bold">${totals.paid.toFixed(2)}</span>
+            <span className="text-2xl font-bold tabular-nums">${totals.paid.toFixed(2)}</span>
           </CardContent>
         </Card>
 
@@ -150,7 +150,7 @@ export function InvoiceListClient({ invoices }: { invoices: Invoice[] }) {
             <FileText className="size-4 text-gray-400" />
           </CardHeader>
           <CardContent>
-            <span className="text-2xl font-bold">{totals.draft}</span>
+            <span className="text-2xl font-bold tabular-nums">{totals.draft}</span>
           </CardContent>
         </Card>
 
@@ -161,16 +161,23 @@ export function InvoiceListClient({ invoices }: { invoices: Invoice[] }) {
             <XCircle className="size-4 text-red-500" />
           </CardHeader>
           <CardContent>
-            <span className="text-2xl font-bold">{totals.overdue}</span>
+            <span className="text-2xl font-bold tabular-nums">{totals.overdue}</span>
           </CardContent>
         </Card>
       </div>
 
       {/* Tab filters */}
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList variant="line">
+        <TabsList
+          variant="line"
+          className="w-full justify-start overflow-x-auto overflow-y-hidden pb-1.5 group-data-horizontal/tabs:h-auto"
+        >
           {tabs.map((tab) => (
-            <TabsTrigger key={tab} value={tab}>
+            <TabsTrigger
+              key={tab}
+              value={tab}
+              className="flex-none pointer-coarse:min-h-11 pointer-coarse:px-3"
+            >
               {tab.charAt(0).toUpperCase() + tab.slice(1)}
               {tab !== "all" && (
                 <span className="ml-1.5 text-xs text-muted-foreground">
@@ -236,85 +243,80 @@ export function InvoiceListClient({ invoices }: { invoices: Invoice[] }) {
           </Card>
         )
       ) : (
-        <Card>
-          <CardContent className="p-0">
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead>
-                  <tr className="border-b text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                    <th className="px-4 py-3">Invoice</th>
-                    <th className="px-4 py-3">Customer</th>
-                    <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3 text-right">Amount</th>
-                    <th className="px-4 py-3">Due Date</th>
-                    <th className="px-4 py-3">Created</th>
-                    <th className="px-4 py-3"></th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
-                  {filtered.map((inv) => {
-                    const cust = Array.isArray(inv.customer) ? inv.customer[0] : inv.customer;
-                    const cfg = statusConfig[inv.status] ?? statusConfig.draft;
-                    return (
-                      <tr
-                        key={inv.id}
-                        className="cursor-pointer transition-colors hover:bg-muted/50"
-                        onClick={() => router.push(`/invoices/${inv.id}`)}
-                      >
-                        <td className="px-4 py-3">
-                          <span className="text-sm font-medium">{inv.invoice_number}</span>
-                        </td>
-                        <td className="px-4 py-3">
-                          <span className="text-sm">
-                            {cust ? `${cust.first_name} ${cust.last_name}` : "—"}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3">
-                          <Badge variant={cfg.variant} className={`text-[10px] ${cfg.color}`}>
-                            {cfg.label}
-                          </Badge>
-                        </td>
-                        <td className="px-4 py-3 text-right">
-                          <span className="text-sm font-medium">${inv.total.toFixed(2)}</span>
-                        </td>
-                        <td className="px-4 py-3">
-                          <span className="text-sm text-muted-foreground">
-                            {inv.due_date
-                              ? new Date(inv.due_date + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" })
-                              : "—"}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3">
-                          <span className="text-sm text-muted-foreground">
-                            {new Date(inv.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3">
-                          <div className="flex items-center gap-1">
-                            {inv.status === "paid" && (
-                              <span className="flex items-center gap-1 text-xs text-green-600">
-                                <CheckCircle2 className="size-3.5" />
-                                {inv.payment_method && (
-                                  <span className="capitalize">{inv.payment_method}</span>
-                                )}
-                              </span>
-                            )}
-                            {inv.status === "draft" && (
-                              <Send className="size-3.5 text-muted-foreground" />
-                            )}
-                            {(inv.status === "sent" || inv.status === "overdue") && (
-                              <DollarSign className="size-3.5 text-muted-foreground" />
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </CardContent>
-        </Card>
+        <div className="divide-y overflow-hidden rounded-xl border bg-card">
+          {/* Same row system as Leads and Customers; widths here match the row below. */}
+          <div className="hidden items-center gap-3 bg-muted/40 px-3 py-1.5 text-xs font-medium text-muted-foreground md:flex">
+            <span className="w-28 shrink-0">Invoice</span>
+            <span className="min-w-0 flex-1">Customer</span>
+            <span className="w-24 shrink-0">Status</span>
+            <span className="w-24 shrink-0">Due date</span>
+            <span className="hidden w-24 shrink-0 xl:block">Created</span>
+            <span className="w-28 shrink-0 text-right">Amount</span>
+            <span className="w-20 shrink-0" />
+          </div>
+          {filtered.map((inv) => {
+            const cust = Array.isArray(inv.customer) ? inv.customer[0] : inv.customer;
+            const cfg = statusConfig[inv.status] ?? statusConfig.draft;
+            return (
+              <div
+                key={inv.id}
+                className="cursor-pointer px-3 py-2 transition-colors hover:bg-muted/50 md:flex md:min-h-11 md:items-center md:gap-3"
+                onClick={() => router.push(`/invoices/${inv.id}`)}
+              >
+                {/* Phone: number, status and amount on line one, customer and due date on line two.
+                    From md the two lines dissolve into one row of columns. */}
+                <div className="flex items-center gap-2 md:contents">
+                  <span className="truncate text-sm font-medium tabular-nums md:order-1 md:w-28 md:shrink-0">
+                    {inv.invoice_number}
+                  </span>
+                  <span className="shrink-0 md:order-3 md:w-24">
+                    <Badge variant={cfg.variant} className={`text-[10px] ${cfg.color}`}>
+                      {cfg.label}
+                    </Badge>
+                  </span>
+                  <span className="ml-auto shrink-0 text-sm font-medium tabular-nums md:order-6 md:ml-0 md:w-28 md:text-right">
+                    ${inv.total.toFixed(2)}
+                  </span>
+                </div>
+                <div className="mt-0.5 flex min-w-0 items-center gap-2 text-xs text-muted-foreground md:contents">
+                  <span className="truncate md:order-2 md:min-w-0 md:flex-1 md:text-sm md:text-foreground">
+                    {cust ? `${cust.first_name} ${cust.last_name}` : "—"}
+                  </span>
+                  <span className="text-muted-foreground/40 md:hidden">·</span>
+                  <span className="shrink-0 whitespace-nowrap tabular-nums md:order-4 md:w-24 md:text-sm">
+                    <span className="md:hidden">Due </span>
+                    {inv.due_date
+                      ? new Date(inv.due_date + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" })
+                      : "—"}
+                  </span>
+                  <span className="hidden w-24 shrink-0 text-sm tabular-nums xl:order-5 xl:block">
+                    {new Date(inv.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                  </span>
+                  <span className="hidden w-20 shrink-0 items-center gap-1 md:order-7 md:flex">
+                    {inv.status === "paid" && (
+                      <span className="flex items-center gap-1 text-xs text-green-600" title="Paid">
+                        <CheckCircle2 className="size-3.5" />
+                        {inv.payment_method && (
+                          <span className="capitalize">{inv.payment_method}</span>
+                        )}
+                      </span>
+                    )}
+                    {inv.status === "draft" && (
+                      <span title="Not sent yet">
+                        <Send className="size-3.5 text-muted-foreground" />
+                      </span>
+                    )}
+                    {(inv.status === "sent" || inv.status === "overdue") && (
+                      <span title="Awaiting payment">
+                        <DollarSign className="size-3.5 text-muted-foreground" />
+                      </span>
+                    )}
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
       )}
     </div>
   );

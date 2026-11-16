@@ -252,7 +252,7 @@ export function AutoPayTab() {
         </Card>
       ) : (
         <Card>
-          <CardContent className="p-0">
+          <CardContent className="overflow-x-auto p-0">
             <table className="w-full">
               <thead>
                 <tr className="border-b text-left text-xs font-medium text-muted-foreground">
@@ -337,7 +337,7 @@ export function AutoPayTab() {
             </p>
           </div>
           <Card>
-            <CardContent className="p-0">
+            <CardContent className="overflow-x-auto p-0">
               <table className="w-full">
                 <thead>
                   <tr className="border-b text-left text-xs font-medium text-muted-foreground">
@@ -472,7 +472,7 @@ export function AgingTab() {
   return (
     <div className="space-y-4">
       {/* Aging color bars */}
-      <div className="grid grid-cols-5 gap-0.5 overflow-hidden rounded-lg">
+      <div className="grid grid-cols-2 gap-0.5 overflow-hidden rounded-lg sm:grid-cols-5 [&>*:first-child]:col-span-2 sm:[&>*:first-child]:col-span-1">
         {agingBars.map((bar) => (
           <div
             key={bar.label}
@@ -499,7 +499,7 @@ export function AgingTab() {
         </Card>
       ) : (
         <Card>
-          <CardContent className="p-0">
+          <CardContent className="overflow-x-auto p-0">
             <table className="w-full">
               <thead>
                 <tr className="border-b text-left text-xs font-medium text-muted-foreground">
@@ -672,7 +672,7 @@ export function CollectionsTab() {
 
   return (
     <Card>
-      <CardContent className="p-0">
+      <CardContent className="overflow-x-auto p-0">
         <table className="w-full">
           <thead>
             <tr className="border-b text-left text-xs font-medium text-muted-foreground">

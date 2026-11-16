@@ -4,14 +4,6 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 
 interface Company {
   id: string;
@@ -57,76 +49,94 @@ export function AdminCompanyList({
   }
 
   return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>Company</TableHead>
-          <TableHead>Email</TableHead>
-          <TableHead>Plan</TableHead>
-          <TableHead>Leads</TableHead>
-          <TableHead>Status</TableHead>
-          <TableHead className="text-right">Action</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {companies.map((company) => {
-          const isActive = currentImpersonation === company.id;
-          return (
-            <TableRow key={company.id}>
-              <TableCell>
-                <div className="flex items-center gap-3">
-                  {company.logo_url ? (
-                    <img
-                      src={company.logo_url}
-                      alt={company.name}
-                      className="size-8 shrink-0 rounded-full bg-white object-contain p-0.5 ring-1 ring-border"
-                    />
+    <div className="divide-y overflow-hidden rounded-xl border bg-card">
+      {/* Same row system as Leads, Customers and Invoices; widths here match the row below. */}
+      <div className="hidden items-center gap-3 bg-muted/40 px-3 py-1.5 text-xs font-medium text-muted-foreground md:flex">
+        <span className="w-7 shrink-0" />
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <span className="w-56 shrink-0">Company</span>
+          <span className="min-w-0 flex-1">Email</span>
+          <span className="w-24 shrink-0">Plan</span>
+          <span className="w-14 shrink-0">Leads</span>
+          <span className="w-20 shrink-0">Status</span>
+        </div>
+        <span className="w-24 shrink-0 text-right">Action</span>
+      </div>
+      {companies.map((company) => {
+        const isActive = currentImpersonation === company.id;
+        return (
+          <div
+            key={company.id}
+            className="flex items-center gap-3 px-3 py-2 transition-colors hover:bg-muted/50"
+          >
+            {company.logo_url ? (
+              <img
+                src={company.logo_url}
+                alt={company.name}
+                className="size-7 shrink-0 rounded-full bg-white object-contain p-0.5 ring-1 ring-border"
+              />
+            ) : (
+              <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-bold">
+                {company.name.charAt(0).toUpperCase()}
+              </div>
+            )}
+
+            {/* Phone: name and status on line one, email, plan and leads on line two.
+                From md the two lines dissolve into one row of columns. */}
+            <div className="min-w-0 flex-1 md:flex md:items-center md:gap-3">
+              <div className="flex min-w-0 items-center gap-2 md:contents">
+                <span className="truncate text-sm font-medium md:order-1 md:w-56 md:shrink-0">
+                  {company.name}
+                </span>
+                <span className="shrink-0 md:order-5 md:w-20">
+                  {company.onboarding_complete ? (
+                    <Badge variant="default">Active</Badge>
                   ) : (
-                    <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-bold">
-                      {company.name.charAt(0).toUpperCase()}
-                    </div>
+                    <Badge variant="outline">Setup</Badge>
                   )}
-                  <span className="font-medium">{company.name}</span>
-                </div>
-              </TableCell>
-              <TableCell>{company.email}</TableCell>
-              <TableCell>
-                <Badge variant="secondary">
-                  {company.plan?.replace("_", " ") ?? "widget"}
-                </Badge>
-              </TableCell>
-              <TableCell>{company.leadCount}</TableCell>
-              <TableCell>
-                {company.onboarding_complete ? (
-                  <Badge variant="default">Active</Badge>
-                ) : (
-                  <Badge variant="outline">Setup</Badge>
-                )}
-              </TableCell>
-              <TableCell className="text-right">
-                {isActive ? (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={handleExit}
-                    disabled={loading === "exit"}
-                  >
-                    {loading === "exit" ? "Exiting..." : "Exit"}
-                  </Button>
-                ) : (
-                  <Button
-                    size="sm"
-                    onClick={() => handleEnter(company.id)}
-                    disabled={loading === company.id}
-                  >
-                    {loading === company.id ? "Entering..." : "Enter"}
-                  </Button>
-                )}
-              </TableCell>
-            </TableRow>
-          );
-        })}
-      </TableBody>
-    </Table>
+                </span>
+              </div>
+              <div className="mt-0.5 flex min-w-0 items-center gap-2 text-xs text-muted-foreground md:contents">
+                <span className="truncate md:order-2 md:min-w-0 md:flex-1 md:text-sm" title={company.email}>
+                  {company.email}
+                </span>
+                <span className="shrink-0 md:order-3 md:w-24">
+                  <Badge variant="secondary">
+                    {company.plan?.replace("_", " ") ?? "widget"}
+                  </Badge>
+                </span>
+                <span className="shrink-0 whitespace-nowrap tabular-nums md:order-4 md:w-14 md:text-sm md:text-foreground">
+                  {company.leadCount}
+                  <span className="md:hidden"> leads</span>
+                </span>
+              </div>
+            </div>
+
+            <div className="shrink-0 md:w-24 md:text-right">
+              {isActive ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="pointer-coarse:h-11 pointer-coarse:px-4"
+                  onClick={handleExit}
+                  disabled={loading === "exit"}
+                >
+                  {loading === "exit" ? "Exiting..." : "Exit"}
+                </Button>
+              ) : (
+                <Button
+                  size="sm"
+                  className="pointer-coarse:h-11 pointer-coarse:px-4"
+                  onClick={() => handleEnter(company.id)}
+                  disabled={loading === company.id}
+                >
+                  {loading === company.id ? "Entering..." : "Enter"}
+                </Button>
+              )}
+            </div>
+          </div>
+        );
+      })}
+    </div>
   );
 }

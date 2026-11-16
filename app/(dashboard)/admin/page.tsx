@@ -36,9 +36,10 @@ export default async function AdminPage() {
   );
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
+    // A single minmax(0, 1fr) track keeps wide children from stretching the page.
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
           <h1 className="text-2xl font-semibold tracking-tight">Admin</h1>
           <p className="text-sm text-muted-foreground">
             Manage all PestDesk companies
@@ -47,7 +48,7 @@ export default async function AdminPage() {
         <OnboardDialog />
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-3 gap-3 sm:gap-4">
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">
@@ -55,7 +56,7 @@ export default async function AdminPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{companies?.length ?? 0}</div>
+            <div className="text-2xl font-bold tabular-nums">{companies?.length ?? 0}</div>
           </CardContent>
         </Card>
         <Card>
@@ -65,7 +66,7 @@ export default async function AdminPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">
+            <div className="text-2xl font-bold tabular-nums">
               {companies?.filter((c) => c.onboarding_complete).length ?? 0}
             </div>
           </CardContent>
@@ -77,24 +78,20 @@ export default async function AdminPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">
+            <div className="text-2xl font-bold tabular-nums">
               {companiesWithStats.reduce((sum, c) => sum + c.leadCount, 0)}
             </div>
           </CardContent>
         </Card>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Companies</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <AdminCompanyList
-            companies={companiesWithStats}
-            currentImpersonation={impersonatingId}
-          />
-        </CardContent>
-      </Card>
+      <section className="grid grid-cols-[minmax(0,1fr)] gap-3">
+        <h2 className="text-base font-medium">Companies</h2>
+        <AdminCompanyList
+          companies={companiesWithStats}
+          currentImpersonation={impersonatingId}
+        />
+      </section>
     </div>
   );
 }

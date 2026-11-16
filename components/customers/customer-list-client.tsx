@@ -232,13 +232,14 @@ export function CustomerListClient({
                 {/* Same row system as the Leads list; widths here match the row below. */}
                 <div className="hidden items-center gap-3 bg-muted/40 px-3 py-1.5 text-xs font-medium text-muted-foreground md:flex">
                   <span className="w-7 shrink-0" />
-                  <div className="flex min-w-0 flex-1 items-center gap-4">
-                    <span className="w-64 shrink-0">Customer</span>
+                  {/* Compact widths from md so tablets keep every column; roomier from xl. */}
+                  <div className="flex min-w-0 flex-1 items-center gap-3 xl:gap-4">
+                    <span className="w-44 shrink-0 xl:w-64">Customer</span>
                     <span className="min-w-0 flex-1">Address</span>
-                    <span className="w-32 shrink-0">Phone</span>
-                    <span className="hidden w-56 shrink-0 xl:block">Next service</span>
+                    <span className="w-24 shrink-0 xl:w-32">Phone</span>
+                    <span className="w-32 shrink-0 xl:w-44">Next service</span>
                   </div>
-                  <span className="w-32 shrink-0" />
+                  <span className="w-[7.5rem] shrink-0" />
                 </div>
                 {filtered.map((c) => {
                   const plan = activePlan(c);
@@ -259,8 +260,8 @@ export function CustomerListClient({
                           {c.last_name.charAt(0)}
                         </div>
 
-                        <div className="min-w-0 flex-1 md:flex md:items-center md:gap-4">
-                          <div className="flex min-w-0 items-center gap-2 md:w-64 md:shrink-0">
+                        <div className="min-w-0 flex-1 md:flex md:items-center md:gap-3 xl:gap-4">
+                          <div className="flex min-w-0 items-center gap-2 md:w-44 md:shrink-0 xl:w-64">
                             <span className="truncate text-sm font-medium">
                               {c.first_name} {c.last_name}
                             </span>
@@ -273,19 +274,19 @@ export function CustomerListClient({
                           </div>
 
                           <div className="flex min-w-0 items-center gap-3 text-xs text-muted-foreground md:contents">
-                            <span className="truncate md:min-w-0 md:flex-1">
+                            <span className="truncate md:min-w-0 md:flex-1" title={formatAddress(c)}>
                               {formatAddress(c)}
                             </span>
                             {c.phone ? (
-                              <span className="shrink-0 whitespace-nowrap tabular-nums md:w-32">
+                              <span className="shrink-0 whitespace-nowrap tabular-nums md:w-24 xl:w-32">
                                 {formatPhone(c.phone)}
                               </span>
                             ) : (
-                              <span className="hidden md:block md:w-32 md:shrink-0">—</span>
+                              <span className="hidden md:block md:w-24 md:shrink-0 xl:w-32">—</span>
                             )}
                           </div>
 
-                          <span className="hidden w-56 shrink-0 truncate text-xs text-muted-foreground xl:block">
+                          <span className="hidden w-32 shrink-0 truncate text-xs text-muted-foreground md:block xl:w-44">
                             {plan ? (
                               <>
                                 {plan.next_service_date} &middot; {getServiceName(plan)}
@@ -297,7 +298,7 @@ export function CustomerListClient({
                         </div>
                       </Link>
 
-                      <div className="flex shrink-0 items-center gap-1 pl-10 text-xs text-muted-foreground sm:w-32 sm:justify-end sm:pl-0">
+                      <div className="flex shrink-0 items-center gap-1 pl-10 text-xs text-muted-foreground sm:w-[7.5rem] sm:justify-end sm:pl-0">
                         {/* Not a button: shows whether a card is saved for this customer. */}
                         <span
                           className="flex items-center gap-1.5"

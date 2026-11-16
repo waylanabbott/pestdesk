@@ -309,15 +309,15 @@ export function CustomerDetail({
   }
 
   return (
-    <div className="space-y-6">
-      <nav className="flex items-center gap-1.5 text-sm text-muted-foreground">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
+      <nav className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
         <Link href="/customers" className="hover:text-foreground transition-colors">Customers</Link>
-        <ChevronRight className="size-3.5" />
-        <span className="font-medium text-foreground">{customer.first_name} {customer.last_name}</span>
+        <ChevronRight className="size-3.5 shrink-0" />
+        <span className="min-w-0 truncate font-medium text-foreground">{customer.first_name} {customer.last_name}</span>
       </nav>
 
-      <div className="flex items-center gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <h1 className="min-w-0 text-2xl font-semibold tracking-tight wrap-anywhere">
           {customer.first_name} {customer.last_name}
         </h1>
         <Badge className={statusColor(customer.status)}>
@@ -363,22 +363,22 @@ export function CustomerDetail({
       </div>
 
       <Tabs defaultValue="overview">
-        <TabsList variant="line">
-          <TabsTrigger value="overview">Overview</TabsTrigger>
-          <TabsTrigger value="plans">
+        <TabsList variant="line" className="w-full justify-start overflow-x-auto overflow-y-hidden pb-1.5 group-data-horizontal/tabs:h-auto">
+          <TabsTrigger value="overview" className="flex-none pointer-coarse:min-h-11 pointer-coarse:px-3">Overview</TabsTrigger>
+          <TabsTrigger value="plans" className="flex-none pointer-coarse:min-h-11 pointer-coarse:px-3">
             Service Plans
             <span className="ml-1 text-xs text-muted-foreground">
               {plans.filter((p) => p.status === "active").length}
             </span>
           </TabsTrigger>
-          <TabsTrigger value="visits">
+          <TabsTrigger value="visits" className="flex-none pointer-coarse:min-h-11 pointer-coarse:px-3">
             Visits
             <span className="ml-1 text-xs text-muted-foreground">
               {visits.length}
             </span>
           </TabsTrigger>
-          <TabsTrigger value="contracts">Contracts</TabsTrigger>
-          <TabsTrigger value="billing">Billing</TabsTrigger>
+          <TabsTrigger value="contracts" className="flex-none pointer-coarse:min-h-11 pointer-coarse:px-3">Contracts</TabsTrigger>
+          <TabsTrigger value="billing" className="flex-none pointer-coarse:min-h-11 pointer-coarse:px-3">Billing</TabsTrigger>
         </TabsList>
 
         {/* Overview Tab */}

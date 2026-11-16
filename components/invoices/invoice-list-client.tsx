@@ -258,10 +258,10 @@ export function InvoiceListClient({ invoices }: { invoices: Invoice[] }) {
             const cust = Array.isArray(inv.customer) ? inv.customer[0] : inv.customer;
             const cfg = statusConfig[inv.status] ?? statusConfig.draft;
             return (
-              <div
+              <Link
                 key={inv.id}
-                className="cursor-pointer px-3 py-2 transition-colors hover:bg-muted/50 md:flex md:min-h-11 md:items-center md:gap-3"
-                onClick={() => router.push(`/invoices/${inv.id}`)}
+                href={`/invoices/${inv.id}`}
+                className="block px-3 py-2 outline-none transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50 md:flex md:min-h-11 md:items-center md:gap-3"
               >
                 {/* Phone: number, status and amount on line one, customer and due date on line two.
                     From md the two lines dissolve into one row of columns. */}
@@ -313,7 +313,7 @@ export function InvoiceListClient({ invoices }: { invoices: Invoice[] }) {
                     )}
                   </span>
                 </div>
-              </div>
+              </Link>
             );
           })}
         </div>

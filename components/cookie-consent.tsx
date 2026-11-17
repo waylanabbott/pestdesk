@@ -1,10 +1,12 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { usePathname } from "next/navigation";
 
 const CONSENT_KEY = "pestdesk_cookie_consent";
 
 export function CookieConsent() {
+  const pathname = usePathname();
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
@@ -23,7 +25,9 @@ export function CookieConsent() {
     setVisible(false);
   }
 
-  if (!visible) return null;
+  // The chat widget is embedded in other companies' sites and stores nothing
+  // but its own session, so the bar has no place there (it covered Send).
+  if (!visible || pathname.startsWith("/widget")) return null;
 
   return (
     <div

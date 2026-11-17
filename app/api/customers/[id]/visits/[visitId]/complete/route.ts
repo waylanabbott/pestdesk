@@ -4,6 +4,7 @@ import { getAuthedCompanyId } from "@/lib/api-auth";
 import { chargeCustomer } from "@/lib/stripe-connect";
 import { sendInvoiceEmail } from "@/lib/resend";
 import { calculateNextServiceDate, formatDateStr } from "@/lib/scheduling";
+import { insertPlanVisitOnce } from "@/lib/visit-generation";
 
 // Records a failed write so the response can report it instead of claiming
 // everything was saved.
@@ -136,7 +137,7 @@ export async function PATCH(
           .eq("id", plan.id);
         recordFailure("update service plan dates", planError, failedSteps);
 
-        const { error: nextVisitError } = await svc.from("service_visits").insert({
+        const { error: nextVisitError } = await insertPlanVisitOnce(svc, {
           company_id: visit.company_id,
           customer_id: customerId,
           service_plan_id: plan.id,

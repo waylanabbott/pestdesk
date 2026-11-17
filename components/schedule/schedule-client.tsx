@@ -369,6 +369,8 @@ export function ScheduleClient({
   const [timeStart, setTimeStart] = useState("");
   const [timeEnd, setTimeEnd] = useState("");
   const [assignedTech, setAssignedTech] = useState("");
+  const [generating, setGenerating] = useState(false);
+  const [generateMessage, setGenerateMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
   const techNames = useMemo(() => {
     const set = new Set<string>();
@@ -478,6 +480,27 @@ export function ScheduleClient({
       router.refresh();
     } else {
       setFormError("Failed to schedule visit");
+    }
+  }
+
+  async function generateVisits() {
+    setGenerating(true);
+    setGenerateMessage(null);
+    try {
+      const res = await fetch("/api/schedule/generate", { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) {
+        setGenerateMessage({ ok: false, text: data.error ?? "Could not generate visits. Please try again." });
+      } else if (data.generated === 0) {
+        setGenerateMessage({ ok: true, text: "Recurring visits are already up to date." });
+      } else {
+        setGenerateMessage({ ok: true, text: `Added ${data.generated} recurring visit${data.generated === 1 ? "" : "s"}.` });
+      }
+      router.refresh();
+    } catch {
+      setGenerateMessage({ ok: false, text: "Could not generate visits. Please try again." });
+    } finally {
+      setGenerating(false);
     }
   }
 
@@ -799,7 +822,7 @@ export function ScheduleClient({
               Track and manage your technicians&apos; service visits
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {techNames.length > 0 && (
               <Select value={techFilter} onValueChange={(v) => setTechFilter(v ?? "")}>
                 <SelectTrigger className="w-40">
@@ -811,9 +834,30 @@ export function ScheduleClient({
                 </SelectContent>
               </Select>
             )}
+            <Button
+              variant="outline"
+              className="pointer-coarse:h-11"
+              onClick={generateVisits}
+              disabled={generating}
+              title="Create the next 8 weeks of visits from active recurring plans"
+            >
+              <Repeat className="h-4 w-4" />
+              {generating ? "Generating..." : "Generate visits"}
+            </Button>
             {addVisitDialog}
           </div>
         </div>
+        {generateMessage && (
+          <p
+            role={generateMessage.ok ? "status" : "alert"}
+            className={cn(
+              "mt-3 rounded-lg px-3 py-2 text-sm",
+              generateMessage.ok ? "bg-muted text-foreground" : "bg-destructive/10 text-destructive"
+            )}
+          >
+            {generateMessage.text}
+          </p>
+        )}
       </div>
 
       {/* Navigation + View Toggle */}

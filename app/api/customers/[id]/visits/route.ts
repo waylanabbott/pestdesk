@@ -48,6 +48,23 @@ export async function POST(
     const db = createServiceClient();
     const body = await request.json();
 
+    const planVisitExists = { error: "This plan already has a visit on that date" };
+
+    // Same rule as generated visits: one visit per plan per date.
+    if (body.service_plan_id) {
+      const { data: existing, error: lookupError } = await db
+        .from("service_visits")
+        .select("id")
+        .eq("service_plan_id", body.service_plan_id)
+        .eq("scheduled_date", body.scheduled_date)
+        .limit(1);
+      if (lookupError) {
+        console.error("Failed to check for an existing plan visit:", lookupError);
+        return NextResponse.json({ error: "Failed to create" }, { status: 500 });
+      }
+      if (existing.length > 0) return NextResponse.json(planVisitExists, { status: 409 });
+    }
+
     const { data, error } = await db
       .from("service_visits")
       .insert({
@@ -63,6 +80,9 @@ export async function POST(
       .select("*, service:services(name)")
       .single();
 
+    if (error?.code === "23505") {
+      return NextResponse.json(planVisitExists, { status: 409 });
+    }
     if (error) {
       console.error("Failed to create visit:", error);
       return NextResponse.json({ error: "Failed to create" }, { status: 500 });

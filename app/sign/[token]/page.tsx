@@ -1,5 +1,5 @@
 import { createServiceClient } from "@/lib/supabase/server";
-import { SafeHtml } from "@/components/safe-html";
+import { ContractBody } from "@/components/contracts/contract-body";
 import { SigningForm } from "./signing-form";
 
 export default async function SignPage({
@@ -95,10 +95,7 @@ export default async function SignPage({
         </div>
 
         <div className="rounded-xl bg-card p-6 shadow-sm sm:p-8">
-          <SafeHtml
-            html={agreement.body_html}
-            className="prose prose-sm max-w-none whitespace-pre-wrap"
-          />
+          <ContractBody body={agreement.body_html} className="prose-sm sm:prose-base" />
         </div>
 
         <div className="mt-6">

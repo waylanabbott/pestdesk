@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useRef, useMemo } from "react";
-import { SafeHtml } from "@/components/safe-html";
+import { useState, useRef } from "react";
+import { ContractBody } from "@/components/contracts/contract-body";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -82,12 +82,11 @@ export function TemplateEditor({
       .join(" ");
   }
 
-  const previewHtml = useMemo(() => {
-    return bodyTemplate.replace(/\{\{(\w+)\}\}/g, (_match, key) => {
+  const markVariables = (html: string) =>
+    html.replace(/\{\{(\w+)\}\}/g, (_match, key) => {
       const label = varLabel(key);
       return `<span style="border-bottom:2px solid #3b82f6;color:#3b82f6;padding:0 2px;font-weight:500">${label}</span>`;
     });
-  }, [bodyTemplate]);
 
   return (
     <div className="space-y-4">
@@ -149,10 +148,7 @@ export function TemplateEditor({
               <CardTitle className="text-sm">Document Preview</CardTitle>
             </CardHeader>
             <CardContent>
-              <SafeHtml
-                html={previewHtml}
-                className="prose prose-sm max-w-none whitespace-pre-wrap"
-              />
+              <ContractBody body={bodyTemplate} fill={markVariables} className="prose-sm" />
             </CardContent>
           </Card>
         ) : (

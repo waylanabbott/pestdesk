@@ -41,7 +41,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { createClient } from "@/lib/supabase/client";
-import { SafeHtml } from "@/components/safe-html";
+import { ContractBody } from "@/components/contracts/contract-body";
 import {
   STARTER_TEMPLATES,
   type StarterTemplate,
@@ -367,11 +367,6 @@ export default function ContractsPage() {
     }
   }
 
-  const previewHtml = useMemo(
-    () => renderPreview(bodyTemplate, autoFillVars),
-    [bodyTemplate, autoFillVars]
-  );
-
   const filteredCustomers = useMemo(() => {
     if (!customerSearch) return [];
     const q = customerSearch.toLowerCase();
@@ -409,7 +404,6 @@ export default function ContractsPage() {
 
   // ─── Starter template preview ──────────────────────────────
   if (view === "preview-starter" && previewStarter) {
-    const starterPreviewHtml = renderPreview(previewStarter.body, autoFillVars);
     const vars = Array.from(previewStarter.body.matchAll(/\{\{(\w+)\}\}/g))
       .map((m) => m[1])
       .filter((v, i, arr) => arr.indexOf(v) === i);
@@ -473,9 +467,10 @@ export default function ContractsPage() {
               </div>
             </CardHeader>
             <CardContent>
-              <SafeHtml
-                html={starterPreviewHtml}
-                className="prose prose-sm max-w-none whitespace-pre-wrap text-sm leading-relaxed wrap-anywhere"
+              <ContractBody
+                body={previewStarter.body}
+                fill={(html) => renderPreview(html, autoFillVars)}
+                className="prose-sm"
               />
             </CardContent>
           </Card>
@@ -634,9 +629,10 @@ export default function ContractsPage() {
                   </CardHeader>
                   <CardContent>
                     {bodyTemplate ? (
-                      <SafeHtml
-                        html={previewHtml}
-                        className="prose prose-sm max-w-none whitespace-pre-wrap text-sm leading-relaxed wrap-anywhere"
+                      <ContractBody
+                        body={bodyTemplate}
+                        fill={(html) => renderPreview(html, autoFillVars)}
+                        className="prose-sm"
                       />
                     ) : (
                       <p className="py-8 text-center text-sm text-muted-foreground">

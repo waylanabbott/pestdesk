@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+@plugin "@tailwindcss/typography";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -142,4 +143,22 @@
   html {
     @apply font-sans;
   }
+}
+/* Long text (terms, privacy, contracts): the typography plugin's spacing and
+   sizes, in the app's own colours. Headings take the brand ink; the type
+   stays Geist because prose inherits the page font. */
+.prose {
+  --tw-prose-body: var(--foreground);
+  --tw-prose-headings: var(--ink);
+  --tw-prose-lead: var(--muted-foreground);
+  --tw-prose-links: var(--primary);
+  --tw-prose-bold: var(--foreground);
+  --tw-prose-counters: var(--muted-foreground);
+  --tw-prose-bullets: var(--primary);
+  --tw-prose-hr: var(--border);
+  --tw-prose-quotes: var(--foreground);
+  --tw-prose-quote-borders: var(--hivis);
+  --tw-prose-captions: var(--muted-foreground);
+  --tw-prose-th-borders: var(--border);
+  --tw-prose-td-borders: var(--border);
 }

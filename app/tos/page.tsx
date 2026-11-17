@@ -1,6 +1,6 @@
 export default function TermsPage() {
   return (
-    <div className="mx-auto max-w-3xl px-4 py-16 prose prose-sm prose-zinc dark:prose-invert">
+    <div className="prose mx-auto max-w-3xl px-4 py-12 wrap-anywhere sm:py-16">
       <h1>Terms of Service</h1>
       <p><em>Last updated: May 7, 2026</em></p>
 

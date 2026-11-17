@@ -171,6 +171,7 @@ export function NewInvoiceForm({
 }) {
   const router = useRouter();
   const [saving, setSaving] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [customerId, setCustomerId] = useState(preselectedCustomerId || "");
   const [dueDate, setDueDate] = useState(() => {
     const d = new Date();
@@ -312,6 +313,7 @@ export function NewInvoiceForm({
     if (lineItems.some((li) => !li.description || li.unit_price <= 0)) return;
 
     setSaving(true);
+    setSubmitError(null);
     try {
       const res = await fetch("/api/invoices", {
         method: "POST",
@@ -331,7 +333,7 @@ export function NewInvoiceForm({
         router.push(`/invoices/${invoice.id}`);
       } else {
         const body = await res.json().catch(() => ({}));
-        alert(body.error || "Failed to create invoice");
+        setSubmitError(body.error || "Failed to create invoice");
       }
     } finally {
       setSaving(false);
@@ -697,6 +699,12 @@ export function NewInvoiceForm({
             />
           </CardContent>
         </Card>
+
+        {submitError && (
+          <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
+            {submitError}
+          </p>
+        )}
 
         <div className="flex justify-end gap-3">
           <Button type="button" variant="outline" onClick={() => router.push("/invoices")}>

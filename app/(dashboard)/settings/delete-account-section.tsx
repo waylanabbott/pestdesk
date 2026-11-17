@@ -12,16 +12,18 @@ export function DeleteAccountSection({ companyName, isAdmin }: { companyName: st
   const [open, setOpen] = useState(false);
   const [confirmation, setConfirmation] = useState("");
   const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   async function handleDelete() {
     if (confirmation !== "DELETE") return;
     setDeleting(true);
+    setDeleteError(null);
     const res = await fetch("/api/account/delete", { method: "DELETE" });
     if (res.ok) {
       router.push(isAdmin ? "/admin" : "/login");
     } else {
       setDeleting(false);
-      alert("Failed to delete account. Please try again.");
+      setDeleteError("Failed to delete account. Please try again.");
     }
   }
 
@@ -72,6 +74,11 @@ export function DeleteAccountSection({ companyName, isAdmin }: { companyName: st
                 className="max-w-xs"
               />
             </div>
+            {deleteError && (
+              <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                {deleteError}
+              </p>
+            )}
             <div className="flex flex-wrap gap-3">
               <Button
                 variant="destructive"

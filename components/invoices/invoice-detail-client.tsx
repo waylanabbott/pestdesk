@@ -125,6 +125,7 @@ export function InvoiceDetailClient({
 }) {
   const router = useRouter();
   const [acting, setActing] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [showMarkPaid, setShowMarkPaid] = useState(false);
   const [payMethod, setPayMethod] = useState("cash");
@@ -142,6 +143,7 @@ export function InvoiceDetailClient({
 
   async function doAction(action: string, body?: Record<string, unknown>) {
     setActing(action);
+    setActionError(null);
     try {
       const res = await fetch(`/api/invoices/${invoice.id}/${action}`, {
         method: "POST",
@@ -150,7 +152,7 @@ export function InvoiceDetailClient({
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        alert(data.error || `Failed to ${action}`);
+        setActionError(data.error || `Failed to ${action}`);
         return;
       }
       setShowMarkPaid(false);
@@ -162,13 +164,14 @@ export function InvoiceDetailClient({
 
   async function doDelete() {
     setActing("delete");
+    setActionError(null);
     try {
       const res = await fetch(`/api/invoices/${invoice.id}`, { method: "DELETE" });
       if (res.ok) {
         router.push("/invoices");
       } else {
         const data = await res.json().catch(() => ({}));
-        alert(data.error || "Delete failed");
+        setActionError(data.error || "Delete failed");
       }
     } finally {
       setActing(null);
@@ -242,6 +245,12 @@ export function InvoiceDetailClient({
           )}
         </div>
       </div>
+
+      {actionError && (
+        <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          {actionError}
+        </p>
+      )}
 
       {/* Mark Paid dialog */}
       {showMarkPaid && (

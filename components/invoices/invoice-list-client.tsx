@@ -55,6 +55,7 @@ export function InvoiceListClient({ invoices }: { invoices: Invoice[] }) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<string>("all");
   const [batching, setBatching] = useState(false);
+  const [batchMessage, setBatchMessage] = useState<string | null>(null);
 
   const filtered = activeTab === "all"
     ? invoices
@@ -73,6 +74,7 @@ export function InvoiceListClient({ invoices }: { invoices: Invoice[] }) {
 
   async function handleBatch() {
     setBatching(true);
+    setBatchMessage(null);
     try {
       const res = await fetch("/api/invoices/batch", {
         method: "POST",
@@ -83,7 +85,7 @@ export function InvoiceListClient({ invoices }: { invoices: Invoice[] }) {
       if (data.created > 0) {
         router.refresh();
       } else {
-        alert(data.message || "No visits to invoice");
+        setBatchMessage(data.message || "No visits to invoice");
       }
     } finally {
       setBatching(false);
@@ -118,6 +120,12 @@ export function InvoiceListClient({ invoices }: { invoices: Invoice[] }) {
           </Link>
         </div>
       </div>
+
+      {batchMessage && (
+        <p role="status" className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">
+          {batchMessage}
+        </p>
+      )}
 
       {/* Summary cards */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">

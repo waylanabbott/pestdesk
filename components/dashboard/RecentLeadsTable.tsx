@@ -78,6 +78,7 @@ export function RecentLeadsTable({
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [acting, setActing] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const router = useRouter();
 
   async function markUnqualified(leadId: string) {
@@ -96,12 +97,13 @@ export function RecentLeadsTable({
 
   async function deleteLead(leadId: string) {
     setActing(leadId);
+    setDeleteError(null);
     try {
       const res = await fetch(`/api/leads/${leadId}`, { method: "DELETE" });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
         console.error("Delete failed:", body);
-        alert(body.error ?? "Failed to delete lead");
+        setDeleteError(body.error ?? "Failed to delete lead");
         return;
       }
       setConfirmDelete(null);
@@ -353,6 +355,12 @@ export function RecentLeadsTable({
                     )}
                   </div>
                 </div>
+
+                {deleteError && confirmDelete === lead.id && (
+                  <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                    {deleteError}
+                  </p>
+                )}
               </div>
             )}
           </div>

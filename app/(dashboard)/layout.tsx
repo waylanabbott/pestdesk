@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
+import { ImpersonationContext, type ImpersonatedCompany } from "./impersonation-context";
 import {
   LayoutDashboard,
   Users,
@@ -68,6 +69,15 @@ export default function DashboardLayout({
     name: string;
   } | null>(null);
 
+  // The signed-in user's own company, shown again when impersonation ends.
+  const ownCompany = useRef<{ name: string; logoUrl: string | null } | null>(null);
+
+  const applyImpersonation = useCallback((company: ImpersonatedCompany | null) => {
+    setImpersonating(company ? { id: company.id, name: company.name } : null);
+    setCompanyName(company?.name ?? ownCompany.current?.name ?? "PestDesk Admin");
+    setLogoUrl(company ? company.logoUrl : (ownCompany.current?.logoUrl ?? null));
+  }, []);
+
   useEffect(() => {
     const supabase = createClient();
 
@@ -88,6 +98,7 @@ export default function DashboardLayout({
         .single();
 
       if (company) {
+        ownCompany.current = { name: company.name, logoUrl: company.logo_url };
         setCompanyName(company.name);
         setLogoUrl(company.logo_url);
       }
@@ -96,23 +107,22 @@ export default function DashboardLayout({
       const adminData = await adminRes.json();
       if (adminData.admin) {
         setIsAdmin(true);
-        if (adminData.impersonatingId && adminData.impersonatingName) {
-          setImpersonating({
-            id: adminData.impersonatingId,
-            name: adminData.impersonatingName,
-          });
-          setCompanyName(adminData.impersonatingName);
-          setLogoUrl(adminData.impersonatingLogo ?? null);
-        } else if (!company) {
-          setCompanyName("PestDesk Admin");
-        }
+        applyImpersonation(
+          adminData.impersonatingId && adminData.impersonatingName
+            ? {
+                id: adminData.impersonatingId,
+                name: adminData.impersonatingName,
+                logoUrl: adminData.impersonatingLogo ?? null,
+              }
+            : null
+        );
       }
 
       setAuthChecked(true);
     }
 
     checkAuth();
-  }, [router, pathname]);
+  }, [router, pathname, applyImpersonation]);
 
   async function handleSignOut() {
     const supabase = createClient();
@@ -263,7 +273,7 @@ export default function DashboardLayout({
                   headers: { "Content-Type": "application/json" },
                   body: JSON.stringify({ companyId: null }),
                 });
-                setImpersonating(null);
+                applyImpersonation(null);
                 router.push("/dashboard");
                 router.refresh();
               }}
@@ -273,7 +283,11 @@ export default function DashboardLayout({
           </div>
         )}
 
-        <main className="min-w-0 flex-1 overflow-x-clip bg-muted/30 p-4 lg:p-6">{children}</main>
+        <main className="min-w-0 flex-1 overflow-x-clip bg-muted/30 p-4 lg:p-6">
+          <ImpersonationContext.Provider value={applyImpersonation}>
+            {children}
+          </ImpersonationContext.Provider>
+        </main>
       </div>
     </div>
   );

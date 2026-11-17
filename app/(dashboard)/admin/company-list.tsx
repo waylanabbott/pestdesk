@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useSetImpersonation } from "../impersonation-context";
 
 interface Company {
   id: string;
@@ -24,31 +25,53 @@ export function AdminCompanyList({
   currentImpersonation: string | null;
 }) {
   const router = useRouter();
+  const setImpersonation = useSetImpersonation();
   const [loading, setLoading] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  async function handleEnter(companyId: string) {
-    setLoading(companyId);
-    await fetch("/api/admin/impersonate", {
+  async function handleEnter(company: Company) {
+    setLoading(company.id);
+    setError(null);
+    const res = await fetch("/api/admin/impersonate", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ companyId }),
-    });
+      body: JSON.stringify({ companyId: company.id }),
+    }).catch(() => null);
+    if (!res?.ok) {
+      setError(`Could not enter ${company.name}. Please try again.`);
+      setLoading(null);
+      return;
+    }
+    setImpersonation({ id: company.id, name: company.name, logoUrl: company.logo_url });
     router.push("/dashboard");
     router.refresh();
   }
 
   async function handleExit() {
     setLoading("exit");
-    await fetch("/api/admin/impersonate", {
+    setError(null);
+    const res = await fetch("/api/admin/impersonate", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ companyId: null }),
-    });
+    }).catch(() => null);
+    if (!res?.ok) {
+      setError("Could not exit. Please try again.");
+      setLoading(null);
+      return;
+    }
+    setImpersonation(null);
     router.push("/dashboard");
     router.refresh();
   }
 
   return (
+    <>
+    {error && (
+      <p role="alert" className="mb-3 rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
+        {error}
+      </p>
+    )}
     <div className="divide-y overflow-hidden rounded-xl border bg-card">
       {/* Same row system as Leads, Customers and Invoices; widths here match the row below. */}
       <div className="hidden items-center gap-3 bg-muted/40 px-3 py-1.5 text-xs font-medium text-muted-foreground md:flex">
@@ -127,7 +150,7 @@ export function AdminCompanyList({
                 <Button
                   size="sm"
                   className="pointer-coarse:h-11 pointer-coarse:px-4"
-                  onClick={() => handleEnter(company.id)}
+                  onClick={() => handleEnter(company)}
                   disabled={loading === company.id}
                 >
                   {loading === company.id ? "Entering..." : "Enter"}
@@ -138,5 +161,6 @@ export function AdminCompanyList({
         );
       })}
     </div>
+    </>
   );
 }

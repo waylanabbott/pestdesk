@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   Loader2,
   CreditCard,
@@ -53,6 +54,7 @@ export function AutoPayTab() {
     totalNeedsFix: 0,
   });
   const [charging, setCharging] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const [chargeResults, setChargeResults] = useState<{
     charged: number;
     failed: number;
@@ -78,13 +80,7 @@ export function AutoPayTab() {
   }, []);
 
   async function handleChargeAll() {
-    if (
-      !confirm(
-        `Charge ${summary.willCharge} customer${summary.willCharge === 1 ? "" : "s"} for $${summary.totalReady.toFixed(2)}?`
-      )
-    )
-      return;
-
+    setConfirmOpen(false);
     setCharging(true);
     setChargeResults(null);
     try {
@@ -181,7 +177,7 @@ export function AutoPayTab() {
       {/* Charge All button */}
       {summary.willCharge > 0 && (
         <Button
-          onClick={handleChargeAll}
+          onClick={() => setConfirmOpen(true)}
           disabled={charging}
           className="w-full bg-green-600 hover:bg-green-700 gap-2"
           size="lg"
@@ -196,6 +192,22 @@ export function AutoPayTab() {
             : `Charge All — $${summary.totalReady.toFixed(2)}`}
         </Button>
       )}
+
+      <ConfirmDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        title="Charge all cards on file?"
+        description={
+          <>
+            This charges {summary.willCharge} customer{summary.willCharge === 1 ? "" : "s"} a
+            total of ${summary.totalReady.toFixed(2)}. Charges cannot be undone from here.
+          </>
+        }
+        confirmLabel={`Charge ${summary.willCharge} customer${summary.willCharge === 1 ? "" : "s"}`}
+        onConfirm={() => {
+          void handleChargeAll();
+        }}
+      />
 
       {/* Charge results */}
       {chargeResults && (

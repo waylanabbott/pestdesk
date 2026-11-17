@@ -274,7 +274,7 @@ function VisitCard({ v, compact, onClick, onComplete }: {
             <span className="truncate">{address}</span>
           </div>
         )}
-        <div className="mt-2 flex items-center justify-between gap-1">
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-1">
           <div className="flex items-center gap-1.5 min-w-0">
             {v.assigned_tech && (
               <span className="flex items-center gap-1 truncate text-[10px] text-muted-foreground">
@@ -282,7 +282,7 @@ function VisitCard({ v, compact, onClick, onComplete }: {
               </span>
             )}
           </div>
-          <div className="flex items-center gap-1">
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-1">
             {v.service_plan_id && (
               <Badge className="h-5 shrink-0 px-1.5 text-[10px] font-medium leading-none bg-purple-100 text-purple-700 hover:bg-purple-100">
                 <Repeat className="mr-0.5 h-2.5 w-2.5" />Recurring

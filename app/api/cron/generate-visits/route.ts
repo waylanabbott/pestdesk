@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
-import { sendReminderSms } from "@/lib/twilio";
 import { syncVisitToCalendar } from "@/lib/google-calendar";
 import { formatDateStr } from "@/lib/recurrence";
 import { generatePlanVisits, GENERATE_HORIZON_DAYS } from "@/lib/visit-generation";
@@ -13,7 +12,6 @@ export async function GET(request: NextRequest) {
   }
 
   const supabase = createServiceClient();
-  let reminders = 0;
 
   const cutoff = new Date();
   cutoff.setDate(cutoff.getDate() + GENERATE_HORIZON_DAYS);
@@ -34,10 +32,6 @@ export async function GET(request: NextRequest) {
   const generated = await generatePlanVisits(supabase, plans ?? []);
   const created = generated.created.length;
   let errors = generated.errors;
-
-  const tomorrow = new Date();
-  tomorrow.setDate(tomorrow.getDate() + 1);
-  const tomorrowStr = tomorrow.toISOString().split("T")[0];
 
   for (const visit of generated.created) {
     try {
@@ -70,30 +64,11 @@ export async function GET(request: NextRequest) {
       } catch (err) {
         console.error("[generate-visits] Calendar sync failed:", err);
       }
-
-      if (visit.scheduled_date === tomorrowStr && customer.phone) {
-        const { data: company } = await supabase
-          .from("companies")
-          .select("name")
-          .eq("id", plan.company_id)
-          .single();
-
-        try {
-          await sendReminderSms(customer.phone, {
-            companyName: company?.name ?? "Your pest control company",
-            serviceName: service?.name ?? "pest control",
-            scheduledAt: new Date(visit.scheduled_date).toISOString(),
-          });
-          reminders++;
-        } catch (err) {
-          console.error("[generate-visits] SMS failed:", err);
-        }
-      }
     } catch (err) {
       console.error("[generate-visits] Error:", err);
       errors++;
     }
   }
 
-  return NextResponse.json({ ok: true, created, reminders, errors });
+  return NextResponse.json({ ok: true, created, errors });
 }

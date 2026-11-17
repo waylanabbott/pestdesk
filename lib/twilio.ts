@@ -1,6 +1,11 @@
 import twilio from "twilio";
 import { createServiceClient } from "./supabase/server";
 import { sendRepHandoff } from "./resend";
+import { clearOptOut, isOptedOut, recordOptOut } from "./sms-opt-outs";
+
+// The carrier's standard opt-out and opt-in keywords.
+const STOP_WORDS = ["STOP", "STOPALL", "UNSUBSCRIBE", "CANCEL", "END", "QUIT"];
+const START_WORDS = ["START", "UNSTOP"];
 
 let _client: twilio.Twilio | null = null;
 function getClient() {
@@ -84,11 +89,17 @@ export async function transferCall(
 // SMS sending
 // ---------------------------------------------------------------------------
 
+// Every text the app sends goes through here, so this is where the opt-out
+// list is enforced. Returns null when nothing was sent.
 export async function sendSms(
   to: string,
   body: string
 ): Promise<string | null> {
   try {
+    if (await isOptedOut(createServiceClient(), to)) {
+      console.log("[twilio] Not sent: this number replied STOP");
+      return null;
+    }
     const message = await getClient().messages.create({
       body,
       from: getFromNumber(),
@@ -129,28 +140,6 @@ export async function sendBookingConfirmationSms(
   return sendSms(to, body);
 }
 
-export async function sendReminderSms(
-  to: string,
-  details: {
-    companyName: string;
-    serviceName: string;
-    scheduledAt: string;
-  }
-): Promise<string | null> {
-  const date = new Date(details.scheduledAt);
-  const time = date.toLocaleTimeString("en-US", {
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
-  });
-
-  const body =
-    `Reminder from ${details.companyName}: Your ${details.serviceName} appointment is tomorrow at ${time}. ` +
-    `Reply HELP if you need to reschedule. Reply STOP to opt out.`;
-
-  return sendSms(to, body);
-}
-
 export async function sendHandoffSms(
   to: string,
   companyName: string
@@ -160,87 +149,6 @@ export async function sendHandoffSms(
     `If you need immediate help, please call us directly. Reply STOP to opt out.`;
 
   return sendSms(to, body);
-}
-
-// ---------------------------------------------------------------------------
-// SMS reminder cron logic
-// ---------------------------------------------------------------------------
-
-export async function processUpcomingReminders(): Promise<{
-  sent: number;
-  errors: number;
-}> {
-  const supabase = createServiceClient();
-
-  const now = new Date();
-  const tomorrow = new Date(now.getTime() + 24 * 60 * 60 * 1000);
-  const windowStart = new Date(tomorrow.getTime() - 30 * 60 * 1000);
-  const windowEnd = new Date(tomorrow.getTime() + 30 * 60 * 1000);
-
-  const { data: appointments, error } = await supabase
-    .from("appointments")
-    .select(
-      "id, scheduled_at, duration_minutes, address, status, sms_reminder_sent, lead_id, company_id, service_id"
-    )
-    .eq("status", "scheduled")
-    .eq("sms_reminder_sent", false)
-    .gte("scheduled_at", windowStart.toISOString())
-    .lte("scheduled_at", windowEnd.toISOString());
-
-  if (error || !appointments) {
-    console.error("[sms-reminders] Failed to fetch appointments:", error);
-    return { sent: 0, errors: 0 };
-  }
-
-  let sent = 0;
-  let errors = 0;
-
-  for (const appt of appointments) {
-    const { data: lead } = await supabase
-      .from("leads")
-      .select("homeowner_phone, homeowner_name")
-      .eq("id", appt.lead_id)
-      .single();
-
-    if (!lead?.homeowner_phone) continue;
-
-    const { data: company } = await supabase
-      .from("companies")
-      .select("name")
-      .eq("id", appt.company_id)
-      .single();
-
-    let serviceName = "pest control";
-    if (appt.service_id) {
-      const { data: service } = await supabase
-        .from("services")
-        .select("name")
-        .eq("id", appt.service_id)
-        .single();
-      if (service) serviceName = service.name;
-    }
-
-    const sid = await sendReminderSms(lead.homeowner_phone, {
-      companyName: company?.name ?? "Your pest control company",
-      serviceName,
-      scheduledAt: appt.scheduled_at,
-    });
-
-    if (sid) {
-      await supabase
-        .from("appointments")
-        .update({
-          sms_reminder_sent: true,
-          sms_reminder_scheduled_at: new Date().toISOString(),
-        })
-        .eq("id", appt.id);
-      sent++;
-    } else {
-      errors++;
-    }
-  }
-
-  return { sent, errors };
 }
 
 // ---------------------------------------------------------------------------
@@ -258,16 +166,23 @@ export async function handleInboundSms(
     .from("companies")
     .select("id, name, email, phone")
     .eq("twilio_phone_number", to)
-    .single();
-
-  if (!company) {
-    return "We're sorry, this number is not currently active.";
-  }
+    .maybeSingle();
 
   const normalizedBody = body.trim().toUpperCase();
 
-  if (normalizedBody === "STOP") {
+  // Opt-out and opt-in are handled before anything else, whichever company
+  // the number belongs to. No reply is sent: the carrier confirms these.
+  if (STOP_WORDS.includes(normalizedBody)) {
+    await recordOptOut(supabase, from, company?.id ?? null);
     return "";
+  }
+  if (START_WORDS.includes(normalizedBody)) {
+    await clearOptOut(supabase, from);
+    return "";
+  }
+
+  if (!company) {
+    return "We're sorry, this number is not currently active.";
   }
 
   if (normalizedBody === "HELP") {

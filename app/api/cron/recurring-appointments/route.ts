@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { sendRecurringScheduledEmail } from "@/lib/resend";
-import { sendReminderSms } from "@/lib/twilio";
 
 export async function GET(request: NextRequest) {
   const cronSecret = process.env.CRON_SECRET;
@@ -93,15 +92,6 @@ export async function GET(request: NextRequest) {
           { name: company.name, email: company.email },
           { customerName, address: appt.address ?? "", serviceName, scheduledDate: formattedDate }
         );
-      }
-
-      // SMS the homeowner
-      if (lead?.homeowner_phone && company) {
-        await sendReminderSms(lead.homeowner_phone, {
-          companyName: company.name,
-          serviceName,
-          scheduledAt: nextDate.toISOString(),
-        });
       }
 
       created++;

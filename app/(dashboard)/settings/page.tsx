@@ -27,6 +27,7 @@ import { LateFeeSection } from "./late-fee-section";
 import { FieldRoutesSection } from "./fieldroutes-section";
 import { BillingSection } from "./billing-section";
 import { DeleteAccountSection } from "./delete-account-section";
+import { ReminderTextsSection } from "./reminder-texts-section";
 import { VoiceAgentConfig } from "./voice-agent-section";
 
 const SECTIONS = [
@@ -209,6 +210,8 @@ export default async function SettingsPage() {
               chargesEnabled={company.stripe_connect_charges_enabled ?? false}
               payoutsEnabled={company.stripe_connect_payouts_enabled ?? false}
             />
+
+            <ReminderTextsSection enabled={company.sms_reminders_enabled === true} />
 
             <LateFeeSection
               companyId={company.id}

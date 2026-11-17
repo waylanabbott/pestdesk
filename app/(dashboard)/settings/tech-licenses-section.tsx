@@ -48,6 +48,8 @@ export function TechLicensesSection() {
   const [loading, setLoading] = useState(true);
   const [showAdd, setShowAdd] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [stateError, setStateError] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [form, setForm] = useState({
     technician_name: "",
     license_number: "",
@@ -68,14 +70,18 @@ export function TechLicensesSection() {
 
   async function addLicense() {
     if (!form.technician_name.trim() || !form.license_number.trim()) return;
+    if (!form.state) {
+      setStateError(true);
+      return;
+    }
     setSaving(true);
+    setSaveError(null);
     try {
       const res = await fetch("/api/tech-licenses", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...form,
-          state: form.state || null,
           issued_date: form.issued_date || null,
           expiration_date: form.expiration_date || null,
         }),
@@ -96,7 +102,12 @@ export function TechLicensesSection() {
           expiration_date: "",
         });
         setShowAdd(false);
+      } else {
+        const data = await res.json().catch(() => null);
+        setSaveError(data?.error ?? "Could not save this license. Please try again.");
       }
+    } catch {
+      setSaveError("Could not save this license. Please try again.");
     } finally {
       setSaving(false);
     }
@@ -206,14 +217,19 @@ export function TechLicensesSection() {
                 </div>
 
                 <div>
-                  <Label>State</Label>
+                  <Label>State *</Label>
                   <Select
                     value={form.state}
-                    onValueChange={(v) =>
-                      v && setForm((f) => ({ ...f, state: v }))
-                    }
+                    onValueChange={(v) => {
+                      if (!v) return;
+                      setForm((f) => ({ ...f, state: v }));
+                      setStateError(false);
+                    }}
                   >
-                    <SelectTrigger>
+                    <SelectTrigger
+                      aria-invalid={stateError}
+                      aria-describedby={stateError ? "license-state-error" : undefined}
+                    >
                       <SelectValue placeholder="Select state" />
                     </SelectTrigger>
                     <SelectContent>
@@ -224,6 +240,11 @@ export function TechLicensesSection() {
                       ))}
                     </SelectContent>
                   </Select>
+                  {stateError && (
+                    <p id="license-state-error" role="alert" className="mt-1 text-sm text-destructive">
+                      Select the state that issued this license.
+                    </p>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
@@ -254,6 +275,12 @@ export function TechLicensesSection() {
                     />
                   </div>
                 </div>
+
+                {saveError && (
+                  <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                    {saveError}
+                  </p>
+                )}
 
                 <Button
                   onClick={addLicense}

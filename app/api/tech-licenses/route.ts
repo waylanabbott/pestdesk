@@ -35,6 +35,9 @@ export async function POST(request: Request) {
         { status: 400 }
       );
 
+    if (!body.state)
+      return NextResponse.json({ error: "State is required" }, { status: 400 });
+
     const { data, error } = await db
       .from("tech_licenses")
       .insert({
@@ -42,7 +45,7 @@ export async function POST(request: Request) {
         technician_name: body.technician_name,
         license_number: body.license_number,
         license_type: body.license_type || "Certified Applicator",
-        state: body.state || null,
+        state: body.state,
         issued_date: body.issued_date || null,
         expiration_date: body.expiration_date || null,
         status: body.status || "active",

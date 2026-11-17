@@ -500,16 +500,41 @@ export function LeadDetail({ lead, messages, appointments }: LeadDetailProps) {
                   <p className="text-sm font-medium text-green-800 dark:text-green-400">
                     Booked
                   </p>
-                  <p className="text-xs text-green-700/70 dark:text-green-400/70">
-                    {new Date(lead.booked_at).toLocaleDateString("en-US", {
-                      weekday: "short",
-                      month: "short",
-                      day: "numeric",
-                      year: "numeric",
-                      hour: "numeric",
-                      minute: "2-digit",
-                    })}
-                  </p>
+                  {lead.booking_date ? (
+                    <>
+                      <p className="text-sm text-green-800 dark:text-green-400">
+                        {new Date(lead.booking_date + "T12:00:00").toLocaleDateString("en-US", {
+                          weekday: "short",
+                          month: "short",
+                          day: "numeric",
+                          year: "numeric",
+                        })}
+                        {lead.booking_time ? `, ${lead.booking_time}` : ""}
+                      </p>
+                      <p className="text-xs text-green-700/70 dark:text-green-400/70">
+                        Booked on{" "}
+                        {new Date(lead.booked_at).toLocaleDateString("en-US", {
+                          month: "short",
+                          day: "numeric",
+                          year: "numeric",
+                          hour: "numeric",
+                          minute: "2-digit",
+                        })}
+                      </p>
+                    </>
+                  ) : (
+                    // Booked by the AI assistant: booked_at holds the appointment time.
+                    <p className="text-xs text-green-700/70 dark:text-green-400/70">
+                      {new Date(lead.booked_at).toLocaleDateString("en-US", {
+                        weekday: "short",
+                        month: "short",
+                        day: "numeric",
+                        year: "numeric",
+                        hour: "numeric",
+                        minute: "2-digit",
+                      })}
+                    </p>
+                  )}
                 </div>
               </CardContent>
             </Card>

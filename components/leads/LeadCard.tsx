@@ -28,6 +28,9 @@ export interface Lead {
   quoted_price: number | null;
   summary: string | null;
   booked_at: string | null;
+  // Set by Convert & Schedule: the visit's date (YYYY-MM-DD) and time slot.
+  booking_date?: string | null;
+  booking_time?: string | null;
   preferred_date: string | null;
   preferred_time_slot: string | null;
   created_at: string;

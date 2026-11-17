@@ -27,6 +27,33 @@ export interface GeneratablePlan extends RecurrencePlan {
   preferred_tech: string | null;
   preferred_time_slot: string | null;
   price: number | null;
+  // Absent until migration 048 has been run.
+  visits_generated_through?: string | null;
+}
+
+// PostgREST / Postgres codes for "that column does not exist".
+const MISSING_COLUMN = ["PGRST204", "42703"];
+
+// Records that the plan's cycles up to `date` have been dealt with. From then
+// on generation never goes back to them, so a visit that was moved to another
+// day, cancelled or deleted is not created again on its original date.
+//
+// The column comes from migration 048. Until that has been run this is a
+// no-op and generation falls back to the same-date check only.
+export async function markVisitsGeneratedThrough(
+  supabase: SupabaseClient,
+  planId: string,
+  date: string | null
+): Promise<void> {
+  const { error } = await supabase
+    .from("service_plans")
+    .update({ visits_generated_through: date })
+    .eq("id", planId);
+  if (!error || MISSING_COLUMN.includes(error.code)) return;
+  console.error("[visit-generation] Saving the generated-through date failed:", {
+    plan_id: planId,
+    error,
+  });
 }
 
 // The only way a plan visit should be inserted. A plan gets at most one visit
@@ -79,10 +106,15 @@ export async function generatePlanVisits(
   for (const plan of plans) {
     if (!plan.next_service_date) continue;
     let nextDate = new Date(plan.next_service_date + "T12:00:00");
+    const through = plan.visits_generated_through ?? null;
+    let handledThrough = through;
+    let planFailed = false;
 
     for (let i = 0; i < 20 && formatDateStr(nextDate) <= cutoffStr; i++) {
       const dateStr = formatDateStr(nextDate);
-      if (dateStr >= todayStr) {
+      // Cycles at or before the generated-through date are settled: their
+      // visit may since have been moved, cancelled or deleted on purpose.
+      if (dateStr >= todayStr && !(through && dateStr <= through)) {
         const { visitId, error } = await insertPlanVisitOnce(supabase, {
           company_id: plan.company_id,
           customer_id: plan.customer_id,
@@ -96,11 +128,17 @@ export async function generatePlanVisits(
         if (error) {
           console.error("[visit-generation] Insert failed:", { plan_id: plan.id, date: dateStr, error });
           errors++;
-        } else if (visitId) {
-          created.push({ id: visitId, plan, scheduled_date: dateStr });
+          planFailed = true;
+        } else {
+          if (visitId) created.push({ id: visitId, plan, scheduled_date: dateStr });
+          if (!planFailed) handledThrough = dateStr;
         }
       }
       nextDate = calculateNextServiceDate(plan, nextDate);
+    }
+
+    if (handledThrough && handledThrough !== through) {
+      await markVisitsGeneratedThrough(supabase, plan.id, handledThrough);
     }
   }
 

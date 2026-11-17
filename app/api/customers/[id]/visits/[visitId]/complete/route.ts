@@ -4,7 +4,7 @@ import { getAuthedCompanyId } from "@/lib/api-auth";
 import { chargeCustomer } from "@/lib/stripe-connect";
 import { sendInvoiceEmail } from "@/lib/resend";
 import { calculateNextServiceDate, formatDateStr } from "@/lib/scheduling";
-import { insertPlanVisitOnce } from "@/lib/visit-generation";
+import { insertPlanVisitOnce, markVisitsGeneratedThrough } from "@/lib/visit-generation";
 
 // Records a failed write so the response can report it instead of claiming
 // everything was saved.
@@ -148,6 +148,12 @@ export async function PATCH(
           amount_charged: plan.price,
         });
         recordFailure("schedule next visit", nextVisitError, failedSteps);
+        if (
+          !nextVisitError &&
+          (!plan.visits_generated_through || plan.visits_generated_through < nextDateStr)
+        ) {
+          await markVisitsGeneratedThrough(svc, plan.id, nextDateStr);
+        }
       }
     }
 

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { getAuthedCompanyId } from "@/lib/api-auth";
+import { markVisitsGeneratedThrough } from "@/lib/visit-generation";
 
 export async function PATCH(
   request: Request,
@@ -50,6 +51,12 @@ export async function PATCH(
 
     if (error)
       return NextResponse.json({ error: "Update failed" }, { status: 500 });
+
+    // The owner changed the schedule on purpose, so generation starts again
+    // from the new date instead of skipping cycles it had already settled.
+    if ("next_service_date" in body || "interval" in body) {
+      await markVisitsGeneratedThrough(db, planId, null);
+    }
 
     return NextResponse.json(data);
   } catch {

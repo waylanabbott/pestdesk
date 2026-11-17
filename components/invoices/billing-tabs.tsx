@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -167,8 +168,9 @@ export function AutoPayTab() {
               ${summary.totalNeedsFix.toFixed(2)}
             </p>
             <p className="text-sm text-red-600">
-              {summary.fixPayment} customer{summary.fixPayment === 1 ? "" : "s"}{" "}
-              need payment info
+              {summary.fixPayment === 1
+                ? "1 customer needs payment info"
+                : `${summary.fixPayment} customers need payment info`}
             </p>
           </div>
         </div>
@@ -268,10 +270,10 @@ export function AutoPayTab() {
             <table className="w-full">
               <thead>
                 <tr className="border-b text-left text-xs font-medium text-muted-foreground">
-                  <th className="px-4 py-3">Customer</th>
-                  <th className="px-4 py-3">Card</th>
-                  <th className="px-4 py-3 text-right">Balance</th>
-                  <th className="px-4 py-3">Status</th>
+                  <th className="px-2 py-3 sm:px-4">Customer</th>
+                  <th className="hidden px-4 py-3 sm:table-cell">Card</th>
+                  <th className="px-2 py-3 text-right sm:px-4">Balance</th>
+                  <th className="px-2 py-3 sm:px-4">Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y">
@@ -279,25 +281,28 @@ export function AutoPayTab() {
                   <tr
                     key={c.id}
                     className="cursor-pointer hover:bg-muted/50"
-                    onClick={() => router.push(`/customers?id=${c.id}`)}
+                    onClick={() => router.push(`/customers/${c.id}`)}
                   >
-                    <td className="px-4 py-3">
+                    <td className="px-2 py-3 sm:px-4">
                       <span className="text-sm font-medium">
                         {c.first_name} {c.last_name}
                       </span>
+                      <span className="block text-xs text-muted-foreground sm:hidden">
+                        {c.card_brand} •••• {c.card_last4}
+                      </span>
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="hidden px-4 py-3 sm:table-cell">
                       <span className="text-xs text-muted-foreground">
                         {c.card_brand} •••• {c.card_last4}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-2 py-3 text-right sm:px-4">
                       <span className="text-sm font-medium">
                         ${c.balance.toFixed(2)}
                       </span>
                     </td>
-                    <td className="px-4 py-3">
-                      <Badge className="bg-green-100 text-green-800 text-xs">
+                    <td className="px-2 py-3 sm:px-4">
+                      <Badge className="whitespace-nowrap bg-green-100 text-green-800 text-xs">
                         Will Charge
                       </Badge>
                     </td>
@@ -307,27 +312,32 @@ export function AutoPayTab() {
                   <tr
                     key={c.id}
                     className="cursor-pointer hover:bg-muted/50"
-                    onClick={() => router.push(`/customers?id=${c.id}`)}
+                    onClick={() => router.push(`/customers/${c.id}`)}
                   >
-                    <td className="px-4 py-3">
+                    <td className="px-2 py-3 sm:px-4">
                       <span className="text-sm font-medium">
                         {c.first_name} {c.last_name}
                       </span>
+                      <span className="block text-xs text-muted-foreground sm:hidden">
+                        {c.card_expired
+                          ? `Expired ${c.card_exp_month}/${c.card_exp_year}`
+                          : "No card"}
+                      </span>
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="hidden px-4 py-3 sm:table-cell">
                       <span className="text-xs text-muted-foreground">
                         {c.card_expired
                           ? `Expired ${c.card_exp_month}/${c.card_exp_year}`
                           : "No card"}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-2 py-3 text-right sm:px-4">
                       <span className="text-sm font-medium">
                         ${c.balance.toFixed(2)}
                       </span>
                     </td>
-                    <td className="px-4 py-3">
-                      <Badge className="bg-red-100 text-red-800 text-xs">
+                    <td className="px-2 py-3 sm:px-4">
+                      <Badge className="whitespace-nowrap bg-red-100 text-red-800 text-xs">
                         Fix Payment Info
                       </Badge>
                     </td>
@@ -363,7 +373,7 @@ export function AutoPayTab() {
                     <tr
                       key={c.id}
                       className="cursor-pointer hover:bg-muted/50"
-                      onClick={() => router.push(`/customers?id=${c.id}`)}
+                      onClick={() => router.push(`/customers/${c.id}`)}
                     >
                       <td className="px-4 py-3">
                         <span className="text-sm font-medium">
@@ -396,14 +406,16 @@ export function AutoPayTab() {
 
 interface AgingBuckets {
   current: { amount: number; count: number };
-  over30: { amount: number; count: number };
-  over60: { amount: number; count: number };
+  days1to30: { amount: number; count: number };
+  days31to60: { amount: number; count: number };
+  days61to90: { amount: number; count: number };
   over90: { amount: number; count: number };
 }
 
 interface AgingRow {
   id: string;
   invoice_number: string;
+  customer_id: string;
   customer_name: string;
   balance: number;
   due_date: string | null;
@@ -417,8 +429,9 @@ export function AgingTab() {
   const [totalOwed, setTotalOwed] = useState(0);
   const [buckets, setBuckets] = useState<AgingBuckets>({
     current: { amount: 0, count: 0 },
-    over30: { amount: 0, count: 0 },
-    over60: { amount: 0, count: 0 },
+    days1to30: { amount: 0, count: 0 },
+    days31to60: { amount: 0, count: 0 },
+    days61to90: { amount: 0, count: 0 },
     over90: { amount: 0, count: 0 },
   });
   const [rows, setRows] = useState<AgingRow[]>([]);
@@ -459,21 +472,28 @@ export function AgingTab() {
       textColor: "text-white",
     },
     {
-      label: "Over 30 Days",
-      amount: buckets.over30.amount,
-      count: buckets.over30.count,
+      label: "1-30 Days Late",
+      amount: buckets.days1to30.amount,
+      count: buckets.days1to30.count,
       color: "bg-yellow-500",
       textColor: "text-white",
     },
     {
-      label: "Over 60 Days",
-      amount: buckets.over60.amount,
-      count: buckets.over60.count,
-      color: "bg-orange-500",
+      label: "31-60 Days Late",
+      amount: buckets.days31to60.amount,
+      count: buckets.days31to60.count,
+      color: "bg-amber-600",
       textColor: "text-white",
     },
     {
-      label: "Over 90 Days",
+      label: "61-90 Days Late",
+      amount: buckets.days61to90.amount,
+      count: buckets.days61to90.count,
+      color: "bg-orange-600",
+      textColor: "text-white",
+    },
+    {
+      label: "90+ Days Late",
       amount: buckets.over90.amount,
       count: buckets.over90.count,
       color: "bg-red-500",
@@ -484,7 +504,7 @@ export function AgingTab() {
   return (
     <div className="space-y-4">
       {/* Aging color bars */}
-      <div className="grid grid-cols-2 gap-0.5 overflow-hidden rounded-lg sm:grid-cols-5 [&>*:first-child]:col-span-2 sm:[&>*:first-child]:col-span-1">
+      <div className="grid grid-cols-2 gap-0.5 overflow-hidden rounded-lg sm:grid-cols-3 lg:grid-cols-6">
         {agingBars.map((bar) => (
           <div
             key={bar.label}
@@ -515,27 +535,28 @@ export function AgingTab() {
             <table className="w-full">
               <thead>
                 <tr className="border-b text-left text-xs font-medium text-muted-foreground">
-                  <th className="px-4 py-3">Invoice</th>
-                  <th className="px-4 py-3">Customer</th>
-                  <th className="px-4 py-3 text-right">Balance</th>
-                  <th className="px-4 py-3">Due Date</th>
-                  <th className="px-4 py-3">Age</th>
+                  <th className="px-2 py-3 sm:px-4">Invoice</th>
+                  <th className="px-2 py-3 sm:px-4">Customer</th>
+                  <th className="px-2 py-3 text-right sm:px-4">Balance</th>
+                  <th className="hidden px-4 py-3 sm:table-cell">Due Date</th>
+                  <th className="px-2 py-3 sm:px-4">Age</th>
                 </tr>
               </thead>
               <tbody className="divide-y">
                 {rows.map((row) => {
                   const bucketColors: Record<string, string> = {
                     current: "bg-green-100 text-green-800",
-                    over30: "bg-yellow-100 text-yellow-800",
-                    over60: "bg-orange-100 text-orange-800",
+                    days1to30: "bg-yellow-100 text-yellow-800",
+                    days31to60: "bg-amber-100 text-amber-800",
+                    days61to90: "bg-orange-100 text-orange-800",
                     over90: "bg-red-100 text-red-800",
                   };
-                  const bucketLabels: Record<string, string> = {
-                    current: "Current",
-                    over30: "30+ days",
-                    over60: "60+ days",
-                    over90: "90+ days",
-                  };
+                  const dueLabel = row.due_date
+                    ? new Date(row.due_date + "T00:00:00").toLocaleDateString("en-US", {
+                        month: "short",
+                        day: "numeric",
+                      })
+                    : "—";
 
                   return (
                     <tr
@@ -543,36 +564,32 @@ export function AgingTab() {
                       className="cursor-pointer hover:bg-muted/50"
                       onClick={() => router.push(`/invoices/${row.id}`)}
                     >
-                      <td className="px-4 py-3">
-                        <span className="text-sm font-medium">
+                      <td className="px-2 py-3 sm:px-4">
+                        <span className="whitespace-nowrap text-sm font-medium">
                           {row.invoice_number}
                         </span>
+                        <span className="block whitespace-nowrap text-xs text-muted-foreground sm:hidden">
+                          Due {dueLabel}
+                        </span>
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-2 py-3 sm:px-4">
                         <span className="text-sm">{row.customer_name}</span>
                       </td>
-                      <td className="px-4 py-3 text-right">
+                      <td className="px-2 py-3 text-right sm:px-4">
                         <span className="text-sm font-medium">
                           ${row.balance.toFixed(2)}
                         </span>
                       </td>
-                      <td className="px-4 py-3">
-                        <span className="text-sm text-muted-foreground">
-                          {row.due_date
-                            ? new Date(
-                                row.due_date + "T00:00:00"
-                              ).toLocaleDateString("en-US", {
-                                month: "short",
-                                day: "numeric",
-                              })
-                            : "—"}
-                        </span>
+                      <td className="hidden px-4 py-3 sm:table-cell">
+                        <span className="text-sm text-muted-foreground">{dueLabel}</span>
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-2 py-3 sm:px-4">
                         <Badge
-                          className={`text-xs ${bucketColors[row.bucket] ?? ""}`}
+                          className={`whitespace-nowrap text-xs ${bucketColors[row.bucket] ?? ""}`}
                         >
-                          {bucketLabels[row.bucket] ?? row.bucket}
+                          {row.days_overdue > 0
+                            ? `${row.days_overdue} day${row.days_overdue === 1 ? "" : "s"} late`
+                            : "Current"}
                         </Badge>
                       </td>
                     </tr>
@@ -609,7 +626,7 @@ export function CollectionsTab() {
     fetch("/api/billing/aging")
       .then((r) => r.json())
       .then((data) => {
-        // Group by customer and only show overdue (30+ days)
+        // Group overdue invoices by customer
         const customerMap = new Map<
           string,
           CollectionCustomer & { invoiceCount: number }
@@ -617,11 +634,10 @@ export function CollectionsTab() {
 
         for (const row of data.rows ?? []) {
           if (row.days_overdue < 1) continue;
-          // We don't have customer_id in aging rows, use customer_name as key
-          const key = row.customer_name;
+          const key = row.customer_id;
           if (!customerMap.has(key)) {
             customerMap.set(key, {
-              id: row.id,
+              id: row.customer_id,
               first_name: row.customer_name.split(" ")[0] ?? "",
               last_name: row.customer_name.split(" ").slice(1).join(" ") ?? "",
               email: null,
@@ -651,9 +667,9 @@ export function CollectionsTab() {
     else setSendingSms(customerId);
 
     try {
-      // For now, show a toast — SMS/email collection templates can be built out later
+      // Nothing is sent yet: collection templates have not been built.
       toast.info(
-        `${method === "email" ? "Email" : "SMS"} reminder queued. Collection templates coming soon.`
+        `${method === "email" ? "Email" : "SMS"} reminders are not available yet. Nothing was sent.`
       );
     } finally {
       if (method === "email") setSendingEmail(null);
@@ -688,26 +704,32 @@ export function CollectionsTab() {
         <table className="w-full">
           <thead>
             <tr className="border-b text-left text-xs font-medium text-muted-foreground">
-              <th className="px-4 py-3">Customer</th>
-              <th className="px-4 py-3 text-right">Total Due</th>
-              <th className="px-4 py-3">Days Overdue</th>
-              <th className="px-4 py-3 text-center">Send Reminder</th>
+              <th className="px-2 py-3 sm:px-4">Customer</th>
+              <th className="px-2 py-3 text-right sm:px-4">Total Due</th>
+              <th className="hidden px-4 py-3 sm:table-cell">Days Overdue</th>
+              <th className="px-2 py-3 text-center sm:px-4">Send Reminder</th>
             </tr>
           </thead>
           <tbody className="divide-y">
             {customers.map((c) => (
               <tr key={c.id} className="hover:bg-muted/50">
-                <td className="px-4 py-3">
-                  <span className="text-sm font-medium">
+                <td className="px-2 py-3 sm:px-4">
+                  <Link
+                    href={`/customers/${c.id}`}
+                    className="text-sm font-medium underline-offset-4 hover:underline"
+                  >
                     {c.first_name} {c.last_name}
+                  </Link>
+                  <span className="block text-xs text-muted-foreground sm:hidden">
+                    {c.days_overdue} day{c.days_overdue === 1 ? "" : "s"} overdue
                   </span>
                 </td>
-                <td className="px-4 py-3 text-right">
+                <td className="px-2 py-3 text-right sm:px-4">
                   <span className="text-sm font-medium">
                     ${c.balance.toFixed(2)}
                   </span>
                 </td>
-                <td className="px-4 py-3">
+                <td className="hidden px-4 py-3 sm:table-cell">
                   <Badge
                     className={`text-xs ${
                       c.days_overdue > 90
@@ -722,12 +744,12 @@ export function CollectionsTab() {
                     {c.days_overdue} days
                   </Badge>
                 </td>
-                <td className="px-4 py-3">
+                <td className="px-2 py-3 sm:px-4">
                   <div className="flex items-center justify-center gap-1.5">
                     <Button
                       size="sm"
                       variant="outline"
-                      className="h-7 gap-1 text-xs"
+                      className="h-7 gap-1 text-xs pointer-coarse:h-11"
                       disabled={sendingEmail === c.id}
                       onClick={() => sendReminder(c.id, "email")}
                     >
@@ -737,7 +759,7 @@ export function CollectionsTab() {
                     <Button
                       size="sm"
                       variant="outline"
-                      className="h-7 gap-1 text-xs"
+                      className="h-7 gap-1 text-xs pointer-coarse:h-11"
                       disabled={sendingSms === c.id}
                       onClick={() => sendReminder(c.id, "sms")}
                     >

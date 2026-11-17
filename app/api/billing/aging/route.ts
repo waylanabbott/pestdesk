@@ -13,7 +13,7 @@ export async function GET() {
   const { data: invoices } = await supabase
     .from("invoices")
     .select(
-      "id, customer_id, total, amount_paid, status, due_date, invoice_number, customer:customers(first_name, last_name)"
+      "id, customer_id, total, amount_paid, status, due_date, invoice_number, customer:customers(id, first_name, last_name)"
     )
     .eq("company_id", company.id)
     .in("status", OPEN_INVOICE_STATUSES);
@@ -24,10 +24,12 @@ export async function GET() {
     .eq("id", company.id)
     .single();
   const today = dayKey(new Date(), companyRow?.timezone);
+  // "current" means not yet overdue. An invoice one day late is in days1to30.
   const buckets = {
     current: { amount: 0, count: 0 },
-    over30: { amount: 0, count: 0 },
-    over60: { amount: 0, count: 0 },
+    days1to30: { amount: 0, count: 0 },
+    days31to60: { amount: 0, count: 0 },
+    days61to90: { amount: 0, count: 0 },
     over90: { amount: 0, count: 0 },
   };
   let totalOwed = 0;
@@ -35,6 +37,7 @@ export async function GET() {
   const rows: Array<{
     id: string;
     invoice_number: string;
+    customer_id: string;
     customer_name: string;
     balance: number;
     due_date: string | null;
@@ -50,10 +53,11 @@ export async function GET() {
 
     const daysOverdue = daysPastDue(inv, today);
 
-    let bucket: "current" | "over30" | "over60" | "over90" = "current";
+    let bucket: keyof typeof buckets = "current";
     if (daysOverdue > 90) bucket = "over90";
-    else if (daysOverdue > 60) bucket = "over60";
-    else if (daysOverdue > 30) bucket = "over30";
+    else if (daysOverdue > 60) bucket = "days61to90";
+    else if (daysOverdue > 30) bucket = "days31to60";
+    else if (daysOverdue > 0) bucket = "days1to30";
 
     buckets[bucket].amount += balance;
     buckets[bucket].count++;
@@ -65,6 +69,7 @@ export async function GET() {
     rows.push({
       id: inv.id,
       invoice_number: inv.invoice_number,
+      customer_id: inv.customer_id,
       customer_name: customer
         ? `${customer.first_name} ${customer.last_name}`
         : "Unknown",

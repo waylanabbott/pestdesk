@@ -4,11 +4,14 @@ import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { PLAN_LABELS, parsePlanChoice } from "@/lib/plans";
 
 interface BillingSectionProps {
   currentPlan: string;
   hasSubscription: boolean;
   hasCustomer: boolean;
+  // The plan picked at signup, if any (companies.signup_plan).
+  signupPlan?: string | null;
 }
 
 const plans = [
@@ -21,8 +24,11 @@ export function BillingSection({
   currentPlan,
   hasSubscription,
   hasCustomer,
+  signupPlan,
 }: BillingSectionProps) {
   const [loading, setLoading] = useState<string | null>(null);
+  const chosenAtSignup = parsePlanChoice(signupPlan);
+  const preselected = chosenAtSignup ?? "pro";
 
   async function handleCheckout(plan: string) {
     setLoading(plan);
@@ -83,12 +89,20 @@ export function BillingSection({
           )}
         </div>
 
+        {!hasSubscription && chosenAtSignup && (
+          <p className="text-sm text-muted-foreground">
+            You picked the{" "}
+            <span className="font-medium text-foreground">{PLAN_LABELS[chosenAtSignup]}</span> plan
+            when you signed up. Nothing is charged until you subscribe.
+          </p>
+        )}
+
         <div className="flex flex-wrap gap-3">
           {!hasSubscription &&
             plans.map((plan) => (
               <Button
                 key={plan.key}
-                variant={plan.key === "pro" ? "default" : "outline"}
+                variant={plan.key === preselected ? "default" : "outline"}
                 onClick={() => handleCheckout(plan.key)}
                 disabled={loading !== null}
               >

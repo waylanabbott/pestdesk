@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PLAN_LABELS, parsePlanChoice } from "@/lib/plans";
 import {
   Card,
   CardContent,
@@ -25,8 +26,19 @@ function slugify(text: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
+// useSearchParams needs a Suspense boundary above it.
 export default function SignupPage() {
+  return (
+    <Suspense>
+      <SignupForm />
+    </Suspense>
+  );
+}
+
+function SignupForm() {
   const router = useRouter();
+  // The plan picked on the pricing page (/signup?plan=pro). Anything else is ignored.
+  const plan = parsePlanChoice(useSearchParams().get("plan"));
   const [companyName, setCompanyName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -46,6 +58,7 @@ export default function SignupPage() {
         slug: slugify(companyName),
         email,
         password,
+        plan,
       }),
     });
 
@@ -81,6 +94,21 @@ export default function SignupPage() {
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          {plan && (
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border bg-muted/50 px-3 py-2 text-sm">
+              <p>
+                <span className="font-semibold">{PLAN_LABELS[plan]} plan</span>
+                <span className="text-muted-foreground"> · 14-day free trial, no card needed</span>
+              </p>
+              <Link
+                href="/pricing"
+                className="font-medium text-primary underline-offset-4 hover:underline pointer-coarse:-my-3 pointer-coarse:py-3"
+              >
+                Change plan
+              </Link>
+            </div>
+          )}
+
           {error && (
             <div className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
               {error}

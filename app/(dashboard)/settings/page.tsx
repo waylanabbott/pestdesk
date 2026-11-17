@@ -238,6 +238,7 @@ export default async function SettingsPage() {
               currentPlan={company.plan ?? "widget"}
               hasSubscription={!!company.stripe_subscription_id}
               hasCustomer={!!company.stripe_customer_id}
+              signupPlan={company.signup_plan}
             />
           </CollapsibleSection>
         </section>

@@ -3,6 +3,7 @@ import { createServiceClient } from "@/lib/supabase/server";
 import { sendWelcomeEmail } from "@/lib/resend";
 import { rateLimitAsync, getIp } from "@/lib/rate-limit";
 import { validatePassword } from "@/lib/password-validation";
+import { parsePlanChoice } from "@/lib/plans";
 
 function friendlyError(raw: string): string {
   if (raw.includes("companies_slug_key")) {
@@ -70,12 +71,16 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { error } = await supabase.from("companies").insert({
-    user_id: authData.user.id,
-    name,
-    slug: finalSlug,
-    email,
-  });
+  const { data: company, error } = await supabase
+    .from("companies")
+    .insert({
+      user_id: authData.user.id,
+      name,
+      slug: finalSlug,
+      email,
+    })
+    .select("id")
+    .single();
 
   if (error) {
     console.error("[signup] Failed to create company:", error);
@@ -84,6 +89,21 @@ export async function POST(request: NextRequest) {
       { error: friendlyError(error.message) },
       { status: 400 }
     );
+  }
+
+  // Remember the plan picked on the pricing page so Settings > Billing can
+  // preselect it. This never touches companies.plan, which only the Stripe
+  // webhook sets after payment. Saved separately so signup still works on a
+  // database without the signup_plan column (migration 049).
+  const signupPlan = parsePlanChoice(body.plan);
+  if (signupPlan) {
+    const { error: planError } = await supabase
+      .from("companies")
+      .update({ signup_plan: signupPlan })
+      .eq("id", company.id);
+    if (planError && !["PGRST204", "42703"].includes(planError.code)) {
+      console.error("[signup] Saving the chosen plan failed:", planError);
+    }
   }
 
   try {

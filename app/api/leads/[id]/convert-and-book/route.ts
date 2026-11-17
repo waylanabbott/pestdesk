@@ -2,6 +2,39 @@ import { NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { getAuthedCompanyId } from "@/lib/api-auth";
 
+type Db = ReturnType<typeof createServiceClient>;
+interface ConvertVisit {
+  id: string;
+  scheduled_date: string;
+}
+
+// The visit a previous convert created. Visits carry no lead id, so this is
+// the customer's open visit on the lead's booking date, else their earliest.
+async function findConvertVisit(
+  db: Db,
+  customerId: string,
+  bookingDate: string | null
+): Promise<ConvertVisit | null> {
+  const { data, error } = await db
+    .from("service_visits")
+    .select("id, scheduled_date")
+    .eq("customer_id", customerId)
+    .not("status", "in", '("cancelled","no_show")')
+    .order("created_at", { ascending: true });
+  if (error) throw error;
+  return data.find((v) => v.scheduled_date === bookingDate) ?? data[0] ?? null;
+}
+
+function alreadyConverted(customerId: string, visit: ConvertVisit) {
+  return NextResponse.json({
+    customer_id: customerId,
+    visit_id: visit.id,
+    scheduled_date: visit.scheduled_date,
+    status: "booked",
+    already_converted: true,
+  });
+}
+
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -40,6 +73,64 @@ export async function POST(
       .eq("lead_id", id)
       .maybeSingle();
 
+    // Already converted: hand back the customer and visit from the first run.
+    if (existingByLead) {
+      const prior = await findConvertVisit(db, existingByLead.id, lead.booking_date);
+      if (prior) return alreadyConverted(existingByLead.id, prior);
+    }
+
+    // Claim the lead before creating anything. Only one request can move it
+    // off the updated_at it read, so a double click cannot schedule twice.
+    const now = new Date().toISOString();
+    const previous = {
+      status: lead.status,
+      booking_date: lead.booking_date,
+      booking_time: lead.booking_time,
+      booked_at: lead.booked_at,
+    };
+    const claim = db
+      .from("leads")
+      .update({
+        status: "booked",
+        booking_date: scheduled_date,
+        booking_time: scheduled_time_slot || null,
+        booked_at: now,
+        updated_at: now,
+      })
+      .eq("id", id);
+    const { data: claimed, error: claimErr } = await (lead.updated_at
+      ? claim.eq("updated_at", lead.updated_at)
+      : claim.is("updated_at", null)
+    ).select("id");
+
+    if (claimErr) {
+      console.error("[convert-and-book] Lead update failed:", claimErr);
+      return NextResponse.json({ error: "Failed to convert lead" }, { status: 500 });
+    }
+    if (claimed.length === 0) {
+      // The request that won may have created the customer since the read above.
+      const { data: customer } = await db
+        .from("customers")
+        .select("id")
+        .eq("company_id", auth.companyId)
+        .eq("lead_id", id)
+        .maybeSingle();
+      const prior = customer ? await findConvertVisit(db, customer.id, scheduled_date) : null;
+      if (customer && prior) return alreadyConverted(customer.id, prior);
+      return NextResponse.json(
+        { error: "This lead is already being converted. Refresh to see it." },
+        { status: 409 }
+      );
+    }
+
+    const releaseClaim = async () => {
+      const { error } = await db
+        .from("leads")
+        .update({ ...previous, updated_at: new Date().toISOString() })
+        .eq("id", id);
+      if (error) console.error("[convert-and-book] Restoring the lead failed:", error);
+    };
+
     if (existingByLead) {
       customerId = existingByLead.id;
     } else {
@@ -73,6 +164,7 @@ export async function POST(
 
         if (linkErr) {
           console.error("[convert-and-book] Linking customer to lead failed:", linkErr);
+          await releaseClaim();
           return NextResponse.json({ error: "Failed to link customer" }, { status: 500 });
         }
       } else {
@@ -97,6 +189,7 @@ export async function POST(
 
         if (custErr || !newCustomer) {
           console.error("[convert-and-book] Customer creation failed:", custErr);
+          await releaseClaim();
           return NextResponse.json({ error: "Failed to create customer" }, { status: 500 });
         }
         customerId = newCustomer.id;
@@ -119,37 +212,14 @@ export async function POST(
 
     if (visitErr) {
       console.error("[convert-and-book] Visit creation failed:", visitErr);
+      await releaseClaim();
       return NextResponse.json({ error: "Failed to create visit" }, { status: 500 });
-    }
-
-    const { error: leadErr } = await db
-      .from("leads")
-      .update({
-        status: "booked",
-        booking_date: scheduled_date,
-        booking_time: scheduled_time_slot || null,
-        booked_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", id);
-
-    // The customer and visit exist by now, so include their ids: retrying
-    // would schedule a second visit.
-    if (leadErr) {
-      console.error("[convert-and-book] Lead update failed:", leadErr);
-      return NextResponse.json(
-        {
-          error: "Visit was scheduled, but the lead could not be marked booked",
-          customer_id: customerId,
-          visit_id: visit.id,
-        },
-        { status: 500 }
-      );
     }
 
     return NextResponse.json({
       customer_id: customerId,
       visit_id: visit.id,
+      scheduled_date,
       status: "booked",
     });
   } catch (err) {

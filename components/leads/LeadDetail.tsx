@@ -164,6 +164,8 @@ export function LeadDetail({ lead, messages, appointments }: LeadDetailProps) {
   const [convertResult, setConvertResult] = useState<{
     success: boolean;
     customer_id?: string;
+    scheduled_date?: string;
+    already_converted?: boolean;
     error?: string;
   } | null>(null);
 
@@ -216,7 +218,12 @@ export function LeadDetail({ lead, messages, appointments }: LeadDetailProps) {
       });
       const data = await res.json();
       if (res.ok) {
-        setConvertResult({ success: true, customer_id: data.customer_id });
+        setConvertResult({
+          success: true,
+          customer_id: data.customer_id,
+          scheduled_date: data.scheduled_date,
+          already_converted: data.already_converted,
+        });
         setStatus("booked");
         router.refresh();
       } else {
@@ -475,7 +482,10 @@ export function LeadDetail({ lead, messages, appointments }: LeadDetailProps) {
               <CardContent className="flex items-center gap-2 py-4">
                 <CheckCircle2 className="size-5 text-green-600 shrink-0" />
                 <p className="text-sm font-medium text-green-800 dark:text-green-400">
-                  Converted &amp; scheduled for {bookingDate}
+                  {convertResult.already_converted
+                    ? "Already converted. Visit is scheduled for "
+                    : "Converted & scheduled for "}
+                  {convertResult.scheduled_date ?? bookingDate}
                 </p>
               </CardContent>
             </Card>

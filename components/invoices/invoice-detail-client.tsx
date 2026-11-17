@@ -129,6 +129,7 @@ export function InvoiceDetailClient({
   const [actionError, setActionError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmVoid, setConfirmVoid] = useState(false);
+  const [confirmMarkSent, setConfirmMarkSent] = useState(false);
   const [showMarkPaid, setShowMarkPaid] = useState(false);
   const [payMethod, setPayMethod] = useState("cash");
   const [payRef, setPayRef] = useState("");
@@ -215,18 +216,30 @@ export function InvoiceDetailClient({
           {isUnpaid && (
             <Button
               size="sm"
-              className="gap-1.5"
+              className="gap-1.5 pointer-coarse:h-11"
               onClick={() => setShowMarkPaid(true)}
             >
               <DollarSign className="size-3.5" />
               Mark Paid
             </Button>
           )}
+          {invoice.status === "draft" && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-1.5 pointer-coarse:h-11"
+              onClick={() => setConfirmMarkSent(true)}
+              disabled={acting !== null}
+            >
+              <Send className="size-3.5" />
+              Mark as sent
+            </Button>
+          )}
           {isUnpaid && (
             <Button
               variant="outline"
               size="sm"
-              className="gap-1.5"
+              className="gap-1.5 pointer-coarse:h-11"
               onClick={() => setShowCredit(!showCredit)}
             >
               <Banknote className="size-3.5" />
@@ -237,7 +250,7 @@ export function InvoiceDetailClient({
             <Button
               variant="ghost"
               size="sm"
-              className="gap-1.5 text-muted-foreground"
+              className="gap-1.5 text-muted-foreground pointer-coarse:h-11"
               onClick={() => setConfirmVoid(true)}
               disabled={acting !== null}
             >
@@ -715,6 +728,26 @@ export function InvoiceDetailClient({
           )}
         </div>
       </div>
+
+      <ConfirmDialog
+        open={confirmMarkSent}
+        onOpenChange={setConfirmMarkSent}
+        title="Mark as sent?"
+        description={
+          <>
+            This marks <span className="font-medium text-foreground">{invoice.invoice_number}</span> as sent
+            without emailing the customer. It then counts as owed and becomes overdue after its due date.
+            A sent invoice can no longer be edited.
+          </>
+        }
+        confirmLabel="Mark as sent"
+        busyLabel="Saving..."
+        confirmVariant="default"
+        onConfirm={async () => {
+          await doAction("mark-sent");
+          setConfirmMarkSent(false);
+        }}
+      />
 
       <ConfirmDialog
         open={confirmVoid}

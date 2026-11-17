@@ -1,6 +1,8 @@
 import { getCompanyForDashboard } from "@/lib/admin";
 import { InvoiceListClient } from "@/components/invoices/invoice-list-client";
 import { BillingPageClient } from "@/components/invoices/billing-page-client";
+import { dayKey } from "@/lib/lead-metrics";
+import { displayInvoiceStatus } from "@/lib/invoice-status";
 
 export default async function InvoicesPage({
   searchParams,
@@ -17,9 +19,13 @@ export default async function InvoicesPage({
     .order("created_at", { ascending: false })
     .limit(200);
 
+  const today = dayKey(new Date(), company.timezone);
+
   return (
     <BillingPageClient initialTab={tab ?? "invoices"}>
-      <InvoiceListClient invoices={invoices ?? []} />
+      <InvoiceListClient
+        invoices={(invoices ?? []).map((inv) => ({ ...inv, status: displayInvoiceStatus(inv, today) }))}
+      />
     </BillingPageClient>
   );
 }

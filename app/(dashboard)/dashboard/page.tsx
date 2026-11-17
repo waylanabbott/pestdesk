@@ -30,6 +30,7 @@ import {
   formatDayLabel,
   LEAD_STATUS_LABELS,
 } from "@/lib/lead-metrics";
+import { OPEN_INVOICE_STATUSES, isInvoiceOverdue, daysOverdue } from "@/lib/invoice-status";
 
 export default async function DashboardPage() {
   const { supabase, company } = await getCompanyForDashboard();
@@ -145,16 +146,15 @@ export default async function DashboardPage() {
   });
 
   // Past due customers
-  const today = new Date().toISOString().split("T")[0];
-
-  const { data: pastDueRaw } = await supabase
+  const { data: openInvoices } = await supabase
     .from("invoices")
-    .select("customer_id, total, amount_paid, due_date, customers(id, first_name, last_name)")
+    .select("customer_id, status, total, amount_paid, due_date, customers(id, first_name, last_name)")
     .eq("company_id", company.id)
-    .eq("status", "overdue");
+    .in("status", OPEN_INVOICE_STATUSES);
+  const pastDueRaw = (openInvoices ?? []).filter((inv) => isInvoiceOverdue(inv, todayStr));
 
   const pastDueMap = new Map<string, { id: string; name: string; totalOwed: number; oldestDue: string; count: number }>();
-  for (const inv of pastDueRaw ?? []) {
+  for (const inv of pastDueRaw) {
     const cust = (Array.isArray(inv.customers) ? inv.customers[0] : inv.customers) as { id: string; first_name: string; last_name: string } | null;
     if (!cust) continue;
     const existing = pastDueMap.get(cust.id);
@@ -442,9 +442,7 @@ export default async function DashboardPage() {
             ) : (
               <div className="space-y-2">
                 {pastDueCustomers.map((c) => {
-                  const daysOverdue = Math.floor(
-                    (Date.now() - new Date(c.oldestDue).getTime()) / 86400000
-                  );
+                  const daysLate = daysOverdue({ status: "sent", due_date: c.oldestDue }, todayStr);
                   return (
                     <Link
                       key={c.id}
@@ -456,7 +454,7 @@ export default async function DashboardPage() {
                         <div>
                           <p className="text-sm font-medium">{c.name}</p>
                           <p className="text-xs text-muted-foreground">
-                            {c.count} invoice{c.count > 1 ? "s" : ""} · {daysOverdue} day{daysOverdue !== 1 ? "s" : ""} overdue
+                            {c.count} invoice{c.count > 1 ? "s" : ""} · {daysLate} day{daysLate !== 1 ? "s" : ""} overdue
                           </p>
                         </div>
                       </div>

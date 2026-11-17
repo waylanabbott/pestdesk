@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { sendMonthlyStatement } from "@/lib/resend";
+import { dayKey } from "@/lib/lead-metrics";
+import { displayInvoiceStatus } from "@/lib/invoice-status";
 
 export async function GET(request: NextRequest) {
   const cronSecret = process.env.CRON_SECRET;
@@ -22,7 +24,7 @@ export async function GET(request: NextRequest) {
 
   const { data: companies } = await supabase
     .from("companies")
-    .select("id, name, phone")
+    .select("id, name, phone, timezone")
     .not("id", "is", null);
 
   if (!companies?.length) {
@@ -33,6 +35,7 @@ export async function GET(request: NextRequest) {
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://pestdesk.vercel.app";
 
   for (const company of companies) {
+    const today = dayKey(new Date(), company.timezone);
     const { data: customers } = await supabase
       .from("customers")
       .select("id, first_name, last_name, email, portal_token")
@@ -46,7 +49,7 @@ export async function GET(request: NextRequest) {
 
       const { data: invoices } = await supabase
         .from("invoices")
-        .select("invoice_number, status, total, amount_paid, created_at, paid_at, payment_method")
+        .select("invoice_number, status, due_date, total, amount_paid, created_at, paid_at, payment_method")
         .eq("customer_id", cust.id)
         .gte("created_at", `${periodStart}T00:00:00`)
         .lte("created_at", `${periodEnd}T23:59:59`)
@@ -91,7 +94,7 @@ export async function GET(request: NextRequest) {
             invoice_number: inv.invoice_number,
             date: new Date(inv.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric" }),
             amount: inv.total,
-            status: inv.status,
+            status: displayInvoiceStatus(inv, today),
           })),
           payments,
           opening_balance: openingBalance,

@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { getAuthedCompanyId } from "@/lib/api-auth";
+import { dayKey } from "@/lib/lead-metrics";
+import { OPEN_INVOICE_STATUSES, daysOverdue as daysPastDue } from "@/lib/invoice-status";
 
 export async function GET() {
   const auth = await getAuthedCompanyId();
@@ -14,9 +16,14 @@ export async function GET() {
       "id, customer_id, total, amount_paid, status, due_date, invoice_number, customer:customers(first_name, last_name)"
     )
     .eq("company_id", company.id)
-    .in("status", ["sent", "overdue"]);
+    .in("status", OPEN_INVOICE_STATUSES);
 
-  const now = new Date();
+  const { data: companyRow } = await supabase
+    .from("companies")
+    .select("timezone")
+    .eq("id", company.id)
+    .single();
+  const today = dayKey(new Date(), companyRow?.timezone);
   const buckets = {
     current: { amount: 0, count: 0 },
     over30: { amount: 0, count: 0 },
@@ -41,11 +48,7 @@ export async function GET() {
 
     totalOwed += balance;
 
-    const dueDate = inv.due_date ? new Date(inv.due_date + "T00:00:00") : now;
-    const daysOverdue = Math.max(
-      0,
-      Math.floor((now.getTime() - dueDate.getTime()) / 86400000)
-    );
+    const daysOverdue = daysPastDue(inv, today);
 
     let bucket: "current" | "over30" | "over60" | "over90" = "current";
     if (daysOverdue > 90) bucket = "over90";

@@ -53,7 +53,7 @@ export function dayKey(date: Date | string, timezone: string | null | undefined)
   }
 }
 
-function shiftDay(key: string, days: number): string {
+export function shiftDay(key: string, days: number): string {
   const [y, m, d] = key.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
 }

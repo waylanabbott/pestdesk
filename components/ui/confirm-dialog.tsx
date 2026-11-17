@@ -19,6 +19,8 @@ interface ConfirmDialogProps {
   busyLabel?: string;
   busy?: boolean;
   error?: string | null;
+  // "default" for confirmations that are not destructive.
+  confirmVariant?: "destructive" | "default";
   onConfirm: () => void | Promise<void>;
 }
 
@@ -34,6 +36,7 @@ export function ConfirmDialog({
   busyLabel = "Working...",
   busy = false,
   error,
+  confirmVariant = "destructive",
   onConfirm,
 }: ConfirmDialogProps) {
   const [pending, setPending] = useState(false);
@@ -71,7 +74,7 @@ export function ConfirmDialog({
             Cancel
           </Button>
           <Button
-            variant="destructive"
+            variant={confirmVariant}
             size="sm"
             className="pointer-coarse:h-11 pointer-coarse:px-3"
             onClick={handleConfirm}

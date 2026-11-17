@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 import { getCompanyForDashboard } from "@/lib/admin";
 import { InvoiceDetailClient } from "@/components/invoices/invoice-detail-client";
+import { dayKey } from "@/lib/lead-metrics";
+import { displayInvoiceStatus } from "@/lib/invoice-status";
 
 export default async function InvoiceDetailPage({
   params,
@@ -28,7 +30,10 @@ export default async function InvoiceDetailPage({
 
   return (
     <InvoiceDetailClient
-      invoice={invoice}
+      invoice={{
+        ...invoice,
+        status: displayInvoiceStatus(invoice, dayKey(new Date(), company.timezone)),
+      }}
       lineItems={lineItems ?? []}
       stripeEnabled={!!company.stripe_connect_account_id}
       companyName={company.name}

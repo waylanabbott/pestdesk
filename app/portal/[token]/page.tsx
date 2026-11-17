@@ -1,6 +1,8 @@
 import { createServiceClient } from "@/lib/supabase/server";
 import { notFound } from "next/navigation";
 import { PortalClient } from "./portal-client";
+import { dayKey } from "@/lib/lead-metrics";
+import { displayInvoiceStatus } from "@/lib/invoice-status";
 
 export default async function PortalPage({
   params,
@@ -17,7 +19,7 @@ export default async function PortalPage({
        address_line1, address_city, address_state, address_zip,
        stripe_customer_id, card_brand, card_last4, card_exp_month, card_exp_year,
        card_on_file, portal_token,
-       companies!inner(id, name, phone, stripe_connect_account_id, stripe_connect_charges_enabled)`
+       companies!inner(id, name, phone, timezone, stripe_connect_account_id, stripe_connect_charges_enabled)`
     )
     .eq("portal_token", token)
     .single();
@@ -32,6 +34,8 @@ export default async function PortalPage({
     .eq("customer_id", customer.id)
     .order("created_at", { ascending: false })
     .limit(50);
+
+  const today = dayKey(new Date(), company.timezone);
 
   const totalOwed = (invoices ?? [])
     .filter((inv) => inv.status !== "paid" && inv.status !== "void")
@@ -67,7 +71,7 @@ export default async function PortalPage({
           invoices={(invoices ?? []).map((inv) => ({
             id: inv.id,
             invoiceNumber: inv.invoice_number,
-            status: inv.status,
+            status: displayInvoiceStatus(inv, today),
             total: inv.total,
             amountPaid: inv.amount_paid ?? 0,
             dueDate: inv.due_date,

@@ -22,6 +22,39 @@ interface ChatWidgetProps {
 }
 
 const SESSION_KEY_PREFIX = "pestdesk_lead_";
+const SESSION_IDLE_LIMIT_MS = 24 * 60 * 60 * 1000;
+
+// The stored conversation: a lead id and when it was last active. Storage can
+// be blocked inside a third-party iframe, so every access is guarded; without
+// it the conversation simply lasts until the page is reloaded.
+function readSession(key: string): string | null {
+  try {
+    const raw = sessionStorage.getItem(key);
+    if (!raw) return null;
+    const session = JSON.parse(raw) as { id?: string; lastActivity?: number };
+    if (!session.id || !session.lastActivity) return null;
+    if (Date.now() - session.lastActivity > SESSION_IDLE_LIMIT_MS) return null;
+    return session.id;
+  } catch {
+    return null;
+  }
+}
+
+function writeSession(key: string, id: string) {
+  try {
+    sessionStorage.setItem(key, JSON.stringify({ id, lastActivity: Date.now() }));
+  } catch {
+    // Storage unavailable: nothing to persist.
+  }
+}
+
+function clearSession(key: string) {
+  try {
+    sessionStorage.removeItem(key);
+  } catch {
+    // Storage unavailable: nothing to clear.
+  }
+}
 
 export function ChatWidget({
   companyId,
@@ -44,12 +77,14 @@ export function ChatWidget({
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  // On mount: restore existing lead or just show greeting (no lead creation yet)
+  const greeting =
+    aiGreeting || `Hi! Welcome to ${companyName}. How can I help you today?`;
+
+  // On mount: restore the stored conversation, or just show the greeting
+  // (no lead is created until the visitor sends a message).
   useEffect(() => {
-    const existingLeadId = sessionStorage.getItem(sessionKey);
-    if (existingLeadId) {
-      setLeadId(existingLeadId);
-    }
+    let cancelled = false;
+    const existingLeadId = readSession(sessionKey);
 
     // Track widget impression
     fetch("/api/widget/impression", {
@@ -58,23 +93,65 @@ export function ChatWidget({
       body: JSON.stringify({ company_id: companyId }),
     }).catch(() => {});
 
-    const greeting =
-      aiGreeting ||
-      `Hi! Welcome to ${companyName}. How can I help you today?`;
+    const greetingMessage: Message = {
+      role: "assistant",
+      content: greeting,
+      timestamp: formatTime(new Date()),
+    };
 
+    async function restore(storedLeadId: string) {
+      try {
+        const res = await fetch(
+          `/api/chat/messages?company_id=${encodeURIComponent(companyId)}&lead_id=${encodeURIComponent(storedLeadId)}`
+        );
+        if (cancelled) return;
+        if (res.status === 404) {
+          clearSession(sessionKey);
+          return;
+        }
+        if (!res.ok) throw new Error("Could not load earlier messages");
+        const data: { messages: Array<{ role: Message["role"]; content: string; created_at: string }> } =
+          await res.json();
+        if (cancelled) return;
+        const earlier = data.messages.map((m) => ({
+          role: m.role,
+          content: m.content,
+          timestamp: formatTime(new Date(m.created_at)),
+        }));
+        setLeadId(storedLeadId);
+        // The stored conversation normally opens with the greeting already.
+        setMessages(earlier[0]?.role === "assistant" ? earlier : [greetingMessage, ...earlier]);
+      } catch (err) {
+        // Keep the lead so the conversation continues, without the transcript.
+        console.error("Chat history error:", err);
+        if (!cancelled) setLeadId(storedLeadId);
+      }
+    }
+
+    setMessages([greetingMessage]);
+    if (existingLeadId) {
+      restore(existingLeadId).finally(() => {
+        if (!cancelled) setInitializing(false);
+      });
+    } else {
+      setInitializing(false);
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [companyId, sessionKey, greeting]);
+
+  function startNewChat() {
+    clearSession(sessionKey);
+    setLeadId(null);
     setMessages([
-      {
-        role: "assistant",
-        content: greeting,
-        timestamp: formatTime(new Date()),
-      },
+      { role: "assistant", content: greeting, timestamp: formatTime(new Date()) },
     ]);
-    setInitializing(false);
-  }, [companyId, companyName, sessionKey, aiGreeting]);
+  }
 
   const ensureLead = useCallback(
     async (): Promise<string | null> => {
-      const existing = sessionStorage.getItem(sessionKey);
+      const existing = readSession(sessionKey);
       if (existing) return existing;
 
       if (leadCreatingRef.current) return null;
@@ -91,7 +168,7 @@ export function ChatWidget({
 
         const data = await res.json();
         setLeadId(data.id);
-        sessionStorage.setItem(sessionKey, data.id);
+        writeSession(sessionKey, data.id);
         return data.id;
       } catch (err) {
         console.error("Lead creation error:", err);
@@ -138,11 +215,11 @@ export function ChatWidget({
 
         const data = await res.json();
 
-        // Server may have replaced a stale lead_id with a new one
-        if (data.lead_id && data.lead_id !== currentLeadId) {
-          setLeadId(data.lead_id);
-          sessionStorage.setItem(sessionKey, data.lead_id);
-        }
+        // Server may have replaced a stale lead_id with a new one. Writing
+        // the session also records this exchange as the latest activity.
+        const activeLeadId: string = data.lead_id ?? currentLeadId;
+        if (activeLeadId !== currentLeadId) setLeadId(activeLeadId);
+        writeSession(sessionKey, activeLeadId);
 
         const assistantMessage: Message = {
           role: "assistant",
@@ -165,7 +242,7 @@ export function ChatWidget({
         setLoading(false);
       }
     },
-    [leadId, loading, companyId, ensureLead]
+    [leadId, loading, companyId, sessionKey, ensureLead]
   );
 
   return (
@@ -178,7 +255,23 @@ export function ChatWidget({
         <h2 className={`text-sm font-semibold ${brandColor ? "text-white" : "text-primary-foreground"}`}>
           {companyName}
         </h2>
-        <span className="flex size-2 rounded-full bg-green-400" aria-hidden="true" />
+        <div className="flex items-center gap-3">
+          {leadId && (
+            <button
+              type="button"
+              onClick={startNewChat}
+              disabled={loading}
+              className={`rounded-md border px-2 py-1 text-xs font-medium transition-colors disabled:opacity-50 pointer-coarse:min-h-11 pointer-coarse:px-3 ${
+                brandColor
+                  ? "border-white/40 text-white hover:bg-white/15"
+                  : "border-primary-foreground/40 text-primary-foreground hover:bg-primary-foreground/15"
+              }`}
+            >
+              New chat
+            </button>
+          )}
+          <span className="flex size-2 rounded-full bg-green-400" aria-hidden="true" />
+        </div>
       </div>
 
       {/* Messages */}

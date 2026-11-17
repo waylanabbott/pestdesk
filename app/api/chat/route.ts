@@ -46,12 +46,15 @@ export async function POST(request: Request) {
       .eq("company_id", company_id)
       .eq("active", true);
 
-    // Verify lead exists (session storage may hold a stale ID)
+    // The lead must exist and belong to this company (session storage may
+    // hold a stale id, and the id comes from the browser). Otherwise start a
+    // new lead here and leave the one that was sent untouched.
     let activeLead = lead_id;
     const { data: leadCheck } = await supabase
       .from("leads")
       .select("id")
       .eq("id", lead_id)
+      .eq("company_id", company_id)
       .maybeSingle();
 
     if (!leadCheck) {

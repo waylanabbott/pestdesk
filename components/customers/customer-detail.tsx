@@ -39,6 +39,7 @@ import {
 import { cn, formatPhone, normalizePhone, formatAddress } from "@/lib/utils";
 import { describeRecurrence } from "@/lib/recurrence";
 import { VisitProducts } from "@/components/visits/visit-products";
+import { VisitActions } from "@/components/visits/visit-actions";
 import { CustomerContracts } from "@/components/contracts/customer-contracts";
 import { CardOnFileForm } from "@/components/customers/card-on-file-form";
 
@@ -185,7 +186,9 @@ export function CustomerDetail({
   const router = useRouter();
   const [customer, setCustomer] = useState(initial);
   const [plans, setPlans] = useState(initialPlans);
-  const [visits, setVisits] = useState(initialVisits);
+  // Read straight from props so router.refresh() shows a completed, moved or
+  // cancelled visit without a page reload.
+  const visits = initialVisits;
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({ ...initial });
@@ -960,14 +963,22 @@ export function CustomerDetail({
                         </div>
                       </div>
                       {v.status === "scheduled" && (
-                        <Button
-                          size="sm"
-                          className="pointer-coarse:h-11 pointer-coarse:px-3"
-                          variant="outline"
-                          onClick={() => completeVisit(v.id)}
-                        >
-                          <CheckCircle2 className="mr-1 size-3" /> Complete
-                        </Button>
+                        <div className="flex flex-wrap items-center gap-1">
+                          <Button
+                            size="sm"
+                            className="pointer-coarse:h-11 pointer-coarse:px-3"
+                            variant="outline"
+                            onClick={() => completeVisit(v.id)}
+                          >
+                            <CheckCircle2 className="mr-1 size-3" /> Complete
+                          </Button>
+                          <VisitActions
+                            customerId={customer.id}
+                            visit={v}
+                            label={`${customer.first_name} ${customer.last_name} on ${v.scheduled_date}`}
+                            onChanged={() => router.refresh()}
+                          />
+                        </div>
                       )}
                     </CardContent>
                   </Card>

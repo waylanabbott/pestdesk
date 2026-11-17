@@ -34,6 +34,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { VisitActions, TIME_OPTIONS } from "@/components/visits/visit-actions";
 
 /* ── Interfaces ───────────────────────────────────────────────────── */
 
@@ -147,22 +148,6 @@ const MONTHS_SHORT = [
 
 /* ── Time slot helpers ────────────────────────────────────────────── */
 
-function generateTimeOptions(): string[] {
-  const times: string[] = [];
-  for (let h = 6; h <= 20; h++) {
-    for (const m of [0, 30]) {
-      if (h === 20 && m === 30) continue;
-      const hour12 = h > 12 ? h - 12 : h === 0 ? 12 : h;
-      const period = h >= 12 ? "PM" : "AM";
-      const min = m === 0 ? "00" : "30";
-      times.push(`${hour12}:${min} ${period}`);
-    }
-  }
-  return times;
-}
-
-const TIME_OPTIONS = generateTimeOptions();
-
 /* ── Example data for empty state ─────────────────────────────────── */
 
 const EXAMPLE_VISITS = [
@@ -222,11 +207,12 @@ function EmptyState({ onAddVisit }: { onAddVisit: () => void }) {
 
 /* ── Visit Card (shared between views) ────────────────────────────── */
 
-function VisitCard({ v, compact, onClick, onComplete }: {
+function VisitCard({ v, compact, onClick, onComplete, onChanged }: {
   v: Visit;
   compact?: boolean;
   onClick: () => void;
   onComplete: () => void;
+  onChanged: () => void;
 }) {
   const cust = getCustomer(v.customer);
   const svcName = getSvcName(v.service);
@@ -297,11 +283,20 @@ function VisitCard({ v, compact, onClick, onComplete }: {
           <Button
             size="sm"
             variant="outline"
-            className="mt-2 h-7 w-full gap-1 text-xs text-green-700 hover:bg-green-50 hover:text-green-800 dark:text-green-400 dark:hover:bg-green-950/40"
+            className="mt-2 h-7 w-full gap-1 text-xs pointer-coarse:h-11 text-green-700 hover:bg-green-50 hover:text-green-800 dark:text-green-400 dark:hover:bg-green-950/40"
             onClick={(e) => { e.stopPropagation(); onComplete(); }}
           >
             <CheckCircle2 className="h-3.5 w-3.5" />Mark Complete
           </Button>
+        )}
+        {v.status === "scheduled" && cust && (
+          <VisitActions
+            className="mt-1.5"
+            customerId={cust.id}
+            visit={v}
+            label={`${cust.first_name} ${cust.last_name} on ${v.scheduled_date}`}
+            onChanged={onChanged}
+          />
         )}
       </CardContent>
     </Card>
@@ -675,6 +670,7 @@ export function ScheduleClient({
                     v={v}
                     onClick={() => { const c = getCustomer(v.customer); c && router.push(`/customers/${c.id}`); }}
                     onComplete={() => completeVisit(v)}
+                    onChanged={() => router.refresh()}
                   />
                 ))}
               </div>
@@ -725,6 +721,7 @@ export function ScheduleClient({
                         compact
                         onClick={() => { const c = getCustomer(v.customer); c && router.push(`/customers/${c.id}`); }}
                         onComplete={() => completeVisit(v)}
+                    onChanged={() => router.refresh()}
                       />
                     ))}
                     {dayVisits.length > 3 && (

@@ -21,6 +21,7 @@ import {
   accentStroke,
   statValue,
 } from "@/components/dashboard/theme";
+import { LEAD_STATUS_LABELS } from "@/lib/lead-metrics";
 
 const CHANNEL_COLORS: Record<string, string> = {
   chat: CHART.green,
@@ -51,10 +52,6 @@ function formatMinutes(minutes: number | null): string {
 function formatDate(dateStr: string): string {
   const d = new Date(dateStr + "T00:00:00");
   return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-}
-
-function statusLabel(status: string): string {
-  return status.charAt(0).toUpperCase() + status.slice(1).replace("_", " ");
 }
 
 // Labelled bars sized to their data: one row per item, so a single item is a
@@ -148,7 +145,7 @@ export function AnalyticsClient({ data }: { data: AnalyticsData }) {
           </CardHeader>
           <CardContent>
             <div className={statValue(totalLeads)}>{totalLeads}</div>
-            <p className="text-xs text-muted-foreground">This month</p>
+            <p className="text-xs text-muted-foreground">Last 30 days</p>
           </CardContent>
         </Card>
 
@@ -160,9 +157,7 @@ export function AnalyticsClient({ data }: { data: AnalyticsData }) {
           </CardHeader>
           <CardContent>
             <div className={statValue(bookedLeads)}>{bookedLeads}</div>
-            <p className="text-xs text-muted-foreground">
-              Confirmed appointments
-            </p>
+            <p className="text-xs text-muted-foreground">Last 30 days</p>
           </CardContent>
         </Card>
 
@@ -335,10 +330,10 @@ export function AnalyticsClient({ data }: { data: AnalyticsData }) {
           <CardTitle>Leads by Status</CardTitle>
         </CardHeader>
         <CardContent>
-          {leadsByStatus.length > 0 ? (
+          {hasAnyLeads ? (
             <BarRows
               rows={leadsByStatus.map((entry) => ({
-                label: statusLabel(entry.status),
+                label: LEAD_STATUS_LABELS[entry.status],
                 count: entry.count,
                 color: entry.status === "booked" ? CHART.accent : CHART.green,
               }))}

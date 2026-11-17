@@ -24,47 +24,17 @@ import { RecentLeadsTable } from "@/components/dashboard/RecentLeadsTable";
 import { LeadsChart, PipelineChart, WorkStatusChart } from "@/components/dashboard/DashboardCharts";
 import { UpgradeToast } from "@/components/dashboard/UpgradeToast";
 import { CHART, STAT_LABEL, statValue } from "@/components/dashboard/theme";
+import {
+  getLeadMetrics,
+  weekRange,
+  formatDayLabel,
+  LEAD_STATUS_LABELS,
+} from "@/lib/lead-metrics";
 
 export default async function DashboardPage() {
   const { supabase, company } = await getCompanyForDashboard();
 
-  const { count: totalLeads } = await supabase
-    .from("leads")
-    .select("*", { count: "exact", head: true })
-    .eq("company_id", company.id)
-    .not("status", "in", '("unqualified","archived")');
-
-  const { count: bookedCount } = await supabase
-    .from("leads")
-    .select("*", { count: "exact", head: true })
-    .eq("company_id", company.id)
-    .eq("status", "booked");
-
-  const sevenDaysAgo = new Date();
-  sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-
-  const { count: recentCount } = await supabase
-    .from("leads")
-    .select("*", { count: "exact", head: true })
-    .eq("company_id", company.id)
-    .neq("status", "archived")
-    .gte("created_at", sevenDaysAgo.toISOString());
-
-  const fourteenDaysAgo = new Date();
-  fourteenDaysAgo.setDate(fourteenDaysAgo.getDate() - 14);
-  const { count: priorWeekCount } = await supabase
-    .from("leads")
-    .select("*", { count: "exact", head: true })
-    .eq("company_id", company.id)
-    .neq("status", "archived")
-    .gte("created_at", fourteenDaysAgo.toISOString())
-    .lt("created_at", sevenDaysAgo.toISOString());
-
-  const { count: impressionCount } = await supabase
-    .from("widget_impressions")
-    .select("*", { count: "exact", head: true })
-    .eq("company_id", company.id)
-    .gte("created_at", sevenDaysAgo.toISOString());
+  const metrics = await getLeadMetrics(supabase, company.id, company.timezone);
 
   const { count: customerCount } = await supabase
     .from("customers")
@@ -72,7 +42,7 @@ export default async function DashboardPage() {
     .eq("company_id", company.id)
     .eq("status", "active");
 
-  const todayStr = new Date().toISOString().split("T")[0];
+  const todayStr = metrics.today;
   const { data: todayVisits } = await supabase
     .from("service_visits")
     .select("id, scheduled_date, scheduled_time_slot, status, assigned_tech, customer:customers(first_name, last_name, address_line1), service:services(name)")
@@ -80,64 +50,31 @@ export default async function DashboardPage() {
     .eq("scheduled_date", todayStr)
     .order("scheduled_time_slot");
 
-  const weekStart = new Date();
-  weekStart.setDate(weekStart.getDate() - weekStart.getDay());
-  const weekEnd = new Date(weekStart);
-  weekEnd.setDate(weekStart.getDate() + 6);
+  const week = weekRange(todayStr);
 
   const { count: visitsThisWeek } = await supabase
     .from("service_visits")
     .select("*", { count: "exact", head: true })
     .eq("company_id", company.id)
-    .gte("scheduled_date", weekStart.toISOString().split("T")[0])
-    .lte("scheduled_date", weekEnd.toISOString().split("T")[0]);
+    .gte("scheduled_date", week.start)
+    .lte("scheduled_date", week.end);
 
-  // 30-day lead history for chart
-  const thirtyDaysAgo = new Date();
-  thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-  const { data: recentLeadsForChart } = await supabase
-    .from("leads")
-    .select("created_at")
-    .eq("company_id", company.id)
-    .neq("status", "archived")
-    .gte("created_at", thirtyDaysAgo.toISOString())
-    .order("created_at");
+  const leadsByDay = metrics.leadsByDay.map((d) => ({
+    date: formatDayLabel(d.date),
+    count: d.count,
+  }));
 
-  const leadsByDay: { date: string; count: number }[] = [];
-  for (let i = 29; i >= 0; i--) {
-    const d = new Date();
-    d.setDate(d.getDate() - i);
-    const key = d.toISOString().split("T")[0];
-    const label = d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-    const count = (recentLeadsForChart ?? []).filter(
-      (l) => l.created_at.split("T")[0] === key
-    ).length;
-    leadsByDay.push({ date: label, count });
-  }
-
-  // Pipeline stage counts
-  const stages = ["tracking", "new", "qualified", "quoted", "booked"] as const;
-  const stageColors: Record<string, string> = {
-    tracking: CHART.muted,
-    new: CHART.green,
-    qualified: CHART.green,
-    quoted: CHART.green,
-    booked: CHART.accent,
-  };
-
-  const pipelineCounts: { stage: string; count: number; color: string }[] = [];
-  for (const stage of stages) {
-    const { count } = await supabase
-      .from("leads")
-      .select("*", { count: "exact", head: true })
-      .eq("company_id", company.id)
-      .eq("status", stage);
-    pipelineCounts.push({
-      stage: stage.charAt(0).toUpperCase() + stage.slice(1),
-      count: count ?? 0,
-      color: stageColors[stage],
-    });
-  }
+  const mutedStatuses = ["tracking", "lost", "unqualified"];
+  const pipelineCounts = metrics.leadsByStatus.map((entry) => ({
+    stage: LEAD_STATUS_LABELS[entry.status],
+    count: entry.count,
+    color:
+      entry.status === "booked"
+        ? CHART.accent
+        : mutedStatuses.includes(entry.status)
+          ? CHART.muted
+          : CHART.green,
+  }));
 
   // Work status counts
   const thirtyDaysAgoStr = new Date(Date.now() - 30 * 86400000).toISOString().split("T")[0];
@@ -271,13 +208,9 @@ export default async function DashboardPage() {
     messagesByLead[id].reverse();
   }
 
-  const total = totalLeads ?? 0;
-  const booked = bookedCount ?? 0;
-  const recent = recentCount ?? 0;
-  const prior = priorWeekCount ?? 0;
-  const impressions = impressionCount ?? 0;
-  const conversionRate = total > 0 ? Math.round((booked / total) * 100) : 0;
-  const leadsTrend = prior > 0 ? Math.round(((recent - prior) / prior) * 100) : recent > 0 ? 100 : 0;
+  const booked = metrics.bookedLeads;
+  const recent = metrics.newLeadsLast7;
+  const leadsTrend = metrics.newLeadsTrend;
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
@@ -317,12 +250,12 @@ export default async function DashboardPage() {
           <CardContent>
             <div className="flex flex-wrap items-baseline gap-x-2">
               <span className={statValue(recent)}>{recent}</span>
-              <span className="text-sm text-muted-foreground">this week</span>
+              <span className="text-sm text-muted-foreground">last 7 days</span>
             </div>
-            {leadsTrend !== 0 && (
+            {leadsTrend !== null && leadsTrend !== 0 && (
               <div className={`mt-1 flex items-center gap-1 text-xs font-medium ${leadsTrend > 0 ? "text-primary" : "text-destructive"}`}>
                 {leadsTrend > 0 ? <ArrowUpRight className="size-3" /> : <ArrowDownRight className="size-3" />}
-                {Math.abs(leadsTrend)}% vs last week
+                {Math.abs(leadsTrend)}% vs prior 7 days
               </div>
             )}
           </CardContent>
@@ -338,10 +271,10 @@ export default async function DashboardPage() {
           <CardContent>
             <div className="flex flex-wrap items-baseline gap-x-2">
               <span className={statValue(booked)}>{booked}</span>
-              <span className="text-sm text-muted-foreground">confirmed</span>
+              <span className="text-sm text-muted-foreground">last 30 days</span>
             </div>
             <div className="mt-1 text-xs text-muted-foreground">
-              {conversionRate}% conversion rate
+              {metrics.conversionRate}% of {metrics.totalLeads} lead{metrics.totalLeads === 1 ? "" : "s"}
             </div>
           </CardContent>
         </Card>
@@ -377,9 +310,6 @@ export default async function DashboardPage() {
             <div className="flex flex-wrap items-baseline gap-x-2">
               <span className={statValue(customerCount ?? 0)}>{customerCount ?? 0}</span>
               <span className="text-sm text-muted-foreground">active</span>
-            </div>
-            <div className="mt-1 text-xs text-muted-foreground">
-              {total} total leads
             </div>
           </CardContent>
         </Card>

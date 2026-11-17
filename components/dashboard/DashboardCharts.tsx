@@ -98,7 +98,7 @@ export function PipelineChart({ data }: { data: PipelineStage[] }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Lead Pipeline</CardTitle>
+        <CardTitle>Lead Pipeline — Last 30 Days</CardTitle>
       </CardHeader>
       <CardContent>
         {!hasData ? (
@@ -115,6 +115,11 @@ export function PipelineChart({ data }: { data: PipelineStage[] }) {
               />
               <XAxis
                 dataKey="stage"
+                // Every status keeps its label, angled so nine fit on a phone.
+                interval={0}
+                angle={-35}
+                textAnchor="end"
+                height={56}
                 tick={CHART_TICK}
                 axisLine={false}
                 tickLine={false}

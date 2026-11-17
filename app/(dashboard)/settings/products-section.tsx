@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { Plus, Trash2, Package, Loader2, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -143,6 +144,8 @@ export function ProductsSection() {
       setSaving(false);
     }
   }
+
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
 
   async function deleteProduct(id: string) {
     const res = await fetch(`/api/products/${id}`, { method: "DELETE" });
@@ -465,7 +468,8 @@ export function ProductsSection() {
                     size="sm"
                     variant="ghost"
                     className="pointer-coarse:h-11 pointer-coarse:px-3 text-red-500 hover:text-red-700"
-                    onClick={() => deleteProduct(p.id)}
+                    aria-label={`Delete ${p.name}`}
+                    onClick={() => setDeleteTarget(p)}
                   >
                     <Trash2 className="size-4" />
                   </Button>
@@ -475,6 +479,22 @@ export function ProductsSection() {
           </div>
         )}
       </CardContent>
+
+      <ConfirmDialog
+        open={!!deleteTarget}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null);
+        }}
+        title="Delete product?"
+        description={<>This removes <span className="font-medium text-foreground">{deleteTarget?.name}</span> from your product catalog. This cannot be undone.</>}
+        confirmLabel="Delete product"
+        busyLabel="Deleting..."
+        onConfirm={async () => {
+          if (!deleteTarget) return;
+          await deleteProduct(deleteTarget.id);
+          setDeleteTarget(null);
+        }}
+      />
     </Card>
   );
 }

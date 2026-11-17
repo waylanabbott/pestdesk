@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -127,6 +128,7 @@ export function InvoiceDetailClient({
   const [acting, setActing] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmVoid, setConfirmVoid] = useState(false);
   const [showMarkPaid, setShowMarkPaid] = useState(false);
   const [payMethod, setPayMethod] = useState("cash");
   const [payRef, setPayRef] = useState("");
@@ -236,7 +238,7 @@ export function InvoiceDetailClient({
               variant="ghost"
               size="sm"
               className="gap-1.5 text-muted-foreground"
-              onClick={() => doAction("void")}
+              onClick={() => setConfirmVoid(true)}
               disabled={acting !== null}
             >
               <XCircle className="size-3.5" />
@@ -713,6 +715,24 @@ export function InvoiceDetailClient({
           )}
         </div>
       </div>
+
+      <ConfirmDialog
+        open={confirmVoid}
+        onOpenChange={setConfirmVoid}
+        title="Void invoice?"
+        description={
+          <>
+            This voids <span className="font-medium text-foreground">{invoice.invoice_number}</span>. A voided
+            invoice cannot be paid, edited or sent, and this cannot be undone.
+          </>
+        }
+        confirmLabel="Void invoice"
+        busyLabel="Voiding..."
+        onConfirm={async () => {
+          await doAction("void");
+          setConfirmVoid(false);
+        }}
+      />
     </div>
   );
 }

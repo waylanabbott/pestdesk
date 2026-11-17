@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -278,6 +279,8 @@ export function CustomerDetail({
       });
     }
   }
+
+  const [cancelPlanTarget, setCancelPlanTarget] = useState<ServicePlan | null>(null);
 
   async function updatePlanStatus(planId: string, status: string) {
     const res = await fetch(
@@ -894,9 +897,7 @@ export function CustomerDetail({
                             size="sm"
                             variant="ghost"
                             className="text-destructive hover:bg-destructive/10 hover:text-destructive pointer-coarse:h-11 pointer-coarse:px-3"
-                            onClick={() =>
-                              updatePlanStatus(plan.id, "cancelled")
-                            }
+                            onClick={() => setCancelPlanTarget(plan)}
                           >
                             <XCircle className="size-4" /> Cancel plan
                           </Button>
@@ -1059,6 +1060,30 @@ export function CustomerDetail({
           </div>
         </TabsContent>
       </Tabs>
+
+      <ConfirmDialog
+        open={!!cancelPlanTarget}
+        onOpenChange={(open) => {
+          if (!open) setCancelPlanTarget(null);
+        }}
+        title="Cancel service plan?"
+        description={
+          <>
+            This cancels the{" "}
+            <span className="font-medium text-foreground">
+              {cancelPlanTarget ? svcName(cancelPlanTarget.service) : ""}
+            </span>{" "}
+            plan. No more visits will be generated for it, and a cancelled plan cannot be resumed.
+          </>
+        }
+        confirmLabel="Cancel plan"
+        busyLabel="Cancelling..."
+        onConfirm={async () => {
+          if (!cancelPlanTarget) return;
+          await updatePlanStatus(cancelPlanTarget.id, "cancelled");
+          setCancelPlanTarget(null);
+        }}
+      />
     </div>
   );
 }

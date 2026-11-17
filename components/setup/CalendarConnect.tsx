@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   Card,
   CardContent,
@@ -28,6 +29,7 @@ export function CalendarConnect({
   const router = useRouter();
   const supabase = createClient();
   const [disconnecting, setDisconnecting] = useState(false);
+  const [confirmDisconnect, setConfirmDisconnect] = useState(false);
 
   async function handleDisconnect() {
     setDisconnecting(true);
@@ -80,7 +82,7 @@ export function CalendarConnect({
             <Button
               variant="destructive"
               size="sm"
-              onClick={handleDisconnect}
+              onClick={() => setConfirmDisconnect(true)}
               disabled={disconnecting}
             >
               {disconnecting ? (
@@ -105,6 +107,19 @@ export function CalendarConnect({
           </div>
         )}
       </CardContent>
+
+      <ConfirmDialog
+        open={confirmDisconnect}
+        onOpenChange={setConfirmDisconnect}
+        title="Disconnect Google Calendar?"
+        description="The AI will stop checking your availability and booking onto your calendar until you connect again."
+        confirmLabel="Disconnect calendar"
+        busyLabel="Disconnecting..."
+        onConfirm={async () => {
+          await handleDisconnect();
+          setConfirmDisconnect(false);
+        }}
+      />
     </Card>
   );
 }

@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -122,6 +123,8 @@ export function RouteZonesSection() {
     setCreatingZone(false);
     loadZones();
   }
+
+  const [deleteTarget, setDeleteTarget] = useState<RouteZone | null>(null);
 
   async function deleteZone(id: string) {
     await fetch("/api/route-zones", {
@@ -304,7 +307,8 @@ export function RouteZonesSection() {
                 size="icon"
                 variant="ghost"
                 className="text-muted-foreground hover:text-destructive"
-                onClick={() => deleteZone(zone.id)}
+                aria-label={`Delete zone ${zone.name}`}
+                onClick={() => setDeleteTarget(zone)}
               >
                 <Trash2 className="size-4" />
               </Button>
@@ -413,6 +417,22 @@ export function RouteZonesSection() {
           )}
         </CardContent>
       </Card>
+
+      <ConfirmDialog
+        open={!!deleteTarget}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null);
+        }}
+        title="Delete route zone?"
+        description={<>This removes the zone <span className="font-medium text-foreground">{deleteTarget?.name}</span> and its zip codes. This cannot be undone.</>}
+        confirmLabel="Delete zone"
+        busyLabel="Deleting..."
+        onConfirm={async () => {
+          if (!deleteTarget) return;
+          await deleteZone(deleteTarget.id);
+          setDeleteTarget(null);
+        }}
+      />
     </div>
   );
 }

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
@@ -57,6 +58,8 @@ export function TechniciansForm({ companyId, initialTechnicians }: TechniciansFo
     }
     setSaving(false);
   }
+
+  const [removeTarget, setRemoveTarget] = useState<Technician | null>(null);
 
   async function removeTech(id: string) {
     const res = await fetch(`/api/technicians?id=${id}`, { method: "DELETE" });
@@ -115,7 +118,8 @@ export function TechniciansForm({ companyId, initialTechnicians }: TechniciansFo
               variant="ghost"
               size="icon"
               className="h-8 w-8 text-muted-foreground hover:text-red-600"
-              onClick={() => removeTech(t.id)}
+              aria-label={`Remove ${t.name}`}
+              onClick={() => setRemoveTarget(t)}
             >
               <Trash2 className="h-4 w-4" />
             </Button>
@@ -176,6 +180,22 @@ export function TechniciansForm({ companyId, initialTechnicians }: TechniciansFo
           </CardContent>
         </Card>
       )}
+
+      <ConfirmDialog
+        open={!!removeTarget}
+        onOpenChange={(open) => {
+          if (!open) setRemoveTarget(null);
+        }}
+        title="Remove technician?"
+        description={<>This removes <span className="font-medium text-foreground">{removeTarget?.name}</span> from your team list. This cannot be undone.</>}
+        confirmLabel="Remove technician"
+        busyLabel="Removing..."
+        onConfirm={async () => {
+          if (!removeTarget) return;
+          await removeTech(removeTarget.id);
+          setRemoveTarget(null);
+        }}
+      />
     </div>
   );
 }

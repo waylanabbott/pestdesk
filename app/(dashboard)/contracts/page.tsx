@@ -34,6 +34,7 @@ const TEMPLATE_ICONS: Record<string, LucideIcon> = {
   "clipboard-check": ClipboardCheck,
 };
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -327,6 +328,8 @@ export default function ContractsPage() {
       setSaving(false);
     }
   }
+
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
 
   async function deleteTemplate(id: string) {
     const res = await fetch(`/api/contract-templates/${id}`, {
@@ -976,7 +979,8 @@ export default function ContractsPage() {
                         size="sm"
                         variant="ghost"
                         className="size-8 p-0 text-red-500 hover:text-red-700"
-                        onClick={() => deleteTemplate(t.id)}
+                        aria-label={`Delete template ${t.name}`}
+                        onClick={() => setDeleteTarget(t)}
                       >
                         <Trash2 className="size-3.5" />
                       </Button>
@@ -1110,6 +1114,22 @@ export default function ContractsPage() {
           </Card>
         )}
       </section>
+
+      <ConfirmDialog
+        open={!!deleteTarget}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null);
+        }}
+        title="Delete template?"
+        description={<>This removes the contract template <span className="font-medium text-foreground">{deleteTarget?.name}</span>. This cannot be undone.</>}
+        confirmLabel="Delete template"
+        busyLabel="Deleting..."
+        onConfirm={async () => {
+          if (!deleteTarget) return;
+          await deleteTemplate(deleteTarget.id);
+          setDeleteTarget(null);
+        }}
+      />
     </div>
   );
 }

@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { Plus, Trash2, ShieldCheck, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -100,6 +101,8 @@ export function TechLicensesSection() {
       setSaving(false);
     }
   }
+
+  const [deleteTarget, setDeleteTarget] = useState<TechLicense | null>(null);
 
   async function deleteLicense(id: string) {
     const res = await fetch(`/api/tech-licenses/${id}`, { method: "DELETE" });
@@ -321,7 +324,8 @@ export function TechLicensesSection() {
                   size="sm"
                   variant="ghost"
                   className="pointer-coarse:h-11 pointer-coarse:px-3 text-red-500 hover:text-red-700"
-                  onClick={() => deleteLicense(l.id)}
+                  aria-label={`Delete license ${l.license_number}`}
+                  onClick={() => setDeleteTarget(l)}
                 >
                   <Trash2 className="size-4" />
                 </Button>
@@ -330,6 +334,22 @@ export function TechLicensesSection() {
           </div>
         )}
       </CardContent>
+
+      <ConfirmDialog
+        open={!!deleteTarget}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null);
+        }}
+        title="Delete license?"
+        description={<>This removes license <span className="font-medium text-foreground">{deleteTarget?.license_number}</span> for {deleteTarget?.technician_name}. This cannot be undone.</>}
+        confirmLabel="Delete license"
+        busyLabel="Deleting..."
+        onConfirm={async () => {
+          if (!deleteTarget) return;
+          await deleteLicense(deleteTarget.id);
+          setDeleteTarget(null);
+        }}
+      />
     </Card>
   );
 }

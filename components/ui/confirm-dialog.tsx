@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -18,11 +19,12 @@ interface ConfirmDialogProps {
   busyLabel?: string;
   busy?: boolean;
   error?: string | null;
-  onConfirm: () => void;
+  onConfirm: () => void | Promise<void>;
 }
 
 // Confirmation step for destructive actions. The caller owns the open state
-// and closes the dialog once its request succeeds.
+// and closes the dialog once its request succeeds. If onConfirm returns a
+// promise, the buttons stay disabled until it settles.
 export function ConfirmDialog({
   open,
   onOpenChange,
@@ -34,6 +36,18 @@ export function ConfirmDialog({
   error,
   onConfirm,
 }: ConfirmDialogProps) {
+  const [pending, setPending] = useState(false);
+  const working = busy || pending;
+
+  async function handleConfirm() {
+    setPending(true);
+    try {
+      await onConfirm();
+    } finally {
+      setPending(false);
+    }
+  }
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
@@ -52,7 +66,7 @@ export function ConfirmDialog({
             size="sm"
             className="pointer-coarse:h-11 pointer-coarse:px-3"
             onClick={() => onOpenChange(false)}
-            disabled={busy}
+            disabled={working}
           >
             Cancel
           </Button>
@@ -60,10 +74,10 @@ export function ConfirmDialog({
             variant="destructive"
             size="sm"
             className="pointer-coarse:h-11 pointer-coarse:px-3"
-            onClick={onConfirm}
-            disabled={busy}
+            onClick={handleConfirm}
+            disabled={working}
           >
-            {busy ? busyLabel : confirmLabel}
+            {working ? busyLabel : confirmLabel}
           </Button>
         </div>
       </DialogContent>

@@ -4,6 +4,7 @@ import { useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
@@ -592,6 +593,7 @@ export function ServicesForm({
   const [isNew, setIsNew] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
   const [websiteUrl, setWebsiteUrl] = useState(initialWebsiteUrl ?? "");
   const [scraping, setScraping] = useState(false);
   const [scrapedServices, setScrapedServices] = useState<ScrapedService[] | null>(null);
@@ -944,7 +946,7 @@ export function ServicesForm({
               onStartEdit={() => startEdit(service)}
               onCancel={cancelEdit}
               onSave={handleSave}
-              onDelete={() => handleDelete(service.id!)}
+              onDelete={() => setDeleteTarget({ id: service.id!, name: service.name })}
               onDraftChange={setDraft}
               saving={saving}
               deleting={deleting === service.id}
@@ -971,7 +973,7 @@ export function ServicesForm({
               onStartEdit={() => startEdit(service)}
               onCancel={cancelEdit}
               onSave={handleSave}
-              onDelete={() => handleDelete(service.id!)}
+              onDelete={() => setDeleteTarget({ id: service.id!, name: service.name })}
               onDraftChange={setDraft}
               saving={saving}
               deleting={deleting === service.id}
@@ -1015,6 +1017,22 @@ export function ServicesForm({
           </Button>
         </div>
       )}
+
+      <ConfirmDialog
+        open={!!deleteTarget}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null);
+        }}
+        title="Delete service?"
+        description={<>This removes <span className="font-medium text-foreground">{deleteTarget?.name}</span> from your service list. This cannot be undone.</>}
+        confirmLabel="Delete service"
+        busyLabel="Deleting..."
+        onConfirm={async () => {
+          if (!deleteTarget) return;
+          await handleDelete(deleteTarget.id);
+          setDeleteTarget(null);
+        }}
+      />
     </div>
   );
 }

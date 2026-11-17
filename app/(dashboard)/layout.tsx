@@ -234,7 +234,7 @@ export default function DashboardLayout({
       </aside>
 
       {/* Main content */}
-      <div id="main-content" className="flex flex-1 flex-col">
+      <div id="main-content" className="flex min-w-0 flex-1 flex-col">
         {/* Mobile header */}
         <header className="flex h-14 items-center gap-2 bg-ink px-4 text-on-ink lg:hidden">
           <button

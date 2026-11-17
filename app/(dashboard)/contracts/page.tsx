@@ -416,7 +416,7 @@ export default function ContractsPage() {
 
     return (
       <div className="space-y-6">
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <Button
             variant="ghost"
             size="sm"
@@ -428,7 +428,7 @@ export default function ContractsPage() {
           >
             <ArrowLeft className="mr-1 size-4" /> Back
           </Button>
-          <div className="flex-1">
+          <div className="min-w-0 flex-1 basis-48">
             <h1 className="text-2xl font-semibold tracking-tight">{previewStarter.name}</h1>
             <p className="text-sm text-muted-foreground">
               {previewStarter.description}
@@ -452,7 +452,7 @@ export default function ContractsPage() {
         <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
           <Card>
             <CardHeader className="pb-3">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                 <CardTitle className="text-sm">Contract Preview</CardTitle>
                 <span className="text-xs text-muted-foreground">
                   {autoFilled ? (
@@ -475,7 +475,7 @@ export default function ContractsPage() {
             <CardContent>
               <SafeHtml
                 html={starterPreviewHtml}
-                className="prose prose-sm max-w-none whitespace-pre-wrap text-sm leading-relaxed"
+                className="prose prose-sm max-w-none whitespace-pre-wrap text-sm leading-relaxed wrap-anywhere"
               />
             </CardContent>
           </Card>
@@ -636,7 +636,7 @@ export default function ContractsPage() {
                     {bodyTemplate ? (
                       <SafeHtml
                         html={previewHtml}
-                        className="prose prose-sm max-w-none whitespace-pre-wrap text-sm leading-relaxed"
+                        className="prose prose-sm max-w-none whitespace-pre-wrap text-sm leading-relaxed wrap-anywhere"
                       />
                     ) : (
                       <p className="py-8 text-center text-sm text-muted-foreground">

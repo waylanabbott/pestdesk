@@ -33,6 +33,10 @@ export function PersonaForm({
   const [signOff, setSignOff] = useState(initialValues.ai_sign_off);
   const [handoffMode, setHandoffMode] = useState(initialValues.handoff_mode);
   const [avatarUrl, setAvatarUrl] = useState(initialValues.ai_avatar_url);
+  // The picture address that failed to load, if any. The chat shows the
+  // initial in that case, so the preview does the same.
+  const [brokenAvatarUrl, setBrokenAvatarUrl] = useState<string | null>(null);
+  const avatarBroken = !!avatarUrl && brokenAvatarUrl === avatarUrl;
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [dragOver, setDragOver] = useState(false);
@@ -138,11 +142,18 @@ export function PersonaForm({
             <div className="flex items-start gap-4">
               {avatarUrl ? (
                 <div className="relative">
-                  <img
-                    src={avatarUrl}
-                    alt="Avatar preview"
-                    className="size-16 rounded-full object-cover border"
-                  />
+                  {avatarBroken ? (
+                    <div className="flex size-16 items-center justify-center rounded-full bg-primary text-primary-foreground font-semibold text-lg">
+                      {aiName?.[0] ?? "A"}
+                    </div>
+                  ) : (
+                    <img
+                      src={avatarUrl}
+                      alt="Avatar preview"
+                      className="size-16 rounded-full object-cover border"
+                      onError={() => setBrokenAvatarUrl(avatarUrl)}
+                    />
+                  )}
                   <button
                     type="button"
                     onClick={() => setAvatarUrl("")}
@@ -200,9 +211,16 @@ export function PersonaForm({
                 }}
               />
             </div>
-            <p className="text-xs text-muted-foreground">
-              A friendly face makes the chat feel more personal.
-            </p>
+            {avatarBroken ? (
+              <p role="alert" className="text-xs text-destructive">
+                This picture can&apos;t be loaded, so the chat shows the initial instead.
+                Upload it again or remove it.
+              </p>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                A friendly face makes the chat feel more personal.
+              </p>
+            )}
           </div>
 
           <div className="space-y-2">

@@ -26,15 +26,19 @@ export default function ResetPasswordPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  // The emailed link lands here with a one-time code. The Supabase client
-  // trades it for a session while it starts up, and getSession waits for
-  // that, so a session here means the link was good.
+  // Two kinds of emailed link end here. The newer one goes through
+  // /auth/confirm, which signs the user in on the server before sending them
+  // on. The older one lands here with a one-time code that the Supabase
+  // client trades for a session while it starts up; getSession waits for
+  // that. Either way a session means the link was good, and an error in the
+  // address means it was not, even if someone is already signed in.
   useEffect(() => {
+    const linkFailed = new URLSearchParams(window.location.search).has("error");
     let cancelled = false;
     createClient()
       .auth.getSession()
       .then(({ data }) => {
-        if (!cancelled) setLinkState(data.session ? "ready" : "invalid");
+        if (!cancelled) setLinkState(data.session && !linkFailed ? "ready" : "invalid");
       })
       .catch(() => {
         if (!cancelled) setLinkState("invalid");
@@ -92,8 +96,8 @@ export default function ResetPasswordPage() {
         <CardHeader>
           <CardTitle className="text-2xl font-semibold tracking-tight">This link can&apos;t be used</CardTitle>
           <CardDescription>
-            Reset links work once, expire after a while, and must be opened in the same browser
-            that asked for them.
+            Reset links work once and expire after a while. Send a new link and open the newest
+            email.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">

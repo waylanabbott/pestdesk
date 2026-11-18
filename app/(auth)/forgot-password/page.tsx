@@ -55,7 +55,7 @@ export default function ForgotPasswordPage() {
           <CardTitle className="text-2xl font-semibold tracking-tight">Check your email</CardTitle>
           <CardDescription>
             If an account exists for {sentTo}, we sent a link to reset the password. The link
-            works once and must be opened in this browser.
+            works once and expires after a while.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">

@@ -95,7 +95,14 @@ export async function POST(request: Request) {
       })
     );
 
-    await svc.from("invoice_line_items").insert(lineItemRows);
+    const { error: itemsError } = await svc.from("invoice_line_items").insert(lineItemRows);
+    if (itemsError) {
+      console.error("Invoice line items error:", itemsError);
+      // Take the empty invoice back out so it is not left as a blank draft.
+      const { error: undoError } = await svc.from("invoices").delete().eq("id", invoice.id);
+      if (undoError) console.error("Removing the empty invoice failed:", undoError);
+      return NextResponse.json({ error: "Failed to create invoice" }, { status: 500 });
+    }
 
     return NextResponse.json(invoice);
   } catch (err) {

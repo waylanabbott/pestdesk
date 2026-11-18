@@ -44,10 +44,14 @@ export async function POST(
       }
     }
 
-    await svc
+    const { error: voidError } = await svc
       .from("invoices")
       .update({ status: "void", updated_at: new Date().toISOString() })
       .eq("id", id);
+    if (voidError) {
+      console.error("[invoice-void] Update failed:", voidError);
+      return NextResponse.json({ error: "Could not void the invoice" }, { status: 500 });
+    }
 
     return NextResponse.json({ voided: true });
   } catch {

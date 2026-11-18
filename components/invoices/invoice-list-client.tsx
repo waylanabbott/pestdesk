@@ -82,9 +82,10 @@ export function InvoiceListClient({ invoices }: { invoices: Invoice[] }) {
         body: JSON.stringify({}),
       });
       const data = await res.json();
+      if (data.error) setBatchMessage(data.error);
       if (data.created > 0) {
         router.refresh();
-      } else {
+      } else if (!data.error) {
         setBatchMessage(data.message || "No visits to invoice");
       }
     } finally {

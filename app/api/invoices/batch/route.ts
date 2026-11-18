@@ -2,6 +2,15 @@ import { NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { getAuthedCompanyId } from "@/lib/api-auth";
 
+// Ends the batch at the first failed write and says how far it got.
+function stopped(created: number, reason: string) {
+  const count = created === 1 ? "1 invoice" : String(created) + " invoices";
+  return NextResponse.json(
+    { created, error: "Created " + count + ", then stopped: " + reason + "." },
+    { status: 500 }
+  );
+}
+
 export async function POST(request: Request) {
   try {
     const auth = await getAuthedCompanyId();
@@ -54,7 +63,7 @@ export async function POST(request: Request) {
 
       const subtotal = lineItems.reduce((s, li) => s + li.total, 0);
 
-      const { data: invoice } = await svc
+      const { data: invoice, error: invoiceError } = await svc
         .from("invoices")
         .insert({
           company_id: auth.companyId,
@@ -67,18 +76,38 @@ export async function POST(request: Request) {
         .select()
         .single();
 
-      if (invoice) {
-        await svc.from("invoice_line_items").insert(
-          lineItems.map((li) => ({ ...li, invoice_id: invoice.id }))
+      if (invoiceError || !invoice) {
+        console.error("[invoice-batch] Creating an invoice failed:", invoiceError);
+        return stopped(created, "an invoice could not be created");
+      }
+
+      const { error: itemsError } = await svc.from("invoice_line_items").insert(
+        lineItems.map((li) => ({ ...li, invoice_id: invoice.id }))
+      );
+      if (itemsError) {
+        console.error("[invoice-batch] Saving line items failed:", itemsError);
+        // Take the empty invoice back out so it is not left as a blank draft.
+        const { error: undoError } = await svc.from("invoices").delete().eq("id", invoice.id);
+        if (undoError) {
+          console.error("[invoice-batch] Removing the empty invoice failed:", undoError);
+          return stopped(created, `invoice ${invoiceNumber} was created without line items; delete it`);
+        }
+        return stopped(created, "an invoice's line items could not be saved");
+      }
+
+      const visitIds = customerVisits.map((v) => v.id);
+      const { error: visitsError } = await svc
+        .from("service_visits")
+        .update({ invoice_sent: true })
+        .in("id", visitIds);
+      created++;
+      if (visitsError) {
+        // Left unmarked, these visits would be invoiced again by the next batch.
+        console.error("[invoice-batch] Marking visits as invoiced failed:", { visitIds, error: visitsError });
+        return stopped(
+          created,
+          `invoice ${invoiceNumber} was created but its visits were not marked as invoiced; do not run the batch again until that is fixed`
         );
-
-        const visitIds = customerVisits.map((v) => v.id);
-        await svc
-          .from("service_visits")
-          .update({ invoice_sent: true })
-          .in("id", visitIds);
-
-        created++;
       }
     }
 

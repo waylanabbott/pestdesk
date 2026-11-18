@@ -68,7 +68,11 @@ export async function PATCH(
     }
 
     if (body.line_items) {
-      await db.from("invoice_line_items").delete().eq("invoice_id", id);
+      const { error: clearError } = await db.from("invoice_line_items").delete().eq("invoice_id", id);
+      if (clearError) {
+        console.error("[invoice-update] Clearing line items failed:", clearError);
+        return NextResponse.json({ error: "Could not update the invoice. Nothing was changed." }, { status: 500 });
+      }
 
       const subtotal = body.line_items.reduce(
         (sum: number, item: { quantity: number; unit_price: number }) =>
@@ -94,7 +98,15 @@ export async function PATCH(
         })
       );
 
-      await db.from("invoice_line_items").insert(rows);
+      const { error: rowsError } = await db.from("invoice_line_items").insert(rows);
+      if (rowsError) {
+        // The old line items are already gone at this point.
+        console.error("[invoice-update] Saving line items failed:", rowsError);
+        return NextResponse.json(
+          { error: "The invoice's line items could not be saved and are now empty. Add them again and save." },
+          { status: 500 }
+        );
+      }
     }
 
     updates.updated_at = new Date().toISOString();
@@ -139,7 +151,11 @@ export async function DELETE(
       return NextResponse.json({ error: "Cannot delete paid invoices" }, { status: 400 });
     }
 
-    await db.from("invoice_line_items").delete().eq("invoice_id", id);
+    const { error: itemsError } = await db.from("invoice_line_items").delete().eq("invoice_id", id);
+    if (itemsError) {
+      console.error("[invoice-delete] Deleting line items failed:", itemsError);
+      return NextResponse.json({ error: "Delete failed" }, { status: 500 });
+    }
     const { error } = await db.from("invoices").delete().eq("id", id);
 
     if (error) return NextResponse.json({ error: "Delete failed" }, { status: 500 });

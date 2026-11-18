@@ -102,10 +102,15 @@ export async function POST(
             connectedAccountId
           );
 
-          await svc
+          const { error: linkError } = await svc
             .from("invoices")
             .update({ stripe_invoice_id: stripeInvoice.id, updated_at: now })
             .eq("id", id);
+          // Without the saved id a later send would create a second Stripe
+          // invoice, so this one is not finalized or sent.
+          if (linkError) {
+            throw new Error(`Stripe invoice ${stripeInvoice.id} could not be saved on invoice ${id}: ${linkError.message}`);
+          }
         } else {
           stripeInvoice = { id: invoice.stripe_invoice_id };
         }
@@ -117,10 +122,21 @@ export async function POST(
       }
     }
 
-    await svc
+    const { error: statusError } = await svc
       .from("invoices")
       .update({ status: "sent", sent_at: now, updated_at: now })
       .eq("id", id);
+    if (statusError) {
+      console.error("[invoice-send] Sent but not marked as sent:", { invoice_id: id, error: statusError });
+      return NextResponse.json(
+        {
+          error: emailResult.sent
+            ? "The invoice was emailed but could not be marked as sent. Do not send it again; use Mark as sent."
+            : "The invoice could not be marked as sent.",
+        },
+        { status: 500 }
+      );
+    }
 
     return NextResponse.json({
       sent: true,

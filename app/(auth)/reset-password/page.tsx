@@ -27,8 +27,8 @@ export default function ResetPasswordPage() {
   const [loading, setLoading] = useState(false);
 
   // Two kinds of emailed link end here. The newer one goes through
-  // /auth/confirm, which signs the user in on the server before sending them
-  // on. The older one lands here with a one-time code that the Supabase
+  // /auth/confirm, whose button signs the user in on the server before
+  // sending them on. The older one lands here with a one-time code that the Supabase
   // client trades for a session while it starts up; getSession waits for
   // that. Either way a session means the link was good, and an error in the
   // address means it was not, even if someone is already signed in.

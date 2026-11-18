@@ -24,42 +24,44 @@ interface AutoPayCustomer {
   id: string;
   first_name: string;
   last_name: string;
-  email: string | null;
-  phone: string | null;
   has_card: boolean;
   card_expired: boolean;
   card_last4: string | null;
   card_brand: string | null;
   card_exp_month: number | null;
   card_exp_year: number | null;
-  has_autopay: boolean;
   balance: number;
-  charge_status: "will_charge" | "fix_payment" | "no_balance";
+  charge_status: "will_charge" | "fix_payment";
 }
 
 interface AutoPaySummary {
   willCharge: number;
-  fixPayment: number;
+  invoiceCount: number;
   totalReady: number;
+  fixPayment: number;
   totalNeedsFix: number;
 }
+
+const EMPTY_SUMMARY: AutoPaySummary = {
+  willCharge: 0,
+  invoiceCount: 0,
+  totalReady: 0,
+  fixPayment: 0,
+  totalNeedsFix: 0,
+};
+
+const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
 export function AutoPayTab() {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [customers, setCustomers] = useState<AutoPayCustomer[]>([]);
-  const [summary, setSummary] = useState<AutoPaySummary>({
-    willCharge: 0,
-    fixPayment: 0,
-    totalReady: 0,
-    totalNeedsFix: 0,
-  });
+  const [summary, setSummary] = useState<AutoPaySummary>(EMPTY_SUMMARY);
   const [charging, setCharging] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [chargeResults, setChargeResults] = useState<{
     charged: number;
     failed: number;
-    skipped: number;
     total_collected: number;
     results: Array<{
       invoice_number: string;
@@ -75,10 +77,17 @@ export function AutoPayTab() {
       .then((r) => r.json())
       .then((data) => {
         setCustomers(data.customers ?? []);
-        setSummary(data.summary ?? { willCharge: 0, fixPayment: 0, totalReady: 0, totalNeedsFix: 0 });
+        setSummary(data.summary ?? EMPTY_SUMMARY);
       })
       .finally(() => setLoading(false));
   }, []);
+
+  async function reload() {
+    const res = await fetch("/api/billing/autopay");
+    const data = await res.json();
+    setCustomers(data.customers ?? []);
+    setSummary(data.summary ?? EMPTY_SUMMARY);
+  }
 
   async function handleChargeAll() {
     setConfirmOpen(false);
@@ -88,12 +97,18 @@ export function AutoPayTab() {
       const res = await fetch("/api/invoices/charge-all", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ confirm: true }),
+        // What the confirmation showed; the server refuses if it no longer matches.
+        body: JSON.stringify({
+          confirm: true,
+          expected_count: summary.invoiceCount,
+          expected_total: summary.totalReady,
+        }),
       });
       const data = await res.json();
 
       if (!res.ok) {
         toast.error(data.error ?? "Charge failed");
+        if (res.status === 409) await reload();
         return;
       }
 
@@ -107,11 +122,7 @@ export function AutoPayTab() {
         toast.error(`${data.failed} charge${data.failed === 1 ? "" : "s"} failed`);
       }
 
-      // Refresh data
-      const refreshRes = await fetch("/api/billing/autopay");
-      const refreshData = await refreshRes.json();
-      setCustomers(refreshData.customers ?? []);
-      setSummary(refreshData.summary ?? summary);
+      await reload();
     } catch {
       toast.error("Charge failed — network error");
     } finally {
@@ -153,8 +164,8 @@ export function AutoPayTab() {
               ${summary.totalReady.toFixed(2)}
             </p>
             <p className="text-sm text-green-600">
-              {summary.willCharge} customer{summary.willCharge === 1 ? "" : "s"}{" "}
-              ready to charge
+              {plural(summary.invoiceCount, "due invoice")} from{" "}
+              {plural(summary.willCharge, "AutoPay customer")} ready to charge
             </p>
           </div>
         </div>
@@ -198,14 +209,19 @@ export function AutoPayTab() {
       <ConfirmDialog
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
-        title="Charge all cards on file?"
+        title="Charge AutoPay customers?"
         description={
           <>
-            This charges {summary.willCharge} customer{summary.willCharge === 1 ? "" : "s"} a
-            total of ${summary.totalReady.toFixed(2)}. Charges cannot be undone from here.
+            This charges{" "}
+            <span className="font-medium text-foreground">
+              {plural(summary.invoiceCount, "due invoice")} for {plural(summary.willCharge, "customer")}
+              , ${summary.totalReady.toFixed(2)} in total
+            </span>
+            . Only customers on AutoPay with a card on file are charged, and only for invoices
+            due today or earlier. Charges cannot be undone from here.
           </>
         }
-        confirmLabel={`Charge ${summary.willCharge} customer${summary.willCharge === 1 ? "" : "s"}`}
+        confirmLabel={`Charge $${summary.totalReady.toFixed(2)}`}
         onConfirm={() => {
           void handleChargeAll();
         }}
@@ -228,11 +244,6 @@ export function AutoPayTab() {
                 <span className="flex items-center gap-1 text-red-600">
                   <XCircle className="size-3.5" />
                   {chargeResults.failed} failed
-                </span>
-              )}
-              {chargeResults.skipped > 0 && (
-                <span className="text-muted-foreground">
-                  {chargeResults.skipped} skipped
                 </span>
               )}
             </div>
@@ -260,7 +271,7 @@ export function AutoPayTab() {
           <CardContent className="py-12 text-center">
             <CreditCard className="mx-auto mb-3 size-8 text-muted-foreground/50" />
             <p className="text-sm text-muted-foreground">
-              No customers with outstanding balances.
+              No AutoPay customers have an invoice due.
             </p>
           </CardContent>
         </Card>

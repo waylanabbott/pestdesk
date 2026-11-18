@@ -3,6 +3,7 @@ import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { getAuthedCompanyId } from "@/lib/api-auth";
 import { getImpersonatedCompanyId, isAdminEmail } from "@/lib/admin";
 import { chargeCustomer } from "@/lib/stripe-connect";
+import { getAutopayDue } from "@/lib/autopay";
 
 export async function POST(request: Request) {
   const auth = await getAuthedCompanyId();
@@ -15,11 +16,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Payment operations are not available during admin impersonation" }, { status: 403 });
   }
 
+  // The confirmation the user saw. If what is due has changed since, nothing
+  // is charged and they are asked to look again.
   const body = await request.json().catch(() => ({}));
-  if (!body.confirm) {
-    return NextResponse.json({ error: "Requires { confirm: true } to proceed" }, { status: 400 });
+  if (!body.confirm || typeof body.expected_count !== "number" || typeof body.expected_total !== "number") {
+    return NextResponse.json(
+      { error: "Requires { confirm: true, expected_count, expected_total } to proceed" },
+      { status: 400 }
+    );
   }
-  const limit = typeof body.limit === "number" ? body.limit : 50;
 
   const svc = createServiceClient();
 
@@ -37,89 +42,50 @@ export async function POST(request: Request) {
     );
   }
 
-  const { data: invoices } = await svc
-    .from("invoices")
-    .select(
-      "id, customer_id, total, amount_paid, invoice_number, customer:customers(id, first_name, last_name, stripe_customer_id, card_on_file, card_exp_month, card_exp_year)"
-    )
-    .eq("company_id", auth.companyId)
-    .in("status", ["sent", "overdue"])
-    .limit(limit);
-
-  if (!invoices?.length) {
-    return NextResponse.json({
-      charged: 0,
-      failed: 0,
-      skipped: 0,
-      total_collected: 0,
-      results: [],
-    });
+  // The same list the AutoPay tab shows: due invoices of autopay customers
+  // with a usable card (lib/autopay.ts).
+  let due: Awaited<ReturnType<typeof getAutopayDue>>;
+  try {
+    due = await getAutopayDue(svc, auth.companyId);
+  } catch (err) {
+    console.error("[charge-all] Loading due invoices failed:", err);
+    return NextResponse.json({ error: "Could not load the invoices to charge. Nothing was charged." }, { status: 500 });
   }
 
-  const now = new Date();
-  const currentMonth = now.getMonth() + 1;
-  const currentYear = now.getFullYear();
+  if (
+    due.summary.invoiceCount !== body.expected_count ||
+    Math.round(due.summary.totalReady * 100) !== Math.round(body.expected_total * 100)
+  ) {
+    return NextResponse.json(
+      { error: "The invoices due have changed since this page loaded. Nothing was charged. Review the list and try again." },
+      { status: 409 }
+    );
+  }
 
   const results: Array<{
     invoice_id: string;
     invoice_number: string;
     customer_name: string;
     amount: number;
-    status: "charged" | "failed" | "skipped";
+    status: "charged" | "failed";
     error?: string;
     payment_intent_id?: string;
   }> = [];
 
   let charged = 0;
   let failed = 0;
-  let skipped = 0;
   let totalCollected = 0;
 
-  for (const inv of invoices) {
-    const balance = inv.total - inv.amount_paid;
-    if (balance <= 0) continue;
+  const toCharge = due.customers
+    .filter((c) => c.charge_status === "will_charge")
+    .flatMap((customer) => customer.invoices.map((inv) => ({ customer, inv })));
 
-    const customer = Array.isArray(inv.customer)
-      ? inv.customer[0]
-      : inv.customer;
-
-    if (!customer?.stripe_customer_id || !customer?.card_on_file) {
-      skipped++;
-      results.push({
-        invoice_id: inv.id,
-        invoice_number: inv.invoice_number,
-        customer_name: `${customer?.first_name ?? ""} ${customer?.last_name ?? ""}`.trim(),
-        amount: balance,
-        status: "skipped",
-        error: !customer?.stripe_customer_id
-          ? "No Stripe account"
-          : "No card on file",
-      });
-      continue;
-    }
-
-    if (
-      customer.card_exp_year &&
-      customer.card_exp_month &&
-      (customer.card_exp_year < currentYear ||
-        (customer.card_exp_year === currentYear &&
-          customer.card_exp_month < currentMonth))
-    ) {
-      skipped++;
-      results.push({
-        invoice_id: inv.id,
-        invoice_number: inv.invoice_number,
-        customer_name: `${customer.first_name} ${customer.last_name}`,
-        amount: balance,
-        status: "skipped",
-        error: "Card expired",
-      });
-      continue;
-    }
+  for (const { customer, inv } of toCharge) {
+    const balance = inv.balance;
 
     try {
       const intent = await chargeCustomer(
-        customer.stripe_customer_id,
+        customer.stripe_customer_id!,
         balance,
         `Invoice ${inv.invoice_number}`,
         connectedAccountId
@@ -167,6 +133,7 @@ export async function POST(request: Request) {
         status: "charged",
       });
     } catch (err) {
+      console.error("[charge-all] Charge failed for invoice", inv.id, err);
       failed++;
       results.push({
         invoice_id: inv.id,
@@ -182,7 +149,6 @@ export async function POST(request: Request) {
   return NextResponse.json({
     charged,
     failed,
-    skipped,
     total_collected: totalCollected,
     results,
   });

@@ -54,13 +54,15 @@ export async function POST(request: NextRequest) {
   const callSid = formData.get("CallSid") as string | null;
   const callerPhone = formData.get("From") as string | null;
 
-  await supabase.from("leads").insert({
+  // The caller is transferred whether or not the lead could be recorded.
+  const { error: leadError } = await supabase.from("leads").insert({
     company_id: companyId,
     channel: "voice",
     status: "handed_off",
     homeowner_phone: callerPhone,
     summary: `Caller pressed 1 for human representative (CallSid: ${callSid ?? "unknown"})`,
   });
+  if (leadError) console.error("[voice-dtmf] Recording the transferred call failed:", { call_sid: callSid, error: leadError });
 
   const twiml = generateTransferTwiml(company.phone);
   return new NextResponse(twiml, {

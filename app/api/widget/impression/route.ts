@@ -9,7 +9,9 @@ export async function POST(request: Request) {
     }
 
     const supabase = createServiceClient();
-    await supabase.from("widget_impressions").insert({ company_id });
+    // Counting a view must never break the widget: log and carry on.
+    const { error } = await supabase.from("widget_impressions").insert({ company_id });
+    if (error) console.error("[widget-impression] Insert failed:", error);
 
     return NextResponse.json({ ok: true });
   } catch {

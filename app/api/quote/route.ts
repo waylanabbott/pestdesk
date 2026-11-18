@@ -70,7 +70,7 @@ export async function POST(request: Request) {
       return json({ error: "Company not found" }, 404, request);
     }
 
-    const { data: lead } = await supabase
+    const { data: lead, error: leadError } = await supabase
       .from("leads")
       .insert({
         company_id,
@@ -89,6 +89,7 @@ export async function POST(request: Request) {
       .select("id")
       .single();
 
+    if (leadError) console.error("[quote] Creating the lead failed:", leadError);
     if (!lead) {
       return json({ error: "Failed to create lead" }, 500, request);
     }
@@ -114,10 +115,12 @@ export async function POST(request: Request) {
         `Family-owned with a 5-star rating on Google.\n\n` +
         `Ready to schedule? Reply here or call ${company.phone || "us"}`;
 
-      await supabase
+      // The customer still gets their quote if the price cannot be recorded.
+      const { error: priceError } = await supabase
         .from("leads")
         .update({ quoted_price: quote.price })
         .eq("id", lead.id);
+      if (priceError) console.error("[quote] Saving the quoted price failed:", { lead_id: lead.id, error: priceError });
     } else {
       smsBody =
         `Hi${name ? ` ${name}` : ""}, this is ${company.name}. ` +

@@ -92,13 +92,15 @@ export async function POST(request: Request) {
       .replace(/\{ai_name\}/g, aiName)
       .replace(/\{company_name\}/g, company.name);
 
-    await supabase.from("messages").insert({
+    // The lead exists either way; a lost greeting must not break the widget.
+    const { error: greetingError } = await supabase.from("messages").insert({
       lead_id: lead.id,
       company_id,
       role: "assistant",
       content: greeting,
       channel: channel || "chat",
     });
+    if (greetingError) console.error("Failed to save the greeting:", { lead_id: lead.id, error: greetingError });
 
     return NextResponse.json(lead, { status: 201 });
   } catch {

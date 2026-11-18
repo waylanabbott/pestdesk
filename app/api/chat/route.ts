@@ -58,11 +58,13 @@ export async function POST(request: Request) {
       .maybeSingle();
 
     if (!leadCheck) {
-      const { data: newLead } = await supabase
+      const { data: newLead, error: leadError } = await supabase
         .from("leads")
         .insert({ company_id, channel: "chat", status: "new" })
         .select("id")
         .single();
+      // A chat has nowhere to be saved without its lead, so this one stops.
+      if (leadError) console.error("[chat] Creating the lead failed:", leadError);
       if (!newLead) {
         return NextResponse.json(
           { error: "Failed to create lead" },

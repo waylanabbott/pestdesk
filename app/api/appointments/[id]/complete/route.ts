@@ -46,10 +46,14 @@ export async function PATCH(
   }
 
   // Mark as completed
-  await serviceSupabase
+  const { error: completeError } = await serviceSupabase
     .from("appointments")
     .update({ status: "completed" })
     .eq("id", id);
+  if (completeError) {
+    console.error("[appointment-complete] Update failed:", completeError);
+    return NextResponse.json({ error: "Could not complete the appointment" }, { status: 500 });
+  }
 
   let nextAppointment = null;
 
@@ -122,7 +126,7 @@ export async function PATCH(
     }
 
     // Create the next appointment
-    const { data: newAppt } = await serviceSupabase
+    const { data: newAppt, error: nextError } = await serviceSupabase
       .from("appointments")
       .insert({
         lead_id: appointment.lead_id,
@@ -140,6 +144,21 @@ export async function PATCH(
       })
       .select("id, scheduled_at")
       .single();
+
+    if (nextError || !newAppt) {
+      console.error("[appointment-complete] Next recurring appointment was not created:", {
+        appointment_id: id,
+        calendar_event_id: calendarEventId,
+        error: nextError,
+      });
+      return NextResponse.json(
+        {
+          error: "The appointment was completed, but the next recurring appointment could not be scheduled. Schedule it by hand.",
+          completed: true,
+        },
+        { status: 500 }
+      );
+    }
 
     nextAppointment = newAppt;
 

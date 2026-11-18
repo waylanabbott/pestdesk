@@ -67,11 +67,15 @@ export async function DELETE(request: Request) {
     if (!id)
       return NextResponse.json({ error: "ID required" }, { status: 400 });
 
-    await db
+    const { error } = await db
       .from("technicians")
       .update({ active: false })
       .eq("id", id)
       .eq("company_id", auth.companyId);
+    if (error) {
+      console.error("[technicians] Removing a technician failed:", error);
+      return NextResponse.json({ error: "Could not remove the technician" }, { status: 500 });
+    }
 
     return NextResponse.json({ ok: true });
   } catch {

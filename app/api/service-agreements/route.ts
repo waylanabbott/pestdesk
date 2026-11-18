@@ -189,7 +189,7 @@ export async function POST(request: Request) {
       }
 
       if (sentSms || sentEmail) {
-        await db
+        const { error: statusError } = await db
           .from("service_agreements")
           .update({
             status: "sent",
@@ -197,6 +197,13 @@ export async function POST(request: Request) {
             updated_at: new Date().toISOString(),
           })
           .eq("id", agreement.id);
+        if (statusError) {
+          console.error("[agreements] Sent but not marked as sent:", { agreement_id: agreement.id, error: statusError });
+          return NextResponse.json(
+            { error: "The agreement was sent but could not be marked as sent. Do not send it again." },
+            { status: 500 }
+          );
+        }
 
         const method =
           sentSms && sentEmail ? "both" : sentSms ? "sms" : "email";

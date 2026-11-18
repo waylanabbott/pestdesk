@@ -39,7 +39,7 @@ export async function POST(
       customerId = existingCustomer.id;
     } else {
       const parts = (lead.homeowner_name || "Customer").split(" ");
-      const { data: newCustomer } = await svc
+      const { data: newCustomer, error: customerError } = await svc
         .from("customers")
         .insert({
           company_id: auth.companyId,
@@ -56,6 +56,7 @@ export async function POST(
         })
         .select("id")
         .single();
+      if (customerError) console.error("[send-contract] Creating the customer failed:", customerError);
       customerId = newCustomer?.id ?? null;
     }
 

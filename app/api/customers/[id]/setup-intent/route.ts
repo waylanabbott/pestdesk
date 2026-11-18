@@ -62,13 +62,22 @@ export async function POST(
       );
       stripeCustomerId = stripeCustomer.id;
 
-      await svc
+      const { error: saveError } = await svc
         .from("customers")
         .update({
           stripe_customer_id: stripeCustomerId,
           updated_at: new Date().toISOString(),
         })
         .eq("id", customerId);
+      // A card saved to a Stripe customer we have no record of could never be charged.
+      if (saveError) {
+        console.error("[setup-intent] Stripe customer was not saved:", {
+          customer_id: customerId,
+          stripe_customer_id: stripeCustomerId,
+          error: saveError,
+        });
+        return NextResponse.json({ error: "Could not start card setup. Please try again." }, { status: 500 });
+      }
     }
 
     const setupIntent = await createSetupIntent(

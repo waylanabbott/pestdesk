@@ -54,6 +54,7 @@ export async function POST() {
 
     const stripe = new Stripe(key, { apiVersion: "2026-04-22.dahlia" });
     let synced = 0;
+    let failed = 0;
 
     for (const cust of customers) {
       try {
@@ -67,7 +68,7 @@ export async function POST() {
         const pm = paymentMethods.data[0];
         const card = pm.card!;
 
-        await svc
+        const { error: saveError } = await svc
           .from("customers")
           .update({
             card_on_file: true,
@@ -78,14 +79,17 @@ export async function POST() {
             updated_at: new Date().toISOString(),
           })
           .eq("id", cust.id);
+        if (saveError) throw saveError;
 
         synced++;
-      } catch {
-        // Skip individual failures
+      } catch (err) {
+        // One customer failing does not stop the rest, but it is counted.
+        console.error("[sync-cards] Customer was not synced:", { customer_id: cust.id, error: err });
+        failed++;
       }
     }
 
-    return NextResponse.json({ synced, total: customers.length });
+    return NextResponse.json({ synced, failed, total: customers.length });
   } catch {
     return NextResponse.json({ error: "Internal error" }, { status: 500 });
   }

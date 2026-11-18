@@ -143,7 +143,7 @@ export async function PATCH(
 
           if (!phoneMatch?.data && !emailMatch?.data) {
             const parts = (updated.homeowner_name ?? "Customer").split(" ");
-            await svc.from("customers").insert({
+            const { error: customerError } = await svc.from("customers").insert({
               company_id: lead.company_id,
               first_name: parts[0] || "Customer",
               last_name: parts.slice(1).join(" ") || "",
@@ -156,6 +156,13 @@ export async function PATCH(
               source: "lead",
               lead_id: id,
             });
+            if (customerError) {
+              console.error("[lead-update] Creating the customer failed:", customerError);
+              return NextResponse.json(
+                { error: "The lead was saved, but its customer record could not be created." },
+                { status: 500 }
+              );
+            }
           }
         }
       } catch (err) {

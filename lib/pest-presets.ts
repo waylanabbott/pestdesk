@@ -93,6 +93,19 @@ export const TARGET_PESTS = [
   "Other",
 ] as const;
 
+// The choices on the public quote form. /api/quote accepts nothing else.
+export const QUOTE_PEST_TYPES = [
+  "Ants",
+  "Scorpions",
+  "Spiders",
+  "Rodents / Mice",
+  "Cockroaches",
+  "Bed Bugs",
+  "Bees / Wasps",
+  "Pigeons",
+  "Other",
+] as const;
+
 export const TARGET_AREAS = [
   "Interior - General",
   "Interior - Kitchen",

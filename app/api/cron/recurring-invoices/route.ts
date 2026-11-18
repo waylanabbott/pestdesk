@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { sendInvoiceEmail } from "@/lib/resend";
 import { chargeCustomer } from "@/lib/stripe-connect";
+import { canAutoCharge } from "@/lib/autopay";
+import { dayKey } from "@/lib/lead-metrics";
 
 export async function GET(request: NextRequest) {
   const cronSecret = process.env.CRON_SECRET;
@@ -20,8 +22,8 @@ export async function GET(request: NextRequest) {
       `id, company_id, customer_id, service_id, interval, price, next_service_date,
        auto_charge, invoice_in_advance, last_invoiced_date,
        services!inner(name),
-       customers!inner(first_name, last_name, email, stripe_customer_id, card_on_file, portal_token),
-       companies!inner(id, name, phone, default_tax_rate, stripe_connect_account_id)`
+       customers!inner(first_name, last_name, email, status, stripe_customer_id, card_on_file, card_exp_month, card_exp_year, portal_token),
+       companies!inner(id, name, phone, timezone, default_tax_rate, stripe_connect_account_id)`
     )
     .eq("status", "active")
     .eq("invoice_in_advance", true)
@@ -107,14 +109,18 @@ export async function GET(request: NextRequest) {
 
     let chargedButNotSaved = false;
 
-    // Auto-charge if enabled and customer has a card on file
-    if (
-      plan.auto_charge &&
-      customer.stripe_customer_id &&
-      customer.card_on_file &&
-      company.stripe_connect_account_id &&
-      total > 0
-    ) {
+    // Same rule as Charge all: AutoPay on, an active customer, and a card
+    // that has not expired. Otherwise the invoice is emailed for payment.
+    const autoCharge =
+      plan.auto_charge && canAutoCharge(customer, dayKey(new Date(), company.timezone));
+    if (plan.auto_charge && !autoCharge) {
+      console.log("[recurring-invoices] AutoPay skipped, no usable card or inactive customer:", {
+        plan_id: plan.id,
+        invoice_id: invoice.id,
+      });
+    }
+
+    if (autoCharge && company.stripe_connect_account_id && total > 0) {
       try {
         const chargeResult = await chargeCustomer(
           customer.stripe_customer_id,

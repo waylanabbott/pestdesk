@@ -49,6 +49,37 @@ export interface AutopaySummary {
 
 const toCents = (amount: number) => Math.round(amount * 100);
 
+interface CardHolder {
+  status: string;
+  stripe_customer_id: string | null;
+  card_on_file: boolean | null;
+  card_exp_month: number | null;
+  card_exp_year: number | null;
+}
+
+// Whether a customer has a card, and whether it has expired. `today` is a
+// YYYY-MM-DD day in the company's timezone. A card with no expiry on record
+// counts as not expired.
+export function cardState(customer: CardHolder, today: string): { hasCard: boolean; cardExpired: boolean } {
+  const [thisYear, thisMonth] = today.split("-").map(Number);
+  return {
+    hasCard: !!customer.card_on_file && !!customer.stripe_customer_id,
+    cardExpired:
+      !!customer.card_exp_year &&
+      !!customer.card_exp_month &&
+      (customer.card_exp_year < thisYear ||
+        (customer.card_exp_year === thisYear && customer.card_exp_month < thisMonth)),
+  };
+}
+
+// The customer half of the autopay rule, shared by Charge all and the
+// recurring-invoices cron: an active customer with a card that has not
+// expired. The caller checks that the plan itself has auto_charge on.
+export function canAutoCharge(customer: CardHolder, today: string): boolean {
+  const { hasCard, cardExpired } = cardState(customer, today);
+  return customer.status === "active" && hasCard && !cardExpired;
+}
+
 // Throws when a query fails: a charge run must never go ahead on partial data.
 export async function getAutopayDue(
   db: SupabaseClient,
@@ -61,7 +92,6 @@ export async function getAutopayDue(
     .single();
   if (companyError) throw companyError;
   const today = dayKey(new Date(), company.timezone);
-  const [thisYear, thisMonth] = today.split("-").map(Number);
 
   const { data: plans, error: plansError } = await db
     .from("service_plans")
@@ -119,11 +149,7 @@ export async function getAutopayDue(
     const due = dueByCustomer.get(c.id);
     if (!due) continue;
 
-    const hasCard = !!c.card_on_file && !!c.stripe_customer_id;
-    const cardExpired =
-      !!c.card_exp_year &&
-      !!c.card_exp_month &&
-      (c.card_exp_year < thisYear || (c.card_exp_year === thisYear && c.card_exp_month < thisMonth));
+    const { hasCard, cardExpired } = cardState(c, today);
 
     customers.push({
       id: c.id,
@@ -138,7 +164,7 @@ export async function getAutopayDue(
       card_exp_year: c.card_exp_year,
       balance: due.reduce((sum, inv) => sum + toCents(inv.balance), 0) / 100,
       invoices: due,
-      charge_status: hasCard && !cardExpired ? "will_charge" : "fix_payment",
+      charge_status: canAutoCharge(c, today) ? "will_charge" : "fix_payment",
     });
   }
 

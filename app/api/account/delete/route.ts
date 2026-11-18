@@ -70,27 +70,14 @@ export async function DELETE() {
     companyId = company.id;
   }
 
-  // Fetch company record before deletion for cleanup
-  const { data: companyRecord } = await svc
+  // Fetch company record before deletion for cleanup. Without it the Stripe
+  // subscription could not be cancelled afterwards, so nothing is deleted.
+  const { data: companyRecord, error: companyReadError } = await svc
     .from("companies")
     .select("user_id, stripe_customer_id, stripe_subscription_id")
     .eq("id", companyId)
     .single();
-
-  // Cancel Stripe subscription and delete customer
-  if (companyRecord?.stripe_subscription_id || companyRecord?.stripe_customer_id) {
-    try {
-      const stripe = getStripe();
-      if (companyRecord.stripe_subscription_id) {
-        await stripe.subscriptions.cancel(companyRecord.stripe_subscription_id);
-      }
-      if (companyRecord.stripe_customer_id) {
-        await stripe.customers.del(companyRecord.stripe_customer_id);
-      }
-    } catch (err) {
-      console.error("[account-delete] Stripe cleanup failed:", err);
-    }
-  }
+  if (companyReadError || !companyRecord) return deleteFailed("company lookup", companyReadError);
 
   // Delete in dependency order — children first
   const { error: messagesError } = await svc.from("messages").delete().eq("company_id", companyId);
@@ -116,6 +103,31 @@ export async function DELETE() {
   const { error: companyError } = await svc.from("companies").delete().eq("id", companyId);
   if (companyError) return deleteFailed("companies", companyError);
 
+  // Billing stops only now, after every delete has succeeded. A deletion that
+  // stopped part-way returns above, so an account that still exists keeps its
+  // subscription.
+  let billingCancelled = true;
+  if (companyRecord.stripe_subscription_id || companyRecord.stripe_customer_id) {
+    try {
+      const stripe = getStripe();
+      if (companyRecord.stripe_subscription_id) {
+        await stripe.subscriptions.cancel(companyRecord.stripe_subscription_id);
+      }
+      if (companyRecord.stripe_customer_id) {
+        await stripe.customers.del(companyRecord.stripe_customer_id);
+      }
+    } catch (err) {
+      // The account is gone but may still be billed: this needs a person.
+      billingCancelled = false;
+      console.error("[account-delete] Account deleted but Stripe was NOT cancelled:", {
+        company_id: companyId,
+        stripe_subscription_id: companyRecord.stripe_subscription_id,
+        stripe_customer_id: companyRecord.stripe_customer_id,
+        error: err,
+      });
+    }
+  }
+
   // Delete the auth user so the email can be reused
   if (companyRecord?.user_id) {
     try {
@@ -130,5 +142,5 @@ export async function DELETE() {
     await supabase.auth.signOut();
   }
 
-  return NextResponse.json({ deleted: true });
+  return NextResponse.json({ deleted: true, billing_cancelled: billingCancelled });
 }

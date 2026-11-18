@@ -24,6 +24,7 @@ export async function GET(request: NextRequest) {
 
   const now = new Date();
   let applied = 0;
+  let failed = 0;
 
   for (const company of companies) {
     // A fee is due once an invoice has been overdue for the grace period:
@@ -51,7 +52,7 @@ export async function GET(request: NextRequest) {
 
       const newTotal = inv.total + feeAmount;
 
-      await supabase
+      const { error: feeError } = await supabase
         .from("invoices")
         .update({
           late_fee_applied: true,
@@ -61,19 +62,34 @@ export async function GET(request: NextRequest) {
           updated_at: now.toISOString(),
         })
         .eq("id", inv.id);
+      // Nothing changed on this invoice; the next run tries it again.
+      if (feeError) {
+        console.error("[late-fees] Applying the fee failed:", { invoice_id: inv.id, error: feeError });
+        failed++;
+        continue;
+      }
 
       // Add late fee as a line item
-      await supabase.from("invoice_line_items").insert({
+      const { error: itemError } = await supabase.from("invoice_line_items").insert({
         invoice_id: inv.id,
         description: `Late fee — ${company.late_fee_type === "percent" ? `${company.late_fee_amount}%` : `$${feeAmount.toFixed(2)}`}`,
         quantity: 1,
         unit_price: feeAmount,
         total: feeAmount,
       });
+      // The total already includes the fee; only the line explaining it is missing.
+      if (itemError) {
+        console.error("[late-fees] Fee applied but its line item was not saved:", {
+          invoice_id: inv.id,
+          fee: feeAmount,
+          error: itemError,
+        });
+        failed++;
+      }
 
       applied++;
     }
   }
 
-  return NextResponse.json({ applied });
+  return NextResponse.json({ applied, failed });
 }

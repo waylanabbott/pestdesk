@@ -13,6 +13,7 @@ export async function GET(request: NextRequest) {
   const now = new Date();
   const twentyFourHoursAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
   let sent = 0;
+  let failed = 0;
 
   // Email 2: Companies created >24h ago that haven't finished onboarding
   const { data: incomplete } = await supabase
@@ -24,10 +25,15 @@ export async function GET(request: NextRequest) {
 
   for (const company of incomplete ?? []) {
     await sendOnboardingReminder(company);
-    await supabase
+    const { error } = await supabase
       .from("companies")
       .update({ onboarding_email_2_sent: true })
       .eq("id", company.id);
+    // Unmarked, this company gets the same email again on the next run.
+    if (error) {
+      console.error("[onboarding-emails] Email 2 sent but not recorded:", { company_id: company.id, error });
+      failed++;
+    }
     sent++;
   }
 
@@ -43,13 +49,17 @@ export async function GET(request: NextRequest) {
     const completedAt = new Date(company.onboarding_completed_at);
     if (completedAt <= twentyFourHoursAgo) {
       await sendGoLiveEmail(company);
-      await supabase
+      const { error } = await supabase
         .from("companies")
         .update({ onboarding_email_3_sent: true })
         .eq("id", company.id);
+      if (error) {
+        console.error("[onboarding-emails] Email 3 sent but not recorded:", { company_id: company.id, error });
+        failed++;
+      }
       sent++;
     }
   }
 
-  return NextResponse.json({ ok: true, sent });
+  return NextResponse.json({ ok: failed === 0, sent, failed });
 }

@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
       const nextDate = calculateNextDate(lastDate, appt.recurring_interval);
 
       // Create next appointment
-      const { data: newAppt } = await supabase
+      const { data: newAppt, error: createError } = await supabase
         .from("appointments")
         .insert({
           company_id: appt.company_id,
@@ -50,13 +50,28 @@ export async function GET(request: NextRequest) {
         .select("id")
         .single();
 
+      // Not created: leave the old one unmarked so the next run tries again.
+      if (createError || !newAppt) {
+        console.error("[recurring-appointments] Next appointment was not created:", {
+          appointment_id: appt.id,
+          error: createError,
+        });
+        continue;
+      }
+
       // Mark the old one so we don't schedule again
-      await supabase
+      const { error: markError } = await supabase
         .from("appointments")
         .update({ next_scheduled: true })
         .eq("id", appt.id);
-
-      if (!newAppt) continue;
+      if (markError) {
+        // Unmarked, the next run would schedule a duplicate.
+        console.error("[recurring-appointments] Next appointment created but the old one was not marked:", {
+          appointment_id: appt.id,
+          next_appointment_id: newAppt.id,
+          error: markError,
+        });
+      }
 
       // Get company info for notifications
       const { data: company } = await supabase

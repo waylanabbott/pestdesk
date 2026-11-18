@@ -33,13 +33,17 @@ export async function GET() {
     status.chargesEnabled !== company.stripe_connect_charges_enabled ||
     status.payoutsEnabled !== company.stripe_connect_payouts_enabled
   ) {
-    await svc
+    const { error } = await svc
       .from("companies")
       .update({
         stripe_connect_charges_enabled: status.chargesEnabled,
         stripe_connect_payouts_enabled: status.payoutsEnabled,
       })
       .eq("id", company.id);
+    if (error) {
+      console.error("[stripe-status] Saving the Stripe status failed:", error);
+      return NextResponse.json({ error: "Could not save the Stripe status" }, { status: 500 });
+    }
   }
 
   return NextResponse.json({

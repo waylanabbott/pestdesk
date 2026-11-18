@@ -53,10 +53,14 @@ export async function POST(request: Request) {
 
   try {
     // Save the website URL to the company record
-    await supabase
+    const { error: urlError } = await supabase
       .from("companies")
       .update({ website_url: url })
       .eq("id", company_id);
+    if (urlError) {
+      console.error("Scrape: saving the website address failed:", urlError);
+      return NextResponse.json({ error: "Could not save the website address" }, { status: 500 });
+    }
 
     // Fetch the website HTML
     const res = await fetch(url, {
@@ -266,7 +270,14 @@ Return ONLY valid JSON in this exact format, no other text:
       }
     }
     if (Object.keys(autoApply).length > 0) {
-      await supabase.from("companies").update(autoApply).eq("id", company_id);
+      const { error: applyError } = await supabase.from("companies").update(autoApply).eq("id", company_id);
+      if (applyError) {
+        console.error("Scrape: saving the imported details failed:", applyError);
+        return NextResponse.json(
+          { error: "The website was read, but its details could not be saved" },
+          { status: 500 }
+        );
+      }
     }
 
     const conflicts = changes.filter((c) => c.conflict);

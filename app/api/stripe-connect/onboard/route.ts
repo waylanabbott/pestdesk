@@ -31,10 +31,19 @@ export async function POST() {
       businessName: company.name ?? "Pest Control Co",
     });
 
-    await svc
+    const { error } = await svc
       .from("companies")
       .update({ stripe_connect_account_id: accountId })
       .eq("id", company.id);
+    // Unsaved, the next attempt would open a second Stripe account.
+    if (error) {
+      console.error("[stripe-onboard] Stripe account was created but not saved:", {
+        company_id: company.id,
+        stripe_account_id: accountId,
+        error,
+      });
+      return NextResponse.json({ error: "Could not start Stripe setup. Please try again." }, { status: 500 });
+    }
   }
 
   const url = await createAccountLink(

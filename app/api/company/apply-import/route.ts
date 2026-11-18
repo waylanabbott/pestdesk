@@ -32,7 +32,11 @@ export async function POST(req: Request) {
     return NextResponse.json({ success: true, applied: [] });
   }
 
-  await supabase.from("companies").update(update).eq("id", company.id);
+  const { error } = await supabase.from("companies").update(update).eq("id", company.id);
+  if (error) {
+    console.error("[apply-import] Update failed:", error);
+    return NextResponse.json({ error: "Could not save the imported details" }, { status: 500 });
+  }
 
   return NextResponse.json({ success: true, applied: Object.keys(update) });
 }

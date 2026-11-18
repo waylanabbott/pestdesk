@@ -68,7 +68,14 @@ export async function POST() {
   if (profile.website) autoApply.website_url = profile.website;
 
   if (Object.keys(autoApply).length > 0) {
-    await supabase.from("companies").update(autoApply).eq("id", company.id);
+    const { error } = await supabase.from("companies").update(autoApply).eq("id", company.id);
+    if (error) {
+      console.error("[gbp-import] Update failed:", error);
+      return NextResponse.json(
+        { error: "The Google profile was read, but its details could not be saved" },
+        { status: 500 }
+      );
+    }
   }
 
   const conflicts = changes.filter((c) => c.conflict);

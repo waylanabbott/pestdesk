@@ -65,8 +65,16 @@ interface AppointmentRecord {
   address: string;
 }
 
+// The visit Convert & Schedule created, as it stands now.
+export interface BookedVisit {
+  scheduled_date: string;
+  scheduled_time_slot: string | null;
+  status: string;
+}
+
 interface LeadDetailProps {
   lead: Lead;
+  bookedVisit?: BookedVisit | null;
   messages: Message[];
   appointments?: AppointmentRecord[];
 }
@@ -152,7 +160,11 @@ function InfoItem({
   );
 }
 
-export function LeadDetail({ lead, messages, appointments }: LeadDetailProps) {
+export function LeadDetail({ lead, bookedVisit, messages, appointments }: LeadDetailProps) {
+  // The visit's own date and slot win over the copy saved on the lead.
+  const visitDate = bookedVisit?.scheduled_date ?? lead.booking_date;
+  const visitTime = bookedVisit ? bookedVisit.scheduled_time_slot : lead.booking_time;
+  const visitCancelled = bookedVisit?.status === "cancelled";
   const router = useRouter();
   const [status, setStatus] = useState(lead.status);
   const [updating, setUpdating] = useState(false);
@@ -492,7 +504,30 @@ export function LeadDetail({ lead, messages, appointments }: LeadDetailProps) {
           )}
 
           {/* Booking Info */}
-          {lead.booked_at && !convertResult?.success && (
+          {lead.booked_at && !convertResult?.success && visitCancelled && visitDate && (
+            <Card className="border-amber-200 bg-amber-50/50 dark:bg-amber-900/10">
+              <CardContent className="flex items-center gap-2 py-4">
+                <CalendarDays className="size-5 text-amber-600 shrink-0" />
+                <div>
+                  <p className="text-sm font-medium text-amber-900 dark:text-amber-400">
+                    Visit cancelled
+                  </p>
+                  <p className="text-xs text-amber-800/80 dark:text-amber-400/70">
+                    It was scheduled for{" "}
+                    {new Date(visitDate + "T12:00:00").toLocaleDateString("en-US", {
+                      weekday: "short",
+                      month: "short",
+                      day: "numeric",
+                      year: "numeric",
+                    })}
+                    {visitTime ? `, ${visitTime}` : ""}
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {lead.booked_at && !convertResult?.success && !visitCancelled && (
             <Card className="border-green-200 bg-green-50/50 dark:bg-green-900/10">
               <CardContent className="flex items-center gap-2 py-4">
                 <CalendarDays className="size-5 text-green-600 shrink-0" />
@@ -500,16 +535,16 @@ export function LeadDetail({ lead, messages, appointments }: LeadDetailProps) {
                   <p className="text-sm font-medium text-green-800 dark:text-green-400">
                     Booked
                   </p>
-                  {lead.booking_date ? (
+                  {visitDate ? (
                     <>
                       <p className="text-sm text-green-800 dark:text-green-400">
-                        {new Date(lead.booking_date + "T12:00:00").toLocaleDateString("en-US", {
+                        {new Date(visitDate + "T12:00:00").toLocaleDateString("en-US", {
                           weekday: "short",
                           month: "short",
                           day: "numeric",
                           year: "numeric",
                         })}
-                        {lead.booking_time ? `, ${lead.booking_time}` : ""}
+                        {visitTime ? `, ${visitTime}` : ""}
                       </p>
                       <p className="text-xs text-green-700/70 dark:text-green-400/70">
                         Booked on{" "}

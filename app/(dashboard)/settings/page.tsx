@@ -214,7 +214,6 @@ export default async function SettingsPage() {
             <ReminderTextsSection enabled={company.sms_reminders_enabled === true} />
 
             <LateFeeSection
-              companyId={company.id}
               enabled={company.late_fee_enabled ?? false}
               days={company.late_fee_days ?? 30}
               amount={company.late_fee_amount ?? 25}

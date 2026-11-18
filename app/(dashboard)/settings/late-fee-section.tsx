@@ -16,7 +16,6 @@ import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 interface LateFeeProps {
-  companyId: string;
   enabled: boolean;
   days: number;
   amount: number;
@@ -24,7 +23,6 @@ interface LateFeeProps {
 }
 
 export function LateFeeSection({
-  companyId,
   enabled: initialEnabled,
   days: initialDays,
   amount: initialAmount,
@@ -43,7 +41,6 @@ export function LateFeeSection({
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          company_id: companyId,
           late_fee_enabled: enabled,
           late_fee_days: parseInt(days) || 30,
           late_fee_amount: parseFloat(amount) || 25,
@@ -53,7 +50,8 @@ export function LateFeeSection({
       if (res.ok) {
         toast.success("Late fee settings saved");
       } else {
-        toast.error("Failed to save");
+        const data = await res.json().catch(() => null);
+        toast.error(data?.error ?? "Failed to save");
       }
     } catch {
       toast.error("Failed to save");

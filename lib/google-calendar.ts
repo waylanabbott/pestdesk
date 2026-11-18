@@ -297,7 +297,6 @@ export async function syncVisitToCalendar(
     service_name: string;
     address: string;
     assigned_tech: string | null;
-    duration_minutes?: number;
   }
 ): Promise<string | null> {
   const supabase = createServiceClient();
@@ -327,16 +326,10 @@ export async function syncVisitToCalendar(
   }
 
   const tz = (company.timezone as string) ?? "America/Los_Angeles";
-  const time = visit.scheduled_time_slot ?? "08:00";
-  const dur = visit.duration_minutes ?? 60;
-
-  const [h, m] = time.split(":").map(Number);
-  const totalMin = h * 60 + m + dur;
-  const endH = Math.floor(totalMin / 60) % 24;
-  const endM = totalMin % 60;
-
-  const startLocal = `${visit.scheduled_date}T${time}:00`;
-  const endLocal = `${visit.scheduled_date}T${String(endH).padStart(2, "0")}:${String(endM).padStart(2, "0")}:00`;
+  const { start: startLocal, end: endLocal } = visitEventTimes(
+    visit.scheduled_date,
+    visit.scheduled_time_slot
+  );
 
   try {
     const description = [
@@ -366,7 +359,9 @@ export async function syncVisitToCalendar(
         .eq("id", visit.id);
     }
     return eventId;
-  } catch {
+  } catch (err) {
+    // The visit is saved either way; it just has no calendar event.
+    console.error("[calendar] Creating the visit's event failed:", { visit_id: visit.id, error: err });
     return null;
   }
 }

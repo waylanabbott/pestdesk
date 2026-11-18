@@ -370,3 +370,102 @@ export async function syncVisitToCalendar(
     return null;
   }
 }
+
+// ---------------------------------------------------------------------------
+// Keeping a visit's event in step with the visit
+// ---------------------------------------------------------------------------
+
+// The company's calendar, or null when none is connected. Throws when the
+// saved token can no longer be refreshed.
+async function companyCalendar(
+  companyId: string
+): Promise<{ calendar: calendar_v3.Calendar; tz: string } | null> {
+  const supabase = createServiceClient();
+  const { data: company, error } = await supabase
+    .from("companies")
+    .select("google_calendar_token, timezone")
+    .eq("id", companyId)
+    .single();
+  if (error) throw error;
+  if (!company?.google_calendar_token) return null;
+
+  const { calendar, tokenRefreshed, newToken } = await getCalendarClient(
+    company.google_calendar_token as CalendarToken
+  );
+  if (tokenRefreshed && newToken) {
+    const { error: saveError } = await supabase
+      .from("companies")
+      .update({ google_calendar_token: newToken })
+      .eq("id", companyId);
+    if (saveError) console.error("[calendar] Saving the refreshed token failed:", saveError);
+  }
+
+  return { calendar, tz: (company.timezone as string) ?? "America/Los_Angeles" };
+}
+
+// "2:00 PM" or "14:00" as minutes after midnight; null for anything else.
+function clockToMinutes(text: string): number | null {
+  const match = text.trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i);
+  if (!match) return null;
+  let hour = Number(match[1]);
+  const minute = Number(match[2]);
+  const period = match[3]?.toUpperCase();
+  if (period === "PM" && hour < 12) hour += 12;
+  if (period === "AM" && hour === 12) hour = 0;
+  if (hour > 23 || minute > 59) return null;
+  return hour * 60 + minute;
+}
+
+// Local start and end for a visit's event. A slot is "2:00 PM - 4:00 PM", a
+// single time, or free text; without a readable start the event sits at 8 AM,
+// and without a readable end it lasts an hour.
+export function visitEventTimes(
+  date: string,
+  slot: string | null
+): { start: string; end: string } {
+  const [startText, endText] = (slot ?? "").split(" - ");
+  const start = clockToMinutes(startText ?? "") ?? 8 * 60;
+  const parsedEnd = clockToMinutes(endText ?? "");
+  // The event stays on the visit's date.
+  const end = Math.min(parsedEnd !== null && parsedEnd > start ? parsedEnd : start + 60, 23 * 60 + 59);
+  const stamp = (minutes: number) =>
+    `${date}T${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}:00`;
+  return { start: stamp(start), end: stamp(end) };
+}
+
+// Move a visit's event to the visit's new date and time. Throws when Google
+// refuses; does nothing when the company has no calendar connected.
+export async function moveVisitCalendarEvent(
+  companyId: string,
+  eventId: string,
+  visit: { scheduled_date: string; scheduled_time_slot: string | null }
+): Promise<void> {
+  const connected = await companyCalendar(companyId);
+  if (!connected) return;
+
+  const { start, end } = visitEventTimes(visit.scheduled_date, visit.scheduled_time_slot);
+  await connected.calendar.events.patch({
+    calendarId: "primary",
+    eventId,
+    requestBody: {
+      start: { dateTime: start, timeZone: connected.tz },
+      end: { dateTime: end, timeZone: connected.tz },
+    },
+  });
+}
+
+// Delete a cancelled visit's event. An event that is already gone counts as
+// deleted. Throws on any other failure; does nothing when the company has no
+// calendar connected.
+export async function deleteVisitCalendarEvent(companyId: string, eventId: string): Promise<void> {
+  const connected = await companyCalendar(companyId);
+  if (!connected) return;
+
+  try {
+    await connected.calendar.events.delete({ calendarId: "primary", eventId });
+  } catch (err) {
+    const status = (err as { response?: { status?: number } }).response?.status;
+    if (status === 404 || status === 410) return;
+    throw err;
+  }
+}

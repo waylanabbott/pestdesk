@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { CalendarClock, XCircle } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
@@ -80,6 +81,9 @@ export function VisitActions({ customerId, visit, label, onChanged, className }:
         setError(data?.error ?? fallback);
         return false;
       }
+      // The visit is saved even when its Google Calendar event could not follow.
+      const saved = await res.json().catch(() => null);
+      if (saved?.calendar_warning) toast.warning(saved.calendar_warning, { duration: 10000 });
       onChanged();
       return true;
     } catch {

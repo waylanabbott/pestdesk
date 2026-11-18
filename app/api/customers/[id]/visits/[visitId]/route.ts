@@ -1,12 +1,14 @@
 import { NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { getAuthedCompanyId } from "@/lib/api-auth";
+import { deleteVisitCalendarEvent, moveVisitCalendarEvent } from "@/lib/google-calendar";
 
 const PLAN_VISIT_EXISTS = "This plan already has a visit on that date";
 
 // PATCH: reschedule a visit ({ scheduled_date, scheduled_time_slot }) or
 // cancel it ({ status: "cancelled" }). Only a visit that is still scheduled
-// can be changed.
+// can be changed. The visit's Google Calendar event follows it; if that fails
+// the visit is still saved and the response carries a calendar_warning.
 export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string; visitId: string }> }
@@ -21,7 +23,7 @@ export async function PATCH(
 
     const { data: visit } = await db
       .from("service_visits")
-      .select("id, status, service_plan_id, scheduled_date")
+      .select("id, status, service_plan_id, scheduled_date, calendar_event_id")
       .eq("id", visitId)
       .eq("customer_id", customerId)
       .eq("company_id", auth.companyId)
@@ -82,7 +84,24 @@ export async function PATCH(
       return NextResponse.json({ error: "Could not update the visit" }, { status: 500 });
     }
 
-    return NextResponse.json(updated);
+    const cancelled = updated.status === "cancelled";
+    let calendarWarning: string | null = null;
+    if (visit.calendar_event_id) {
+      try {
+        if (cancelled) {
+          await deleteVisitCalendarEvent(auth.companyId, visit.calendar_event_id);
+        } else {
+          await moveVisitCalendarEvent(auth.companyId, visit.calendar_event_id, updated);
+        }
+      } catch (err) {
+        console.error("[visit-update] Google Calendar was not updated for visit", visitId, err);
+        calendarWarning = cancelled
+          ? "The visit was cancelled, but its Google Calendar event could not be removed. Delete it in Google Calendar."
+          : "The visit was moved, but Google Calendar could not be updated. Change the event in Google Calendar.";
+      }
+    }
+
+    return NextResponse.json({ ...updated, calendar_warning: calendarWarning });
   } catch (err) {
     console.error("[visit-update] Error:", err);
     return NextResponse.json({ error: "Internal error" }, { status: 500 });

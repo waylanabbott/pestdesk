@@ -69,10 +69,23 @@ export async function POST(request: NextRequest) {
       payment_token: paymentToken,
     });
 
-    await supabase
+    const { error: saveError } = await supabase
       .from("invoices")
       .update({ stripe_payment_intent_id: pi.id })
       .eq("id", invoice.id);
+    // A payment that is not tied to the invoice could never be confirmed, so
+    // the customer is not given the chance to make it.
+    if (saveError) {
+      console.error("[pay] Payment intent could not be saved on the invoice:", {
+        invoice_id: invoice.id,
+        payment_intent_id: pi.id,
+        error: saveError,
+      });
+      return NextResponse.json(
+        { error: "Payment could not be started. Please try again." },
+        { status: 500 }
+      );
+    }
 
     return NextResponse.json({
       clientSecret: pi.client_secret,

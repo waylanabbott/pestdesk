@@ -52,7 +52,7 @@ export async function POST(request: NextRequest) {
     );
 
     if (pi.status === "succeeded") {
-      await supabase
+      const { error: saveError } = await supabase
         .from("invoices")
         .update({
           status: "paid",
@@ -60,6 +60,15 @@ export async function POST(request: NextRequest) {
           paid_at: new Date().toISOString(),
         })
         .eq("id", invoice.id);
+      // The customer has paid, so they are still told so; the invoice needs
+      // marking as paid by hand.
+      if (saveError) {
+        console.error("[pay-confirm] Payment succeeded but the invoice was not marked paid:", {
+          invoice_id: invoice.id,
+          payment_intent_id: pi.id,
+          error: saveError,
+        });
+      }
 
       return NextResponse.json({ status: "paid" });
     }

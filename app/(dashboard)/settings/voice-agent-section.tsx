@@ -320,7 +320,7 @@ export function VoiceAgentConfig({
             <Input
               id="business-phone"
               type="tel"
-              placeholder="(702) 755-0081"
+              placeholder="(555) 010-0100"
               value={businessPhone}
               onChange={(e) => setBusinessPhone(e.target.value)}
             />

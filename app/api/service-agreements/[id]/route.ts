@@ -40,6 +40,21 @@ export async function PATCH(
 
     const db = createServiceClient();
     const body = await request.json();
+    // Status moves to sent/signed only through the send and sign routes.
+    if ("status" in body && !["draft", "cancelled"].includes(body.status))
+      return NextResponse.json({ error: "Status can only be set to draft or cancelled" }, { status: 400 });
+
+    const { data: current } = await db
+      .from("service_agreements")
+      .select("status")
+      .eq("id", id)
+      .eq("company_id", auth.companyId)
+      .single();
+    if (!current)
+      return NextResponse.json({ error: "Not found" }, { status: 404 });
+    if (current.status === "signed")
+      return NextResponse.json({ error: "A signed agreement can't be changed" }, { status: 409 });
+
     const allowed = [
       "title",
       "body_html",

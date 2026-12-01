@@ -81,12 +81,6 @@ export async function PATCH(
       "lng",
       "notes",
       "status",
-      "card_on_file",
-      "card_last4",
-      "card_brand",
-      "card_exp_month",
-      "card_exp_year",
-      "stripe_customer_id",
     ];
 
     const updates: Record<string, unknown> = {};

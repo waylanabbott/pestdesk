@@ -65,6 +65,7 @@ export async function PATCH(
       .from("customers")
       .select("*, company:companies(name, phone, stripe_connect_account_id, logo_url, default_tax_rate)")
       .eq("id", customerId)
+      .eq("company_id", auth.companyId)
       .single();
 
     const companyData = customer?.company as unknown as {
@@ -83,6 +84,7 @@ export async function PATCH(
         .from("service_plans")
         .select("*")
         .eq("id", visit.service_plan_id)
+        .eq("company_id", auth.companyId)
         .single();
 
       if (plan) {
@@ -164,7 +166,7 @@ export async function PATCH(
         const { data: numResult } = await svc.rpc("next_invoice_number", { p_company_id: visit.company_id });
         const invoiceNumber = numResult || `INV-${Date.now()}`;
         const price = chargeResult
-          ? (visit.service_plan_id ? (await svc.from("service_plans").select("price").eq("id", visit.service_plan_id).single()).data?.price : null) ?? 0
+          ? (visit.service_plan_id ? (await svc.from("service_plans").select("price").eq("id", visit.service_plan_id).eq("company_id", auth.companyId).single()).data?.price : null) ?? 0
           : amount ?? 0;
 
         if (price > 0) {

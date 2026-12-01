@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
-import { getAuthedCompanyId } from "@/lib/api-auth";
+import { belongsToCompany, getAuthedCompanyId } from "@/lib/api-auth";
 
 export async function GET(
   request: Request,
@@ -55,6 +55,9 @@ export async function POST(
       return NextResponse.json({ error: "Customer not found" }, { status: 404 });
 
     const body = await request.json();
+
+    if (body.service_id && !(await belongsToCompany(db, "services", body.service_id, auth.companyId)))
+      return NextResponse.json({ error: "Service not found" }, { status: 404 });
 
     const { data, error } = await db
       .from("service_plans")

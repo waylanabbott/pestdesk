@@ -92,7 +92,10 @@ export async function POST(request: Request) {
         .from("service_plans")
         .select("*, service:services(name)")
         .eq("id", body.service_plan_id)
+        .eq("company_id", auth.companyId)
         .single();
+      if (!plan)
+        return NextResponse.json({ error: "Service plan not found" }, { status: 404 });
       servicePlan = plan;
       const svc = plan?.service;
       serviceName = Array.isArray(svc)

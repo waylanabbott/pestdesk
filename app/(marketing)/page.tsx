@@ -318,6 +318,9 @@ export default async function LandingPage() {
             <Link href="/privacy" className={shared.footLink}>
               Privacy
             </Link>
+            <Link href="/accessibility" className={shared.footLink}>
+              Accessibility
+            </Link>
             <a href="mailto:hello@pestdesk.ai" className={shared.footLink}>
               Contact
             </a>

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { getAuthedCompanyId } from "@/lib/api-auth";
-import { getImpersonatedCompanyId, isAdminEmail } from "@/lib/admin";
+import { getImpersonatedCompanyId, isAdminUser } from "@/lib/admin";
 import Stripe from "stripe";
 
 export async function POST() {
@@ -20,7 +20,7 @@ export async function POST() {
     // Block admin impersonation for payment operations
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
-    if (user && isAdminEmail(user.email) && await getImpersonatedCompanyId()) {
+    if (user && isAdminUser(user) && await getImpersonatedCompanyId()) {
       return NextResponse.json({ error: "Payment operations are not available during admin impersonation" }, { status: 403 });
     }
 

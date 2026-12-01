@@ -1,19 +1,18 @@
 import { NextResponse } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
 import { createClient } from "@/lib/supabase/server";
-import { isAdminEmail, getImpersonatedCompanyId } from "@/lib/admin";
+import { isAdminUser, getImpersonatedCompanyId } from "@/lib/admin";
 import { validateExternalUrl } from "@/lib/url-validation";
 
 async function getCompanyId(
   supabase: Awaited<ReturnType<typeof createClient>>,
-  userId: string,
-  email?: string
+  user: { id: string; email?: string; app_metadata?: Record<string, unknown> }
 ) {
-  if (email && isAdminEmail(email)) {
+  if (isAdminUser(user)) {
     const impersonatingId = await getImpersonatedCompanyId();
     if (impersonatingId) return impersonatingId;
   }
-  const { data } = await supabase.from("companies").select("id").eq("user_id", userId).single();
+  const { data } = await supabase.from("companies").select("id").eq("user_id", user.id).single();
   return data?.id ?? null;
 }
 
@@ -37,7 +36,7 @@ export async function POST(request: Request) {
   }
 
   // Verify the user owns this company (or is admin impersonating)
-  const userCompanyId = await getCompanyId(supabase, user.id, user.email ?? undefined);
+  const userCompanyId = await getCompanyId(supabase, user);
   if (!userCompanyId || userCompanyId !== company_id) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }

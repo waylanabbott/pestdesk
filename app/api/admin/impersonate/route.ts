@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { isAdminEmail, IMPERSONATE_COOKIE, signCookie } from "@/lib/admin";
+import { isAdminUser, IMPERSONATE_COOKIE, signCookie } from "@/lib/admin";
 
 export async function POST(request: NextRequest) {
   const supabase = await createClient();
@@ -8,7 +8,7 @@ export async function POST(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (!user || !isAdminEmail(user.email)) {
+  if (!user || !isAdminUser(user)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
   }
 

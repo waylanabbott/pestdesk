@@ -1,5 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
-import { isAdminEmail, getImpersonatedCompanyId } from "@/lib/admin";
+import { isAdminUser, getImpersonatedCompanyId } from "@/lib/admin";
 import { NextResponse } from "next/server";
 
 export async function GET() {
@@ -8,7 +8,7 @@ export async function GET() {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (!user || !isAdminEmail(user.email)) {
+  if (!user || !isAdminUser(user)) {
     return NextResponse.json({ admin: false });
   }
 

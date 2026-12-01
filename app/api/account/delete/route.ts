@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
-import { isAdminEmail, getImpersonatedCompanyId } from "@/lib/admin";
+import { isAdminUser, getImpersonatedCompanyId } from "@/lib/admin";
 import { getStripe } from "@/lib/stripe";
 
 // Company-scoped tables, children first.
@@ -39,7 +39,7 @@ export async function DELETE() {
   }
 
   const svc = createServiceClient();
-  const admin = isAdminEmail(user.email);
+  const admin = isAdminUser(user);
 
   let companyId: string;
 

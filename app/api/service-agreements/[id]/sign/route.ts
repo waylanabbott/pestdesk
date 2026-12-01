@@ -45,7 +45,7 @@ export async function POST(
       "unknown";
     const userAgent = request.headers.get("user-agent") || "unknown";
 
-    const { data, error } = await supabase
+    const { error } = await supabase
       .from("service_agreements")
       .update({
         status: "signed",
@@ -55,14 +55,12 @@ export async function POST(
         signed_by_user_agent: userAgent,
         updated_at: new Date().toISOString(),
       })
-      .eq("id", id)
-      .select()
-      .single();
+      .eq("id", id);
 
     if (error)
       return NextResponse.json({ error: "Sign failed" }, { status: 500 });
 
-    return NextResponse.json({ signed: true, agreement: data });
+    return NextResponse.json({ signed: true });
   } catch {
     return NextResponse.json({ error: "Internal error" }, { status: 500 });
   }

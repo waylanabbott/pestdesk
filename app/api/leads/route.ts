@@ -102,7 +102,7 @@ export async function POST(request: Request) {
     });
     if (greetingError) console.error("Failed to save the greeting:", { lead_id: lead.id, error: greetingError });
 
-    return NextResponse.json(lead, { status: 201 });
+    return NextResponse.json({ id: lead.id }, { status: 201 });
   } catch {
     return NextResponse.json(
       { error: "Internal server error" },

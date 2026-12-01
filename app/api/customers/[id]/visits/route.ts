@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
-import { getAuthedCompanyId } from "@/lib/api-auth";
+import { belongsToCompany, getAuthedCompanyId } from "@/lib/api-auth";
 import { syncVisitToCalendar } from "@/lib/google-calendar";
 
 export async function GET(
@@ -47,6 +47,14 @@ export async function POST(
 
     const db = createServiceClient();
     const body = await request.json();
+
+    const idsToCheck = [
+      belongsToCompany(db, "customers", customerId, auth.companyId),
+      body.service_plan_id ? belongsToCompany(db, "service_plans", body.service_plan_id, auth.companyId) : true,
+      body.service_id ? belongsToCompany(db, "services", body.service_id, auth.companyId) : true,
+    ];
+    if ((await Promise.all(idsToCheck)).includes(false))
+      return NextResponse.json({ error: "Not found" }, { status: 404 });
 
     const planVisitExists = { error: "This plan already has a visit on that date" };
 

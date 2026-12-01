@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { getAuthedCompanyId } from "@/lib/api-auth";
-import { testConnection } from "@/lib/pestroutes";
+import { isValidFieldRoutesSubdomain, testConnection } from "@/lib/pestroutes";
 
 export async function POST(request: NextRequest) {
   const auth = await getAuthedCompanyId();
@@ -12,6 +12,13 @@ export async function POST(request: NextRequest) {
   if (!subdomain || !api_key || !api_token) {
     return NextResponse.json(
       { error: "All fields are required" },
+      { status: 400 }
+    );
+  }
+
+  if (typeof subdomain !== "string" || !isValidFieldRoutesSubdomain(subdomain)) {
+    return NextResponse.json(
+      { error: "Subdomain should look like yourcompany (from yourcompany.pestroutes.com)" },
       { status: 400 }
     );
   }

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
-import { getAuthedCompanyId } from "@/lib/api-auth";
+import { belongsToCompany, getAuthedCompanyId } from "@/lib/api-auth";
 
 export async function GET(request: Request) {
   try {
@@ -48,6 +48,18 @@ export async function POST(request: Request) {
     }
 
     const svc = createServiceClient();
+
+    const lineServiceIds: string[] = line_items
+      .map((item: { service_id?: string }) => item.service_id)
+      .filter(Boolean);
+    const idsToCheck = [
+      belongsToCompany(svc, "customers", customer_id, auth.companyId),
+      visit_id ? belongsToCompany(svc, "service_visits", visit_id, auth.companyId) : true,
+      ...lineServiceIds.map((id) => belongsToCompany(svc, "services", id, auth.companyId)),
+    ];
+    if ((await Promise.all(idsToCheck)).includes(false)) {
+      return NextResponse.json({ error: "Customer, visit or service not found" }, { status: 404 });
+    }
 
     const { data: numResult } = await svc.rpc("next_invoice_number", { p_company_id: auth.companyId });
     const invoiceNumber = numResult || `INV-${Date.now()}`;

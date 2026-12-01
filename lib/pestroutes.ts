@@ -131,6 +131,12 @@ interface FRChemical {
 // Core API helpers
 // ---------------------------------------------------------------------------
 
+// A subdomain like "evil.com/x?" would send the request, with the API key, to
+// another host, so only a plain DNS label is accepted.
+export function isValidFieldRoutesSubdomain(subdomain: string): boolean {
+  return /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(subdomain);
+}
+
 function baseUrl(subdomain: string): string {
   return `https://${subdomain}.pestroutes.com/api`;
 }
@@ -147,6 +153,10 @@ async function apiCall(
   endpoint: string,
   params: Record<string, string> = {}
 ): Promise<{ success: boolean; data: Record<string, unknown>; error?: string }> {
+  if (!isValidFieldRoutesSubdomain(config.subdomain)) {
+    return { success: false, data: {}, error: "Invalid FieldRoutes subdomain" };
+  }
+
   const body = authParams(config);
   for (const [k, v] of Object.entries(params)) {
     body.set(k, v);
@@ -775,6 +785,7 @@ export async function syncLeadToFieldRoutes(
     .from("leads")
     .select("*, appointments(*)")
     .eq("id", leadId)
+    .eq("company_id", companyId)
     .single();
 
   if (!lead) {
@@ -823,7 +834,8 @@ export async function syncLeadToFieldRoutes(
   await supabase
     .from("leads")
     .update({ pestroutes_customer_id: customerId })
-    .eq("id", leadId);
+    .eq("id", leadId)
+    .eq("company_id", companyId);
 
   const appointment = lead.appointments?.[0];
   if (appointment && !appointment.pestroutes_appointment_id) {

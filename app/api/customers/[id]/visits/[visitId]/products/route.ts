@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
-import { getAuthedCompanyId } from "@/lib/api-auth";
+import { belongsToCompany, getAuthedCompanyId } from "@/lib/api-auth";
 
 async function verifyVisitOwnership(
   db: ReturnType<typeof createServiceClient>,
@@ -67,6 +67,9 @@ export async function POST(
         { error: "product_id required" },
         { status: 400 }
       );
+
+    if (!(await belongsToCompany(db, "products", body.product_id, auth.companyId)))
+      return NextResponse.json({ error: "Product not found" }, { status: 404 });
 
     const { data, error } = await db
       .from("visit_products")

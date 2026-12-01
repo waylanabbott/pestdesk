@@ -80,6 +80,7 @@ export async function PATCH(
       .update(updates)
       .eq("id", id)
       .eq("company_id", auth.companyId)
+      .neq("status", "signed") // the customer may sign between the check above and this write
       .select()
       .single();
 

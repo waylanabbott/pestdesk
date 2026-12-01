@@ -48,8 +48,13 @@ function verifyCookie(signed: string): string | null {
 
 export { signCookie };
 
-export function isAdminEmail(email: string | undefined): boolean {
-  return !!email && ADMIN_EMAILS.includes(email.toLowerCase());
+// Signup confirms any email without verification, so the email alone is not
+// proof. app_metadata can only be set with the service role (migration 052).
+export function isAdminUser(
+  user: { email?: string; app_metadata?: Record<string, unknown> } | null | undefined
+): boolean {
+  const email = user?.email?.toLowerCase();
+  return !!email && ADMIN_EMAILS.includes(email) && user?.app_metadata?.admin === true;
 }
 
 export async function getAuthenticatedUser() {
@@ -70,7 +75,7 @@ export async function getImpersonatedCompanyId(): Promise<string | null> {
 
 export async function getCompanyForDashboard() {
   const { supabase, user } = await getAuthenticatedUser();
-  const admin = isAdminEmail(user.email);
+  const admin = isAdminUser(user);
   const impersonatingId = admin ? await getImpersonatedCompanyId() : null;
 
   if (impersonatingId) {

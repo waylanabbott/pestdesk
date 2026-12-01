@@ -1,5 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
-import { getImpersonatedCompanyId, isAdminEmail } from "@/lib/admin";
+import { getImpersonatedCompanyId, isAdminUser } from "@/lib/admin";
 
 export async function getAuthedCompanyId(): Promise<{
   supabase: Awaited<ReturnType<typeof createClient>>;
@@ -13,7 +13,7 @@ export async function getAuthedCompanyId(): Promise<{
   } = await supabase.auth.getUser();
   if (error || !user) return null;
 
-  if (isAdminEmail(user.email)) {
+  if (isAdminUser(user)) {
     const impersonatedId = await getImpersonatedCompanyId();
     if (impersonatedId) {
       return { supabase, userId: user.id, companyId: impersonatedId };

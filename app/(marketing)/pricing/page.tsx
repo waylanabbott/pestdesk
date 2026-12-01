@@ -196,6 +196,12 @@ export default function PricingPage() {
             <Link href="/privacy" className={shared.footLink}>
               Privacy Policy
             </Link>
+            <span className={styles.sep} aria-hidden="true">
+              |
+            </span>
+            <Link href="/accessibility" className={shared.footLink}>
+              Accessibility
+            </Link>
           </div>
         </div>
       </footer>

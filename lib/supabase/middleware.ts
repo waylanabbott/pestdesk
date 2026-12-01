@@ -55,6 +55,7 @@ export async function updateSession(request: NextRequest) {
     path.startsWith("/pricing") ||
     path.startsWith("/tos") ||
     path.startsWith("/privacy") ||
+    path === "/accessibility" ||
     path.startsWith("/api/cron") ||
     path.startsWith("/pay/") ||
     path.startsWith("/api/pay/") ||

@@ -46,8 +46,6 @@ export async function updateSession(request: NextRequest) {
     path.startsWith("/api/widget") ||
     path.startsWith("/api/webhooks") ||
     path.startsWith("/api/calendar/callback") ||
-    path.startsWith("/api/calendar/availability") ||
-    path.startsWith("/api/calendar/book") ||
     path === "/api/signup" ||
     path.startsWith("/api/voice") ||
     path.startsWith("/api/sms") ||

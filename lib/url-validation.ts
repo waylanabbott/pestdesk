@@ -124,7 +124,9 @@ function requestOnce(url: URL, timeoutMs: number, maxBytes: number): Promise<Ext
       {
         lookup: publicOnlyLookup as unknown as net.LookupFunction,
         headers: { "User-Agent": "Mozilla/5.0 (compatible; PestDeskBot/1.0; +https://pestdesk.ai)" },
-        timeout: timeoutMs,
+        // A total deadline: a socket timeout alone resets on every byte, so a
+        // slow-drip server could hold the function open.
+        signal: AbortSignal.timeout(timeoutMs),
       },
       (res) => {
         const status = res.statusCode ?? 0;
@@ -146,8 +148,9 @@ function requestOnce(url: URL, timeoutMs: number, maxBytes: number): Promise<Ext
         res.on("error", reject);
       }
     );
-    req.on("timeout", () => req.destroy(new ExternalFetchError("Website took too long to respond")));
     req.on("error", (err: NodeJS.ErrnoException) => {
+      if (err.name === "AbortError" || err.name === "TimeoutError")
+        return reject(new ExternalFetchError("Website took too long to respond"));
       if (err.code === "EBLOCKED") return reject(new ExternalFetchError("URL resolves to a private IP address"));
       reject(err);
     });

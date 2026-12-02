@@ -27,20 +27,23 @@ export type ScreenResult = {
   score: number;
   flagged: boolean;
   reasons: string[];
-  // Earlier leads this one duplicates; they get flagged too.
+  // Earlier leads sending near-identical text; they get flagged too.
   duplicateIds: string[];
 };
 
 // Two signals are needed to flag, so one odd detail never blocks a homeowner.
-// A duplicate is the exception: it flags both leads on its own.
+// Near-duplicate text from a different name is the exception: that's the
+// pitch-blast pattern, and it flags both leads on its own.
 export const FLAG_AT = 50;
 const DUPLICATE_WINDOW_DAYS = 30;
 const NEAR_DUPLICATE_SIMILARITY = 0.6;
 
-const WEIGHTS = {
+const POINTS = {
   fake_phone: 40,
-  duplicate: FLAG_AT,
+  near_duplicate_text: FLAG_AT,
   vendor_pitch: 35,
+  // Couples share a phone, and "Mike" and "Michael" are the same person.
+  same_phone_other_name: 30,
   no_pest_issue: 25,
 } as const;
 
@@ -124,41 +127,49 @@ function orgSignatureWithContact(input: ScreenInput): string | null {
   return null;
 }
 
-function findDuplicates(input: ScreenInput, recent: RecentLead[], now: Date): { ids: string[]; reasons: string[] } {
+type Duplicates = {
+  samePhone: string[];
+  nearDuplicate: { ids: string[]; reasons: string[] };
+};
+
+function findDuplicates(input: ScreenInput, recent: RecentLead[], now: Date): Duplicates {
   const since = now.getTime() - DUPLICATE_WINDOW_DAYS * 24 * 60 * 60 * 1000;
   const phone = digitsOnly(input.phone);
   const name = normalizedName(input.name);
-  const ids: string[] = [];
-  const reasons: string[] = [];
+  const found: Duplicates = { samePhone: [], nearDuplicate: { ids: [], reasons: [] } };
 
   for (const lead of recent) {
     if (lead.createdAt.getTime() < since) continue;
-    const samePhoneOtherName =
-      phone.length === 10 && digitsOnly(lead.phone) === phone && normalizedName(lead.name) !== name;
     // The same person sending the form twice under the same name is fine.
-    const nearDuplicateText =
-      normalizedName(lead.name) !== name &&
-      input.message.length >= 40 &&
-      textSimilarity(input.message, lead.message) >= NEAR_DUPLICATE_SIMILARITY;
-    if (samePhoneOtherName) {
-      ids.push(lead.id);
-      reasons.push(`same phone as "${lead.name ?? "unnamed"}" with a different name`);
-    } else if (nearDuplicateText) {
-      ids.push(lead.id);
-      reasons.push(`near-duplicate of "${lead.name ?? "unnamed"}"`);
+    if (normalizedName(lead.name) === name) continue;
+    const label = lead.name ?? "unnamed";
+
+    if (phone.length === 10 && digitsOnly(lead.phone) === phone) {
+      found.samePhone.push(`same phone as "${label}" with a different name`);
+    }
+    if (input.message.length >= 40 && textSimilarity(input.message, lead.message) >= NEAR_DUPLICATE_SIMILARITY) {
+      found.nearDuplicate.ids.push(lead.id);
+      found.nearDuplicate.reasons.push(`near-duplicate of "${label}"`);
     }
   }
-  return { ids, reasons };
+  return found;
 }
 
+type Signal = { category: Exclude<ScreenCategory, "ok">; points: number; reason: string };
+
 export function screenLead(input: ScreenInput, recent: RecentLead[] = [], now = new Date()): ScreenResult {
-  const fired: { category: Exclude<ScreenCategory, "ok">; reason: string }[] = [];
+  const fired: Signal[] = [];
 
   const phone = phoneSignal(input.phone);
-  if (phone) fired.push({ category: "fake_phone", reason: phone });
+  if (phone) fired.push({ category: "fake_phone", points: POINTS.fake_phone, reason: phone });
 
   const duplicates = findDuplicates(input, recent, now);
-  if (duplicates.ids.length) fired.push({ category: "duplicate", reason: duplicates.reasons.join("; ") });
+  if (duplicates.nearDuplicate.ids.length) {
+    fired.push({ category: "duplicate", points: POINTS.near_duplicate_text, reason: duplicates.nearDuplicate.reasons.join("; ") });
+  }
+  if (duplicates.samePhone.length) {
+    fired.push({ category: "duplicate", points: POINTS.same_phone_other_name, reason: duplicates.samePhone.join("; ") });
+  }
 
   const pitch: string[] = [];
   const signature = orgSignatureWithContact(input);
@@ -166,20 +177,24 @@ export function screenLead(input: ScreenInput, recent: RecentLead[] = [], now = 
   const offers = OFFERS.filter(([pattern]) => pattern.test(input.message)).map(([, label]) => label);
   if (offers.length) pitch.push(`offer: ${offers.join(", ")}`);
   // A company signature and an offer are two separate signals.
-  for (const reason of pitch) fired.push({ category: "vendor_pitch", reason });
+  for (const reason of pitch) fired.push({ category: "vendor_pitch", points: POINTS.vendor_pitch, reason });
 
-  if (!namesPestOrProblem(input)) fired.push({ category: "no_pest_issue", reason: "pest type Other and no pest or problem named" });
+  if (!namesPestOrProblem(input)) {
+    fired.push({ category: "no_pest_issue", points: POINTS.no_pest_issue, reason: "pest type Other and no pest or problem named" });
+  }
 
-  const score = fired.reduce((sum, f) => sum + WEIGHTS[f.category], 0);
+  const score = fired.reduce((sum, f) => sum + f.points, 0);
   const flagged = score >= FLAG_AT;
-  const strongest = [...fired].sort((a, b) => WEIGHTS[b.category] - WEIGHTS[a.category])[0];
+  const strongest = [...fired].sort((a, b) => b.points - a.points)[0];
 
   return {
     category: flagged && strongest ? strongest.category : "ok",
     score,
     flagged,
     reasons: fired.map((f) => f.reason),
-    duplicateIds: duplicates.ids,
+    // Only the pitch-blast pattern flags the earlier lead; a shared phone
+    // alone may be the other half of a couple.
+    duplicateIds: duplicates.nearDuplicate.ids,
   };
 }
 
@@ -189,4 +204,26 @@ export function leadMessageText(lead: { summary?: string | null; description?: s
   const summary = lead.summary ?? "";
   const details = summary.match(/Details:\s*([\s\S]*)$/)?.[1];
   return [details ?? summary, lead.description ?? ""].filter(Boolean).join("\n").trim();
+}
+
+// Stored reasons in plain words for the leads list, e.g.
+// "toll-free number, sales pitch". Several pitch reasons read as one.
+const PLAIN_LABELS: [RegExp, string][] = [
+  [/^555 number/, "fake 555 number"],
+  [/^toll-free number/, "toll-free number"],
+  [/^near-duplicate of|^duplicate of a later lead/, "same message as another lead"],
+  [/^same phone as/, "same phone as another lead"],
+  [/^signed by a company|^offer:/, "sales pitch"],
+  [/^pest type Other/, "no pest problem mentioned"],
+];
+
+export function plainScreenReasons(reasons: string[]): string {
+  const labels: string[] = [];
+  for (const reason of reasons) {
+    for (const part of reason.split("; ")) {
+      const label = PLAIN_LABELS.find(([pattern]) => pattern.test(part))?.[1] ?? part;
+      if (!labels.includes(label)) labels.push(label);
+    }
+  }
+  return labels.join(", ");
 }

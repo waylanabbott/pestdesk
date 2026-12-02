@@ -3,7 +3,7 @@
 // Run: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { screenLead, leadMessageText, FLAG_AT } from "../lib/lead-screening.ts";
+import { screenLead, leadMessageText, plainScreenReasons, FLAG_AT } from "../lib/lead-screening.ts";
 
 const NOW = new Date("2026-12-01T12:00:00Z");
 const daysAgo = (n) => new Date(NOW.getTime() - n * 24 * 60 * 60 * 1000);
@@ -67,17 +67,19 @@ test("Michael Turner: data-licensing offer on its own is enough", () => {
   assert.ok(r.reasons.some((x) => x.includes("license your data")));
 });
 
-test("James Ashford: same phone as Michael Turner with a different name flags both", () => {
+test("James Ashford: still flagged; the shared phone with Michael Turner is one signal", () => {
   const earlier = { id: "lead-michael", ...MICHAEL, createdAt: daysAgo(4) };
   const r = screenLead(JAMES, [earlier], NOW);
   assert.equal(r.flagged, true);
-  assert.deepEqual(r.duplicateIds, ["lead-michael"]);
   assert.ok(r.reasons.some((x) => x.includes('same phone as "Michael Turner"')));
+  assert.ok(r.reasons.some((x) => x.includes("license your data")));
+  // A shared phone alone doesn't flag the earlier lead (Michael is flagged on his own).
+  assert.deepEqual(r.duplicateIds, []);
 });
 
-test("a duplicate older than 30 days doesn't count", () => {
+test("a lead older than 30 days doesn't count as a duplicate", () => {
   const old = { id: "lead-michael", ...MICHAEL, createdAt: daysAgo(31) };
-  assert.deepEqual(screenLead(JAMES, [old], NOW).duplicateIds, []);
+  assert.ok(!screenLead(JAMES, [old], NOW).reasons.some((x) => x.includes("same phone")));
 });
 
 test("Tiago Rama: 'I built you a site' plus a demo link", () => {
@@ -122,9 +124,23 @@ test("the same person resending near-identical text under the same name is not a
   assert.equal(r.flagged, false);
 });
 
-test("a duplicate alone flags, so both leads in the pair are flagged", () => {
-  const earlier = { id: "lead-1", name: "Pat Smith", phone: "+17025012241", message: "Spiders in the garage", createdAt: daysAgo(5) };
-  const r = screenLead({ name: "Chris Doe", phone: "+17025012241", pestType: "Spiders", message: "Spiders by the back door" }, [earlier], NOW);
+test("a couple sharing a phone with normal pest messages passes", () => {
+  const wife = { id: "lead-1", name: "Pat Smith", phone: "+17025012241", message: "Spiders in the garage and by the back door", createdAt: daysAgo(5) };
+  const r = screenLead({ name: "Chris Smith", phone: "+17025012241", pestType: "Spiders", message: "Following up on spiders, they're in the garage again" }, [wife], NOW);
+  assert.equal(r.flagged, false, `score ${r.score}: ${r.reasons.join("; ")}`);
+  assert.deepEqual(r.duplicateIds, []);
+});
+
+test('"Mike" and "Michael" on one phone with a pest message passes', () => {
+  const earlier = { id: "lead-1", name: "Michael Reyes", phone: "+17025012242", message: "Ants in the kitchen", createdAt: daysAgo(2) };
+  const r = screenLead({ name: "Mike Reyes", phone: "+17025012242", pestType: "Ants", message: "Still seeing ants near the sink" }, [earlier], NOW);
+  assert.equal(r.flagged, false);
+});
+
+test("near-duplicate text from a different name flags on its own, and flags both", () => {
+  const text = "Hello, we noticed your business and would love to talk about working together on something this week, please reply.";
+  const first = { id: "lead-1", name: "Alex Grey", phone: "+17025012250", message: text, createdAt: daysAgo(3) };
+  const r = screenLead({ name: "Jordan Blue", phone: "+17025012251", pestType: "Ants", message: text + " Ants." }, [first], NOW);
   assert.equal(r.flagged, true);
   assert.equal(r.category, "duplicate");
   assert.deepEqual(r.duplicateIds, ["lead-1"]);
@@ -133,4 +149,22 @@ test("a duplicate alone flags, so both leads in the pair are flagged", () => {
 test("leadMessageText pulls the visitor's text out of a quote-form summary", () => {
   assert.equal(leadMessageText({ summary: "Quote form: Other. Home: 2,000 sq ft. Details: hello there" }), "hello there");
   assert.equal(leadMessageText({ summary: "Chatted about ants", description: null }), "Chatted about ants");
+});
+
+test("reasons read in plain words, with every reason the rules produce covered", () => {
+  const michael = { id: "lead-michael", ...MICHAEL, createdAt: daysAgo(4) };
+  const all = [
+    ...screenLead(DATAPALLAS, [], NOW).reasons,
+    ...screenLead(REDDIT, [], NOW).reasons,
+    ...screenLead(JAMES, [michael], NOW).reasons,
+    ...screenLead({ ...MICHAEL, name: "B", phone: "+13103219999" }, [{ id: "x", name: "A", phone: "+17025010000", message: MICHAEL.message, createdAt: daysAgo(1) }], NOW).reasons,
+    'duplicate of a later lead from "James Ashford"',
+  ];
+  const plain = plainScreenReasons(all);
+  assert.ok(!/offer:|signed by|pest type|"/.test(plain), plain);
+  assert.equal(
+    plain,
+    "fake 555 number, sales pitch, no pest problem mentioned, toll-free number, same phone as another lead, same message as another lead"
+  );
+  assert.equal(plainScreenReasons(screenLead(REDDIT, [], NOW).reasons), "toll-free number, sales pitch, no pest problem mentioned");
 });

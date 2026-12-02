@@ -34,15 +34,20 @@ export interface Lead {
   booking_time?: string | null;
   preferred_date: string | null;
   preferred_time_slot: string | null;
-  // Set when stage-1 screening filtered the lead (lib/lead-screening.ts).
+  // Stage-1 screening (lib/lead-screening.ts). Leads that pass keep their
+  // reasons too, with category "ok".
+  screen_category?: string | null;
   screen_reasons?: string[] | null;
   created_at: string;
   updated_at: string;
 }
 
 // Plain-words reasons when screening put the lead in Unqualified, else null.
-export function filteredReasons(lead: Pick<Lead, "status" | "screen_reasons">): string | null {
+// A lead the owner unqualified by hand isn't "filtered automatically", even
+// if it carries reasons from a screening it passed.
+export function filteredReasons(lead: Pick<Lead, "status" | "screen_category" | "screen_reasons">): string | null {
   if (lead.status !== "unqualified" || !lead.screen_reasons?.length) return null;
+  if (!lead.screen_category || lead.screen_category === "ok") return null;
   return plainScreenReasons(lead.screen_reasons);
 }
 

@@ -168,7 +168,7 @@ export function LeadDetail({ lead, bookedVisit, messages, appointments }: LeadDe
   const router = useRouter();
   const [status, setStatus] = useState(lead.status);
   // Uses the live status, so the line goes away once the lead is moved to New.
-  const filtered = filteredReasons({ status, screen_reasons: lead.screen_reasons });
+  const filtered = filteredReasons({ status, screen_category: lead.screen_category, screen_reasons: lead.screen_reasons });
   const [updating, setUpdating] = useState(false);
 
   const [bookingDate, setBookingDate] = useState("");

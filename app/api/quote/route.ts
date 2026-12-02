@@ -4,6 +4,7 @@ import { getQuote } from "@/lib/pricing";
 import { sendSms } from "@/lib/twilio";
 import { rateLimitAsync, getIp } from "@/lib/rate-limit";
 import { QUOTE_PEST_TYPES } from "@/lib/pest-presets";
+import { flagEarlierDuplicates, screenAgainstRecent, screeningColumns } from "@/lib/lead-screening-store";
 
 const HOUR = 60 * 60 * 1000;
 const MAX_NAME = 80;
@@ -159,12 +160,21 @@ export async function POST(request: Request) {
       );
     }
 
+    // Screen before any price or text goes out (lib/lead-screening.ts).
+    const screening = await screenAgainstRecent(supabase, company_id, {
+      name: name || null,
+      phone: e164Phone,
+      pestType: pest_type,
+      message: details || "",
+    });
+
     const { data: lead, error: leadError } = await supabase
       .from("leads")
       .insert({
         company_id,
         channel: "chat",
-        status: "new",
+        status: screening.flagged ? "unqualified" : "new",
+        ...screeningColumns(screening),
         homeowner_name: name || null,
         homeowner_email: email || null,
         homeowner_phone: e164Phone,
@@ -181,6 +191,17 @@ export async function POST(request: Request) {
     if (leadError) console.error("[quote] Creating the lead failed:", leadError);
     if (!lead) {
       return json({ error: "Failed to create lead" }, 500, request);
+    }
+
+    if (screening.flagged) {
+      await flagEarlierDuplicates(supabase, company_id, screening, name || null);
+      console.log("[quote] Held by screening; no quote or text sent", {
+        lead_id: lead.id,
+        category: screening.category,
+        score: screening.score,
+      });
+      // Same answer a real request gets, so the sender learns nothing.
+      return json({ success: true, quoted: false }, 200, request);
     }
 
     const quote = await getQuote(company_id, pest_type);

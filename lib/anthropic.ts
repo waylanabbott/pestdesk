@@ -6,6 +6,7 @@ import { sendRepHandoff } from "./resend";
 import { syncLeadToFieldRoutes } from "./pestroutes";
 import { suggestAppointment, checkServiceArea, calculateNextServiceDate, formatDateStr } from "./scheduling";
 import { sendBookingConfirmationSms } from "./twilio";
+import { screenChatLead } from "./lead-screening-store";
 import { autoSendContract } from "./contracts";
 
 let _client: Anthropic | null = null;
@@ -306,6 +307,21 @@ async function executeTool(
 
   switch (toolName) {
     case "book_appointment": {
+      // No booking or confirmation text for a lead screening flagged, or one
+      // that was never screened because the AI skipped update_lead_info.
+      const { data: screenState } = await supabase
+        .from("leads")
+        .select("status, screened_at")
+        .eq("id", leadId)
+        .single();
+      const screening = screenState?.screened_at ? null : await screenChatLead(supabase, companyId, leadId);
+      if (screenState?.status === "unqualified" || screening?.flagged) {
+        return {
+          success: false,
+          message: "A team member will review this request and follow up to schedule. Do not book or quote a price.",
+        };
+      }
+
       const date = input.date as string;
       const timeSlot = input.time_slot as string;
       const serviceName = input.service_name as string;
@@ -617,6 +633,23 @@ async function executeTool(
         }
       }
 
+      if (Object.keys(update).length > 0) {
+        await supabase.from("leads").update(update).eq("id", leadId);
+      }
+
+      // Screen once there is something to judge, and before any price is saved.
+      if (hasContact || input.pest_type) {
+        const screening = await screenChatLead(supabase, companyId, leadId);
+        if (screening?.flagged) {
+          return {
+            success: true,
+            updated_fields: Object.keys(update),
+            instruction:
+              "This request needs a team member to review it. Do not quote a price or offer to book. Thank them and say the team will follow up.",
+          };
+        }
+      }
+
       if (input.pest_type) {
         const quote = await getQuote(
           companyId,
@@ -624,13 +657,13 @@ async function executeTool(
           input.severity as string | undefined
         );
         if (quote) {
-          update.quoted_service_id = quote.service.id;
-          update.quoted_price = quote.price;
+          const { error } = await supabase
+            .from("leads")
+            .update({ quoted_service_id: quote.service.id, quoted_price: quote.price })
+            .eq("id", leadId);
+          if (error) console.error("[chat] Saving the quote failed:", { leadId, error });
+          else update.quoted_price = quote.price;
         }
-      }
-
-      if (Object.keys(update).length > 0) {
-        await supabase.from("leads").update(update).eq("id", leadId);
       }
 
       return { success: true, updated_fields: Object.keys(update) };

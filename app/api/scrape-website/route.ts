@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
 import { createClient } from "@/lib/supabase/server";
 import { isAdminUser, getImpersonatedCompanyId } from "@/lib/admin";
-import { validateExternalUrl } from "@/lib/url-validation";
+import { ExternalFetchError, fetchExternalText, validateExternalUrl } from "@/lib/url-validation";
 
 async function getCompanyId(
   supabase: Awaited<ReturnType<typeof createClient>>,
@@ -62,26 +62,20 @@ export async function POST(request: Request) {
     }
 
     // Fetch the website HTML
-    const res = await fetch(url, {
-      headers: {
-        "User-Agent":
-          "Mozilla/5.0 (compatible; PestDeskBot/1.0; +https://pestdesk.ai)",
-      },
-      redirect: "follow",
-      signal: AbortSignal.timeout(15000),
-    });
+    const res = await fetchExternalText(url);
 
-    if (!res.ok) {
+    if (res.status < 200 || res.status >= 300) {
       return NextResponse.json(
         { error: `Could not fetch website (HTTP ${res.status})` },
         { status: 422 }
       );
     }
 
-    const html = await res.text();
+    const html = res.text;
 
-    // Extract candidate logo URLs from raw HTML before stripping tags
-    const logoUrl = extractLogoUrl(html, url);
+    // Extract candidate logo URLs from raw HTML before stripping tags.
+    // Relative paths resolve against the page we ended up on after redirects.
+    const logoUrl = extractLogoUrl(html, res.finalUrl);
 
     // Strip tags, keep text content (rough extraction)
     const textContent = html
@@ -283,6 +277,9 @@ Return ONLY valid JSON in this exact format, no other text:
 
     return NextResponse.json({ ...extracted, conflicts, logo_url: logoUrl ?? null });
   } catch (err) {
+    if (err instanceof ExternalFetchError) {
+      return NextResponse.json({ error: err.message }, { status: 422 });
+    }
     console.error("Scrape error:", err);
     return NextResponse.json(
       {

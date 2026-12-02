@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { TEMPLATE_COLUMNS } from "@/lib/response-columns";
 import { createServiceClient } from "@/lib/supabase/server";
 import { getAuthedCompanyId } from "@/lib/api-auth";
 
@@ -35,7 +36,7 @@ export async function PATCH(
       .update(updates)
       .eq("id", id)
       .eq("company_id", auth.companyId)
-      .select()
+      .select(TEMPLATE_COLUMNS)
       .single();
 
     if (error)

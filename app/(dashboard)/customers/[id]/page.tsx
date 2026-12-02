@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getCompanyForDashboard } from "@/lib/admin";
 import { CustomerDetail } from "@/components/customers/customer-detail";
 import { decryptNullable } from "@/lib/crypto";
+import { CUSTOMER_DETAIL_COLUMNS } from "@/lib/response-columns";
 
 export default async function CustomerDetailPage({
   params,
@@ -14,7 +15,7 @@ export default async function CustomerDetailPage({
 
   const { data: customer } = await supabase
     .from("customers")
-    .select("*")
+    .select(CUSTOMER_DETAIL_COLUMNS)
     .eq("id", id)
     .single();
 

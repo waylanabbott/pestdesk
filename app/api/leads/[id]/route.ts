@@ -170,7 +170,8 @@ export async function PATCH(
       }
     }
 
-    return NextResponse.json(updated);
+    // No caller reads more than this; the lead screens update status locally.
+    return NextResponse.json({ id: updated.id, status: updated.status });
   } catch {
     return NextResponse.json(
       { error: "Internal server error" },

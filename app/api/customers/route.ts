@@ -11,9 +11,8 @@ export async function GET() {
 
     const { data, error } = await db
       .from("customers")
-      .select(
-        `*, service_plans(id, interval, next_service_date, status, service:services(name))`
-      )
+      // Only the contracts page reads this list (name, contact, address).
+      .select("id, first_name, last_name, email, phone, address_line1, address_city, address_state, address_zip")
       .eq("company_id", auth.companyId)
       .order("created_at", { ascending: false });
 
@@ -55,7 +54,7 @@ export async function POST(request: Request) {
         source: body.source || "manual",
         lead_id: body.lead_id || null,
       })
-      .select()
+      .select("id")
       .single();
 
     if (error) {

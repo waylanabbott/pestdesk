@@ -107,7 +107,6 @@ interface Customer {
   card_brand: string | null;
   card_exp_month: number | null;
   card_exp_year: number | null;
-  stripe_customer_id: string | null;
 }
 
 function CardExpiryBadge({ month, year }: { month: number; year: number }) {

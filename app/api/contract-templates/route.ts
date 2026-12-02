@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { TEMPLATE_COLUMNS } from "@/lib/response-columns";
 import { createServiceClient } from "@/lib/supabase/server";
 import { getAuthedCompanyId } from "@/lib/api-auth";
 
@@ -11,7 +12,7 @@ export async function GET() {
 
     const { data } = await db
       .from("contract_templates")
-      .select("*")
+      .select(TEMPLATE_COLUMNS)
       .eq("company_id", auth.companyId)
       .order("name");
 
@@ -42,7 +43,7 @@ export async function POST(request: Request) {
         variables,
         is_default: body.is_default ?? false,
       })
-      .select()
+      .select(TEMPLATE_COLUMNS)
       .single();
 
     if (error)

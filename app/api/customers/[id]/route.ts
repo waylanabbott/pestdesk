@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getAuthedCompanyId } from "@/lib/api-auth";
 import { createServiceClient } from "@/lib/supabase/server";
 import { decryptNullable, encryptString } from "@/lib/crypto";
+import { CUSTOMER_DETAIL_COLUMNS } from "@/lib/response-columns";
 
 export async function GET(
   request: Request,
@@ -16,7 +17,7 @@ export async function GET(
     const svc = createServiceClient();
     const { data: customer } = await svc
       .from("customers")
-      .select("*")
+      .select(CUSTOMER_DETAIL_COLUMNS)
       .eq("id", id)
       .eq("company_id", auth.companyId)
       .single();
@@ -104,7 +105,7 @@ export async function PATCH(
       .update(updates)
       .eq("id", id)
       .eq("company_id", auth.companyId)
-      .select()
+      .select(CUSTOMER_DETAIL_COLUMNS)
       .single();
 
     if (error)

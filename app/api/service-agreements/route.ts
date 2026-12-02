@@ -24,7 +24,8 @@ export async function GET(request: Request) {
 
     let query = db
       .from("service_agreements")
-      .select("*, template:contract_templates(name), customer:customers(first_name, last_name)")
+      // components/contracts/customer-contracts.tsx; no signer IP or user agent.
+      .select("id, title, status, signed_at, signed_by_name, sent_at, signing_token, created_at, template:contract_templates(name)")
       .eq("company_id", auth.companyId)
       .order("created_at", { ascending: false });
 

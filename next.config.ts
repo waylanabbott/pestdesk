@@ -14,7 +14,13 @@ const sharedHeaders = [
   },
 ];
 
+// React uses eval in development to rebuild server-component call stacks.
+// Production code never calls it (checked: no eval in the client bundle, and
+// every public page plus Stripe Elements loads with zero CSP violations).
+const devOnlyEval = process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : "";
+
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
   async headers() {
     return [
       {
@@ -48,7 +54,7 @@ const nextConfig: NextConfig = {
               "default-src 'self'",
               // Stripe.js and Elements (card on file, Pay Now) need the Stripe
               // hosts below; hooks.stripe.com is for 3D Secure.
-              "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://js.stripe.com https://*.js.stripe.com",
+              `script-src 'self' 'unsafe-inline'${devOnlyEval} https://js.stripe.com https://*.js.stripe.com`,
               "style-src 'self' 'unsafe-inline'",
               "img-src 'self' data: https:",
               "font-src 'self' data:",

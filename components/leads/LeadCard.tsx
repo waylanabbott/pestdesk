@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { LeadStatusBadge } from "./LeadStatusBadge";
 import { cn } from "@/lib/utils";
+import { plainScreenReasons } from "@/lib/lead-screening";
 
 export interface Lead {
   id: string;
@@ -33,8 +34,16 @@ export interface Lead {
   booking_time?: string | null;
   preferred_date: string | null;
   preferred_time_slot: string | null;
+  // Set when stage-1 screening filtered the lead (lib/lead-screening.ts).
+  screen_reasons?: string[] | null;
   created_at: string;
   updated_at: string;
+}
+
+// Plain-words reasons when screening put the lead in Unqualified, else null.
+export function filteredReasons(lead: Pick<Lead, "status" | "screen_reasons">): string | null {
+  if (lead.status !== "unqualified" || !lead.screen_reasons?.length) return null;
+  return plainScreenReasons(lead.screen_reasons);
 }
 
 interface LeadCardProps {
@@ -106,6 +115,7 @@ export function LeadCard({ lead, onRemove }: LeadCardProps) {
   const [deleting, setDeleting] = useState(false);
   const [unqualifying, setUnqualifying] = useState(false);
   const [requalifying, setRequalifying] = useState(false);
+  const filtered = filteredReasons(lead);
 
   async function handleUnqualify(e: React.MouseEvent) {
     e.preventDefault();
@@ -184,10 +194,16 @@ export function LeadCard({ lead, onRemove }: LeadCardProps) {
             <span className="shrink-0 tabular-nums md:w-20">{timeAgo(lead.created_at)}</span>
           </div>
 
-          {lead.summary && (
-            <p className="truncate text-xs text-muted-foreground/70 md:hidden xl:block xl:min-w-0 xl:flex-1">
-              {lead.summary}
+          {filtered ? (
+            <p className="truncate text-xs text-amber-700 dark:text-amber-400 md:min-w-0 md:flex-1">
+              Filtered automatically: {filtered}
             </p>
+          ) : (
+            lead.summary && (
+              <p className="truncate text-xs text-muted-foreground/70 md:hidden xl:block xl:min-w-0 xl:flex-1">
+                {lead.summary}
+              </p>
+            )
           )}
         </div>
       </Link>
@@ -207,10 +223,10 @@ export function LeadCard({ lead, onRemove }: LeadCardProps) {
             className="text-muted-foreground hover:text-green-600 pointer-coarse:h-11 pointer-coarse:px-3"
             onClick={handleRequalify}
             disabled={requalifying}
-            title={lead.status === "archived" ? "Restore lead" : "Requalify lead"}
+            title={filtered ? "Not spam, move to New" : lead.status === "archived" ? "Restore lead" : "Requalify lead"}
           >
             <ThumbsUp className="size-3.5" />
-            {lead.status === "archived" ? "Restore" : "Requalify"}
+            {filtered ? "Not spam, move to New" : lead.status === "archived" ? "Restore" : "Requalify"}
           </Button>
         ) : (
           <Button

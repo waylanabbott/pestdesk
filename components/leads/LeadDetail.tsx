@@ -44,7 +44,7 @@ import {
 import { ChatMessage } from "@/components/chat/ChatMessage";
 import { LeadStatusBadge } from "./LeadStatusBadge";
 import { cn } from "@/lib/utils";
-import type { Lead } from "./LeadCard";
+import { filteredReasons, type Lead } from "./LeadCard";
 
 interface Message {
   id: string;
@@ -167,6 +167,8 @@ export function LeadDetail({ lead, bookedVisit, messages, appointments }: LeadDe
   const visitCancelled = bookedVisit?.status === "cancelled";
   const router = useRouter();
   const [status, setStatus] = useState(lead.status);
+  // Uses the live status, so the line goes away once the lead is moved to New.
+  const filtered = filteredReasons({ status, screen_reasons: lead.screen_reasons });
   const [updating, setUpdating] = useState(false);
 
   const [bookingDate, setBookingDate] = useState("");
@@ -721,6 +723,11 @@ export function LeadDetail({ lead, bookedVisit, messages, appointments }: LeadDe
 
           {/* Lead actions — same as the row actions on the leads list */}
           <div className="flex flex-wrap items-center gap-2 border-t pt-4">
+            {filtered && (
+              <p className="w-full text-sm text-amber-700 dark:text-amber-400">
+                Filtered automatically: {filtered}
+              </p>
+            )}
             {status === "archived" || status === "unqualified" ? (
               <Button
                 variant="outline"
@@ -730,7 +737,7 @@ export function LeadDetail({ lead, bookedVisit, messages, appointments }: LeadDe
                 disabled={updating}
               >
                 <ThumbsUp className="size-3.5" />
-                {status === "archived" ? "Restore lead" : "Requalify"}
+                {filtered ? "Not spam, move to New" : status === "archived" ? "Restore lead" : "Requalify"}
               </Button>
             ) : (
               <Button

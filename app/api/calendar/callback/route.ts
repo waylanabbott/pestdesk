@@ -1,9 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { exchangeCode, getPrimaryCalendarId } from "@/lib/google-calendar";
-import { verifyState } from "@/lib/oauth-state";
+import { checkOAuthCallback, clearOAuthNonceCookie } from "@/lib/oauth-state";
 
 export async function GET(request: NextRequest) {
+  // Every outcome uses up the nonce, so a state works at most once.
+  const response = await handleCallback(request);
+  clearOAuthNonceCookie(response, "calendar");
+  return response;
+}
+
+async function handleCallback(request: NextRequest): Promise<NextResponse> {
   const { searchParams } = request.nextUrl;
   const code = searchParams.get("code");
   const rawState = searchParams.get("state");
@@ -16,7 +23,7 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const companyId = verifyState(rawState);
+  const companyId = await checkOAuthCallback(request, "calendar");
   if (!companyId) {
     return NextResponse.redirect(
       `${appUrl}/setup/calendar?error=invalid_state`

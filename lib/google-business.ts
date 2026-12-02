@@ -1,6 +1,5 @@
 import { google } from "googleapis";
 import { createServiceClient } from "./supabase/server";
-import { signState } from "./oauth-state";
 
 interface GBPToken {
   access_token: string;
@@ -33,7 +32,7 @@ function createOAuth2Client() {
   );
 }
 
-export function getGBPAuthUrl(companyId: string) {
+export function getGBPAuthUrl(state: string) {
   const oauth2 = createOAuth2Client();
   return oauth2.generateAuthUrl({
     access_type: "offline",
@@ -41,7 +40,7 @@ export function getGBPAuthUrl(companyId: string) {
     scope: [
       "https://www.googleapis.com/auth/business.manage",
     ],
-    state: signState(companyId),
+    state,
   });
 }
 

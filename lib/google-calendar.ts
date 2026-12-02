@@ -1,6 +1,5 @@
 import { google, calendar_v3 } from "googleapis";
 import { createServiceClient } from "./supabase/server";
-import { signState } from "./oauth-state";
 
 interface CalendarToken {
   access_token: string;
@@ -26,7 +25,7 @@ function createOAuth2Client() {
 // OAuth helpers (used by /api/calendar/connect and /api/calendar/callback)
 // ---------------------------------------------------------------------------
 
-export function getAuthUrl(companyId: string) {
+export function getAuthUrl(state: string) {
   const oauth2 = createOAuth2Client();
   return oauth2.generateAuthUrl({
     access_type: "offline",
@@ -35,7 +34,7 @@ export function getAuthUrl(companyId: string) {
       "https://www.googleapis.com/auth/calendar.readonly",
       "https://www.googleapis.com/auth/calendar.events",
     ],
-    state: signState(companyId),
+    state,
   });
 }
 

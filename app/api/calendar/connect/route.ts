@@ -1,31 +1,16 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { getAuthedCompanyId } from "@/lib/api-auth";
 import { getAuthUrl } from "@/lib/google-calendar";
+import { createOAuthState, setOAuthNonceCookie } from "@/lib/oauth-state";
 
 export async function GET() {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  const auth = await getAuthedCompanyId();
+  if (!auth) {
     return NextResponse.redirect(new URL("/login", process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"));
   }
 
-  const { data: company, error } = await supabase
-    .from("companies")
-    .select("id")
-    .eq("user_id", user.id)
-    .single();
-
-  if (error || !company) {
-    return NextResponse.json(
-      { error: "Company not found" },
-      { status: 404 }
-    );
-  }
-
-  const authUrl = getAuthUrl(company.id);
-  return NextResponse.redirect(authUrl);
+  const { state, nonce } = createOAuthState("calendar", auth.companyId, auth.userId);
+  const response = NextResponse.redirect(getAuthUrl(state));
+  setOAuthNonceCookie(response, "calendar", nonce);
+  return response;
 }

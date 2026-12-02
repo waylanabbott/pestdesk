@@ -100,6 +100,7 @@ interface Customer {
   address_state: string;
   address_zip: string;
   notes: string | null;
+  access_notes: string | null;
   status: string;
   card_on_file: boolean;
   card_last4: string | null;
@@ -223,6 +224,7 @@ export function CustomerDetail({
         address_state: form.address_state,
         address_zip: form.address_zip,
         notes: form.notes,
+        access_notes: form.access_notes,
         status: form.status,
       }),
     });
@@ -817,6 +819,22 @@ export function CustomerDetail({
                       rows={3}
                     />
                   </div>
+                  <div>
+                    <Label htmlFor="access-notes">Gate and alarm codes</Label>
+                    <Textarea
+                      id="access-notes"
+                      value={form.access_notes ?? ""}
+                      onChange={(e) =>
+                        setForm({ ...form, access_notes: e.target.value })
+                      }
+                      rows={2}
+                      placeholder="Gate 4471#, alarm panel by back door"
+                      aria-describedby="access-notes-help"
+                    />
+                    <p id="access-notes-help" className="mt-1 text-xs text-muted-foreground">
+                      Stored encrypted. Keep codes here, not in Notes.
+                    </p>
+                  </div>
                 </>
               ) : (
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -839,6 +857,11 @@ export function CustomerDetail({
                   {customer.notes && (
                     <div className="sm:col-span-2">
                       <InfoRow label="Notes" value={customer.notes} />
+                    </div>
+                  )}
+                  {customer.access_notes && (
+                    <div className="sm:col-span-2">
+                      <InfoRow label="Gate and alarm codes" value={customer.access_notes} />
                     </div>
                   )}
                 </div>

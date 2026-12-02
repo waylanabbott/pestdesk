@@ -1,4 +1,5 @@
 import { google, calendar_v3 } from "googleapis";
+import { decryptJson, encryptJson } from "./crypto";
 import { createServiceClient } from "./supabase/server";
 
 interface CalendarToken {
@@ -118,7 +119,7 @@ export async function bookSlot(
     return null;
   }
 
-  const token = company.google_calendar_token as CalendarToken;
+  const token = decryptJson<CalendarToken>(company.google_calendar_token)!;
 
   let client: CalendarClientResult;
   try {
@@ -132,7 +133,7 @@ export async function bookSlot(
   if (tokenRefreshed && newToken) {
     await supabase
       .from("companies")
-      .update({ google_calendar_token: newToken })
+      .update({ google_calendar_token: encryptJson(newToken) })
       .eq("id", companyId);
   }
 
@@ -197,7 +198,7 @@ export async function syncVisitToCalendar(
 
   if (!company?.google_calendar_token) return null;
 
-  const token = company.google_calendar_token as CalendarToken;
+  const token = decryptJson<CalendarToken>(company.google_calendar_token)!;
   let client: CalendarClientResult;
   try {
     client = await getCalendarClient(token);
@@ -209,7 +210,7 @@ export async function syncVisitToCalendar(
   if (tokenRefreshed && newToken) {
     await supabase
       .from("companies")
-      .update({ google_calendar_token: newToken })
+      .update({ google_calendar_token: encryptJson(newToken) })
       .eq("id", companyId);
   }
 
@@ -273,12 +274,12 @@ async function companyCalendar(
   if (!company?.google_calendar_token) return null;
 
   const { calendar, tokenRefreshed, newToken } = await getCalendarClient(
-    company.google_calendar_token as CalendarToken
+    decryptJson<CalendarToken>(company.google_calendar_token)!
   );
   if (tokenRefreshed && newToken) {
     const { error: saveError } = await supabase
       .from("companies")
-      .update({ google_calendar_token: newToken })
+      .update({ google_calendar_token: encryptJson(newToken) })
       .eq("id", companyId);
     if (saveError) console.error("[calendar] Saving the refreshed token failed:", saveError);
   }

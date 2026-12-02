@@ -223,8 +223,6 @@ export default async function SettingsPage() {
             <FieldRoutesSection
               companyId={company.id}
               initialSubdomain={company.pestroutes_subdomain ?? null}
-              initialApiKey={company.pestroutes_api_key ?? null}
-              initialApiToken={company.pestroutes_api_token ?? null}
               isConnected={!!(company.pestroutes_subdomain && company.pestroutes_api_key && company.pestroutes_api_token)}
             />
           </CollapsibleSection>

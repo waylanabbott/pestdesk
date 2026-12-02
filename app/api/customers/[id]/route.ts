@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getAuthedCompanyId } from "@/lib/api-auth";
 import { createServiceClient } from "@/lib/supabase/server";
+import { decryptNullable, encryptString } from "@/lib/crypto";
 
 export async function GET(
   request: Request,
@@ -37,7 +38,7 @@ export async function GET(
     ]);
 
     return NextResponse.json({
-      customer,
+      customer: { ...customer, access_notes: decryptNullable(customer.access_notes) },
       plans: plans ?? [],
       visits: visits ?? [],
     });
@@ -81,6 +82,7 @@ export async function PATCH(
       "lng",
       "notes",
       "status",
+      "access_notes",
     ];
 
     const updates: Record<string, unknown> = {};
@@ -89,6 +91,11 @@ export async function PATCH(
     }
     if (!Object.keys(updates).length)
       return NextResponse.json({ error: "No valid fields" }, { status: 400 });
+
+    if ("access_notes" in updates) {
+      const notes = typeof updates.access_notes === "string" ? updates.access_notes.trim() : "";
+      updates.access_notes = notes ? encryptString(notes) : null;
+    }
 
     updates.updated_at = new Date().toISOString();
 
@@ -103,7 +110,7 @@ export async function PATCH(
     if (error)
       return NextResponse.json({ error: "Update failed" }, { status: 500 });
 
-    return NextResponse.json(data);
+    return NextResponse.json({ ...data, access_notes: decryptNullable(data.access_notes) });
   } catch {
     return NextResponse.json({ error: "Internal error" }, { status: 500 });
   }

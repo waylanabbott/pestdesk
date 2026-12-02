@@ -1,4 +1,5 @@
 import { createServiceClient } from "./supabase/server";
+import { decryptString } from "./crypto";
 
 // FieldRoutes (formerly PestRoutes) REST API client.
 // All endpoints use POST with form-encoded auth params.
@@ -259,8 +260,8 @@ export async function getConfig(
 
   return {
     subdomain: data.pestroutes_subdomain,
-    authenticationKey: data.pestroutes_api_key,
-    authenticationToken: data.pestroutes_api_token,
+    authenticationKey: decryptString(data.pestroutes_api_key),
+    authenticationToken: decryptString(data.pestroutes_api_token),
   };
 }
 

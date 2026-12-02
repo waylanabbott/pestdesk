@@ -29,8 +29,6 @@ import { toast } from "sonner";
 interface FieldRoutesSectionProps {
   companyId: string;
   initialSubdomain: string | null;
-  initialApiKey: string | null;
-  initialApiToken: string | null;
   isConnected: boolean;
 }
 
@@ -44,13 +42,12 @@ interface ImportResult {
 export function FieldRoutesSection({
   companyId,
   initialSubdomain,
-  initialApiKey,
-  initialApiToken,
   isConnected: initialConnected,
 }: FieldRoutesSectionProps) {
   const [subdomain, setSubdomain] = useState(initialSubdomain ?? "");
-  const [apiKey, setApiKey] = useState(initialApiKey ?? "");
-  const [apiToken, setApiToken] = useState(initialApiToken ?? "");
+  // Saved credentials never reach the browser; they're re-entered to reconnect.
+  const [apiKey, setApiKey] = useState("");
+  const [apiToken, setApiToken] = useState("");
   const [saving, setSaving] = useState(false);
   const [connected, setConnected] = useState(initialConnected);
   const [officeName, setOfficeName] = useState<string | null>(null);

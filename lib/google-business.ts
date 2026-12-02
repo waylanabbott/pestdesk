@@ -1,4 +1,5 @@
 import { google } from "googleapis";
+import { decryptJson, encryptJson } from "./crypto";
 import { createServiceClient } from "./supabase/server";
 
 interface GBPToken {
@@ -87,13 +88,13 @@ export async function fetchBusinessProfile(
 
   if (!company?.gbp_token) return null;
 
-  const token = company.gbp_token as GBPToken;
+  const token = decryptJson<GBPToken>(company.gbp_token)!;
   const { oauth2, newToken } = await getAuthenticatedClient(token);
 
   if (newToken) {
     await supabase
       .from("companies")
-      .update({ gbp_token: newToken })
+      .update({ gbp_token: encryptJson(newToken) })
       .eq("id", companyId);
   }
 

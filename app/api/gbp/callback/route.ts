@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { encryptJson } from "@/lib/crypto";
 import { createServiceClient } from "@/lib/supabase/server";
 import { exchangeGBPCode } from "@/lib/google-business";
 import { checkOAuthCallback, clearOAuthNonceCookie } from "@/lib/oauth-state";
@@ -36,7 +37,7 @@ async function handleCallback(request: NextRequest): Promise<NextResponse> {
     const supabase = createServiceClient();
     const { error } = await supabase
       .from("companies")
-      .update({ gbp_token: tokens })
+      .update({ gbp_token: encryptJson(tokens) })
       .eq("id", companyId);
 
     if (error) {

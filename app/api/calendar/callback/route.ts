@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { encryptJson } from "@/lib/crypto";
 import { createServiceClient } from "@/lib/supabase/server";
 import { exchangeCode, getPrimaryCalendarId } from "@/lib/google-calendar";
 import { checkOAuthCallback, clearOAuthNonceCookie } from "@/lib/oauth-state";
@@ -44,7 +45,7 @@ async function handleCallback(request: NextRequest): Promise<NextResponse> {
     const { error } = await supabase
       .from("companies")
       .update({
-        google_calendar_token: tokens,
+        google_calendar_token: encryptJson(tokens),
         google_calendar_id: calendarId,
       })
       .eq("id", companyId);

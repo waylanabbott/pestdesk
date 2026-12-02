@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getCompanyForDashboard } from "@/lib/admin";
 import { CustomerDetail } from "@/components/customers/customer-detail";
+import { decryptNullable } from "@/lib/crypto";
 
 export default async function CustomerDetailPage({
   params,
@@ -43,7 +44,7 @@ export default async function CustomerDetailPage({
 
   return (
     <CustomerDetail
-      customer={customer}
+      customer={{ ...customer, access_notes: decryptNullable(customer.access_notes) }}
       plans={plans ?? []}
       visits={visits ?? []}
       services={services ?? []}

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { encryptString } from "@/lib/crypto";
 import { createServiceClient } from "@/lib/supabase/server";
 import { getAuthedCompanyId } from "@/lib/api-auth";
 import { isValidFieldRoutesSubdomain, testConnection } from "@/lib/pestroutes";
@@ -29,8 +30,8 @@ export async function POST(request: NextRequest) {
     .from("companies")
     .update({
       pestroutes_subdomain: subdomain,
-      pestroutes_api_key: api_key,
-      pestroutes_api_token: api_token,
+      pestroutes_api_key: encryptString(api_key),
+      pestroutes_api_token: encryptString(api_token),
     })
     .eq("id", auth.companyId);
 

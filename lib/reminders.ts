@@ -253,7 +253,7 @@ export async function runReminders(options: {
         continue;
       }
 
-      const sid = await sendSms(text.phone, text.message);
+      const sid = await sendSms(text.phone, text.message, company.id);
       if (sid) {
         await markReminded(supabase, candidate);
         entry.texts.push(text);

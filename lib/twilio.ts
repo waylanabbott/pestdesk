@@ -2,6 +2,7 @@ import twilio from "twilio";
 import { createServiceClient } from "./supabase/server";
 import { sendRepHandoff } from "./resend";
 import { clearOptOut, isOptedOut, recordOptOut } from "./sms-opt-outs";
+import { isEmailVerified } from "./email-verification";
 
 // The carrier's standard opt-out and opt-in keywords.
 const STOP_WORDS = ["STOP", "STOPALL", "UNSUBSCRIBE", "CANCEL", "END", "QUIT"];
@@ -90,12 +91,19 @@ export async function transferCall(
 // ---------------------------------------------------------------------------
 
 // Every text the app sends goes through here, so this is where the opt-out
-// list is enforced. Returns null when nothing was sent.
+// list and the sending company's email confirmation are enforced. Texts go out
+// on the platform's number, so an unconfirmed throwaway account must not be
+// able to send them. Returns null when nothing was sent.
 export async function sendSms(
   to: string,
-  body: string
+  body: string,
+  companyId: string
 ): Promise<string | null> {
   try {
+    if (!(await isEmailVerified(companyId))) {
+      console.log("[twilio] Not sent: the company has not confirmed its email", { companyId });
+      return null;
+    }
     if (await isOptedOut(createServiceClient(), to)) {
       console.log("[twilio] Not sent: this number replied STOP");
       return null;
@@ -114,6 +122,7 @@ export async function sendSms(
 
 export async function sendBookingConfirmationSms(
   to: string,
+  companyId: string,
   details: {
     companyName: string;
     serviceName: string;
@@ -137,18 +146,19 @@ export async function sendBookingConfirmationSms(
     `${details.companyName}: Your ${details.serviceName} appointment is confirmed for ${formatted} at ${time}. ` +
     `Address: ${details.address}. Reply STOP to opt out.`;
 
-  return sendSms(to, body);
+  return sendSms(to, body, companyId);
 }
 
 export async function sendHandoffSms(
   to: string,
-  companyName: string
+  companyName: string,
+  companyId: string
 ): Promise<string | null> {
   const body =
     `${companyName}: A team member will be reaching out to you shortly. ` +
     `If you need immediate help, please call us directly. Reply STOP to opt out.`;
 
-  return sendSms(to, body);
+  return sendSms(to, body, companyId);
 }
 
 // ---------------------------------------------------------------------------

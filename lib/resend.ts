@@ -191,6 +191,39 @@ export async function sendWelcomeEmail(company: { name: string; email: string })
   }
 }
 
+// Returns whether the email was handed to Resend, so the caller can tell the
+// user when it wasn't.
+export async function sendEmailVerification(params: { name: string; email: string; link: string }): Promise<boolean> {
+  const html = `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 560px; margin: 0 auto; color: #1a1a1a;">
+      <h2>Confirm your email</h2>
+      <p>Hi ${escapeHtml(params.name)},</p>
+      <p>Confirm this address to send texts, invoices and contracts, buy a phone number and manage billing in PestDesk.</p>
+      <p style="margin: 24px 0;">
+        <a href="${escapeHtml(params.link)}" style="background: #2563eb; color: white; padding: 12px 24px; border-radius: 6px; text-decoration: none; font-weight: 600;">Confirm email</a>
+      </p>
+      <p style="color: #71717a; font-size: 13px;">The link works once and expires in 7 days. If you didn't sign up for PestDesk, ignore this email.</p>
+    </div>
+  `;
+
+  try {
+    const { error } = await getResend().emails.send({
+      from: FROM_ADDRESS,
+      to: params.email,
+      subject: "Confirm your PestDesk email",
+      html,
+    });
+    if (error) {
+      console.error("[resend] Verification email rejected:", error);
+      return false;
+    }
+    return true;
+  } catch (err) {
+    console.error("[resend] Failed to send verification email:", err);
+    return false;
+  }
+}
+
 export async function sendOnboardingReminder(company: { name: string; email: string }) {
   const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://pestdesk.vercel.app";
 

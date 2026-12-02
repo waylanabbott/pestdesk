@@ -169,7 +169,7 @@ export async function POST(request: Request) {
         const smsBody =
           `${companyName}: Your ${serviceName || "service"} agreement is ready to sign. ` +
           `Please review and sign here: ${signingUrl}`;
-        const sid = await sendSms(customer.phone, smsBody);
+        const sid = await sendSms(customer.phone, smsBody, auth.companyId);
         sentSms = !!sid;
       }
 

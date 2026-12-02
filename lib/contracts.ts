@@ -171,7 +171,7 @@ export async function autoSendContract(opts: {
     const smsBody =
       `${companyName}: Your ${serviceName || "service"} agreement is ready to sign. ` +
       `Please review and sign here: ${signingUrl}`;
-    const sid = await sendSms(phone, smsBody);
+    const sid = await sendSms(phone, smsBody, opts.companyId);
     sentSms = !!sid;
   }
 

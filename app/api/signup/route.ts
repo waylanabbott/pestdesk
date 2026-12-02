@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
+import { sendVerificationLink } from "@/lib/email-verification";
 import { sendWelcomeEmail } from "@/lib/resend";
 import { rateLimitAsync, getIp } from "@/lib/rate-limit";
 import { validatePassword } from "@/lib/password-validation";
@@ -111,6 +112,10 @@ export async function POST(request: NextRequest) {
   } catch (err) {
     console.error("[signup] Welcome email failed:", err);
   }
+
+  // Signup still succeeds if this fails; the dashboard banner can resend it.
+  const verificationSent = await sendVerificationLink({ id: company.id, name, email });
+  if (!verificationSent) console.error("[signup] Verification email failed for company", company.id);
 
   return NextResponse.json({ ok: true });
 }

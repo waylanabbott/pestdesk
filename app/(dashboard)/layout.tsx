@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { ImpersonationContext, type ImpersonatedCompany } from "./impersonation-context";
+import { EmailVerificationBanner } from "@/components/dashboard/EmailVerificationBanner";
 import {
   LayoutDashboard,
   Users,
@@ -64,6 +65,8 @@ export default function DashboardLayout({
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
+  // Assume verified until loaded, so the banner doesn't flash for everyone.
+  const [emailVerified, setEmailVerified] = useState(true);
   const [impersonating, setImpersonating] = useState<{
     id: string;
     name: string;
@@ -93,11 +96,12 @@ export default function DashboardLayout({
 
       const { data: company } = await supabase
         .from("companies")
-        .select("name, logo_url")
+        .select("name, logo_url, email_verified_at")
         .eq("user_id", user.id)
         .single();
 
       if (company) {
+        setEmailVerified(!!company.email_verified_at);
         ownCompany.current = { name: company.name, logoUrl: company.logo_url };
         setCompanyName(company.name);
         setLogoUrl(company.logo_url);
@@ -256,6 +260,8 @@ export default function DashboardLayout({
           </button>
           <span className={WORDMARK}>PestDesk</span>
         </header>
+
+        {!impersonating && <EmailVerificationBanner verified={emailVerified} />}
 
         {impersonating && (
           <div className="flex items-center justify-between border-b border-primary/20 bg-primary/5 px-4 py-1.5 text-sm">

@@ -218,7 +218,7 @@ export async function POST(request: Request) {
         `Give us a call at ${company.phone || "us"} or reply here and a team member will follow up shortly.`;
     }
 
-    const smsSid = await sendSms(e164Phone, smsBody);
+    const smsSid = await sendSms(e164Phone, smsBody, company.id);
 
     if (!smsSid) {
       return json({ error: `We received your request but couldn't send the text. Please call us directly at ${company.phone || "our office"}.` }, 500, request);

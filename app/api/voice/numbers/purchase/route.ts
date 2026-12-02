@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { getAuthedCompanyId } from "@/lib/api-auth";
+import { requireVerifiedEmail } from "@/lib/email-verification";
 import { parsePlanChoice } from "@/lib/plans";
 import { rateLimitAsync } from "@/lib/rate-limit";
 import twilio from "twilio";
@@ -11,6 +12,8 @@ const PENDING_NUMBER = "pending";
 export async function POST(request: NextRequest) {
   const auth = await getAuthedCompanyId();
   if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const unverified = await requireVerifiedEmail(auth.companyId);
+  if (unverified) return unverified;
 
   const { limited } = await rateLimitAsync("voice-number-purchase", auth.companyId, 3, 60 * 60 * 1000);
   if (limited) {

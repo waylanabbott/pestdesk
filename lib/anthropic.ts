@@ -483,7 +483,7 @@ async function executeTool(
 
       // Send SMS booking confirmation
       if (leadPhone) {
-        sendBookingConfirmationSms(leadPhone, {
+        sendBookingConfirmationSms(leadPhone, companyId, {
           companyName: company.name,
           serviceName,
           scheduledAt: startLocal,

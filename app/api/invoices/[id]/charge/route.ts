@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { getAuthedCompanyId } from "@/lib/api-auth";
+import { requireVerifiedEmail } from "@/lib/email-verification";
 import { getImpersonatedCompanyId, isAdminUser } from "@/lib/admin";
 import { chargeCustomer, chargeInvoiceNow } from "@/lib/stripe-connect";
 import { sendPaymentReceipt } from "@/lib/resend";
@@ -13,6 +14,8 @@ export async function POST(
   try {
     const auth = await getAuthedCompanyId();
     if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const unverified = await requireVerifiedEmail(auth.companyId);
+    if (unverified) return unverified;
 
     // Block admin impersonation for payment operations
     const supabase = await createClient();

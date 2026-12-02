@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { getAuthedCompanyId } from "@/lib/api-auth";
+import { requireVerifiedEmail } from "@/lib/email-verification";
 import { sendInvoiceEmail } from "@/lib/resend";
 import {
   createStripeInvoice,
@@ -16,6 +17,8 @@ export async function POST(
   try {
     const auth = await getAuthedCompanyId();
     if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const unverified = await requireVerifiedEmail(auth.companyId);
+    if (unverified) return unverified;
 
     const svc = createServiceClient();
 

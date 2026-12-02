@@ -209,7 +209,7 @@ export async function PATCH(
           `with ${company.name} has been scheduled for ${formattedDate}. ` +
           `Reply STOP to opt out.`;
 
-        await sendSms(lead.homeowner_phone, smsBody);
+        await sendSms(lead.homeowner_phone, smsBody, appointment.company_id);
       }
     } catch (err) {
       console.error("[recurring] Failed to send SMS:", err);
